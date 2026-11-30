@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
+import LadiesAdmin from './LadiesAdmin';
 
 const ADMIN_PW    = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'OVC2026';
 const WA_GROUP    = 'https://chat.whatsapp.com/GD7I8r3fnTNLAEN6s6q2b7';
@@ -1074,7 +1075,11 @@ export default function App() {
               <button className={`atb${av==='night'?' on':''}`}   onClick={()=>setAv('night')}>🎮 On Night</button>
               <button className={`atb${av==='teams'?' on':''}`}   onClick={()=>setAv('teams')}>👥 Teams</button>
               <button className={`atb${av==='history'?' on':''}`} onClick={()=>{setAv('history');if(!histSearched)loadHist();}}>📅 History</button>
+              <button className={`atb${av==='ladies'?' on':''}`}  onClick={()=>setAv('ladies')}>🏐 Ladies</button>
             </div>
+
+            {/* ── LADIES TRAINING ── */}
+            {av==='ladies'&&<LadiesAdmin adminKey={pw}/>}
 
             {/* ── SETUP ── */}
             {av==='setup'&&(
