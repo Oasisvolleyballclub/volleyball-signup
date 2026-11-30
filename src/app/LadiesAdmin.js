@@ -52,10 +52,11 @@ function flagPills(p) {
 function planLine(p) {
   if (p.free) return 'Free (coach / sponsored)';
   if (p.activePackage) return `${p.sessionsLeft} session${p.sessionsLeft===1?'':'s'} left · until ${fmt(p.activePackage.validUntil)}`;
-  return `Pay per session · ${p.rate} AED`;
+  return p.rate ? `Pay per session · ${p.rate} AED` : 'No package — pays per session';
 }
 
-export default function LadiesAdmin({ adminKey }) {
+export default function LadiesAdmin({ role }) {
+  const isCoach = role === 'coach';
   const [sub, setSub] = useState('roll');
   const [state, setState] = useState(null);   // { raw, players, sessions, totals, today }
   const [err, setErr] = useState('');
@@ -79,7 +80,7 @@ export default function LadiesAdmin({ adminKey }) {
 
   async function call(method, body) {
     const res = await fetch('/api/training', {
-      method, headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+      method, headers: { 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
     });
     const d = await res.json().catch(() => ({ error: 'Bad response from server' }));
@@ -116,22 +117,24 @@ export default function LadiesAdmin({ adminKey }) {
   if (!state) return <div className="pad"><div className="alert-err">{err || 'Could not load'}</div><button className="btn-outline" style={{ marginTop: 12 }} onClick={load}>Try again</button></div>;
 
   const needsImport = state.raw.players.length === 0;
+  const view = isCoach ? 'roll' : sub;
 
   return (
     <div>
       <style>{CSS}</style>
-      <div className="lt-sub">
+      {!isCoach && <div className="lt-sub">
         <button className={`lt-sb${sub==='roll'?' on':''}`} onClick={() => setSub('roll')}>✅ Roll call</button>
         <button className={`lt-sb${sub==='players'?' on':''}`} onClick={() => { setSub('players'); setSelPlayer(null); }}>👩 Players</button>
         <button className={`lt-sb${sub==='pay'?' on':''}`} onClick={() => setSub('pay')}>💳 Payments</button>
-      </div>
+      </div>}
       <div className="pad">
         {err && <div className="alert-err" style={{ marginTop: 0, marginBottom: 12 }}>{err}</div>}
 
-        {needsImport && <ImportCard onImport={data => act('import', { action: 'import', data })} busy={busy.import} />}
+        {needsImport && isCoach && <div className="alert-info">The ladies' list hasn't been set up yet — ask Keri.</div>}
+        {needsImport && !isCoach && <ImportCard onImport={data => act('import', { action: 'import', data })} busy={busy.import} />}
 
         {/* ═════ ROLL CALL ═════ */}
-        {sub === 'roll' && !needsImport && (() => {
+        {view === 'roll' && !needsImport && (() => {
           const cancelled = sessionInfo?.cancelled;
           const defaultCost = sessionInfo?.defaultCost ?? (({2:800,4:750})[weekday(date)] || 0);
           const costNow = sessionInfo?.costOverride !== undefined && sessionInfo?.costOverride !== '' ? Number(sessionInfo.costOverride) : defaultCost;
@@ -150,12 +153,12 @@ export default function LadiesAdmin({ adminKey }) {
                   <div>
                     <div style={{ fontSize: 16, fontWeight: 800, color: '#0d1b5e' }}>{fmtDay(date)}</div>
                     <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>
-                      {cancelled ? 'Cancelled — no sessions used, no cost' : `${hereCount} here · Court & coach ${aed(costNow)}`}
+                      {cancelled ? 'Cancelled — no sessions used' : isCoach ? `${hereCount} here` : `${hereCount} here · Court & coach ${aed(costNow)}`}
                     </div>
                   </div>
                   {busy.sess && <span style={{ fontSize: 12, color: '#64748b' }}>Saving…</span>}
                 </div>
-                {costEdit === null ? (
+                {isCoach ? null : costEdit === null ? (
                   <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                     {!cancelled && <button className="btn-outline" onClick={() => setCostEdit(String(costNow))}>Change cost</button>}
                     <button className={cancelled ? 'btn-outline' : 'btn-danger'} onClick={() => {
@@ -187,18 +190,18 @@ export default function LadiesAdmin({ adminKey }) {
                     <div style={{ flex: 1, minWidth: 0 }} onClick={() => !isBusy && !cancelled && act('a' + k, { action: 'set_attendance', date, player: p.name, present: !here })}>
                       <div className="lt-name">{p.name}{!p.active && <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}> · inactive</span>}</div>
                       <div className="lt-meta">
-                        {here && rec?.coveredBy && rec.coveredBy !== 'Free' && rec.coveredBy !== 'Free trial' ? `Package · ${planLine(p)}` : planLine(p)}
-                        {p.balance > 0 && <span style={{ color: '#dc2626', fontWeight: 700 }}> · owes {p.balance}</span>}
-                        {p.balance < 0 && <span style={{ color: '#16a34a', fontWeight: 700 }}> · credit {-p.balance}</span>}
+                        {planLine(p)}
+                        {!isCoach && p.balance > 0 && <span style={{ color: '#dc2626', fontWeight: 700 }}> · owes {p.balance}</span>}
+                        {!isCoach && p.balance < 0 && <span style={{ color: '#16a34a', fontWeight: 700 }}> · credit {-p.balance}</span>}
                       </div>
                     </div>
-                    {here && rec && rec.charge > 0 && (
+                    {here && rec && rec.charge > 0 && !isCoach && (
                       <button className={`lt-mini${rec.paidOnNight ? ' paid' : ' owe'}`} disabled={isBusy}
                         onClick={() => act('p' + k, { action: 'set_session_paid', date, player: p.name, paid: !rec.paidOnNight, amount: rec.charge, method: 'Cash' })}>
                         {rec.paidOnNight ? `✓ Paid ${rec.charge}` : `Unpaid ${rec.charge}`}
                       </button>
                     )}
-                    {here && rec && (rec.trial || (firstTime && !p.free && rec.charge > 0)) && (
+                    {here && rec && (rec.trial || (firstTime && !p.free && (isCoach ? !rec.coveredBy : rec.charge > 0))) && (
                       <button className={`lt-mini${rec.trial ? ' trial' : ''}`} disabled={isBusy}
                         onClick={() => act('a' + k, { action: 'set_attendance', date, player: p.name, present: true, trial: !rec.trial })}>
                         {rec.trial ? '✓ Free trial' : 'Free trial?'}
@@ -225,7 +228,7 @@ export default function LadiesAdmin({ adminKey }) {
         })()}
 
         {/* ═════ PLAYERS ═════ */}
-        {sub === 'players' && !needsImport && !selPlayer && (() => {
+        {view === 'players' && !needsImport && !selPlayer && (() => {
           const t = state.totals;
           let list = players.filter(p => !p.unknown);
           if (pFilter === 'active') list = list.filter(p => p.active);
@@ -265,7 +268,7 @@ export default function LadiesAdmin({ adminKey }) {
           );
         })()}
 
-        {sub === 'players' && !needsImport && selPlayer && (() => {
+        {view === 'players' && !needsImport && selPlayer && (() => {
           const p = players.find(x => x.name === selPlayer) || players.find(x => nameKey(x.name) === nameKey(selPlayer));
           if (!p) return <button className="btn-ghost" onClick={() => setSelPlayer(null)}>‹ Back</button>;
           const pays = [...p.payments].sort((a, b) => b.date.localeCompare(a.date));
@@ -340,7 +343,7 @@ export default function LadiesAdmin({ adminKey }) {
         })()}
 
         {/* ═════ PAYMENTS ═════ */}
-        {sub === 'pay' && !needsImport && pay && (() => {
+        {view === 'pay' && !needsImport && pay && (() => {
           const t = packageType(pay.what);
           const start = pay.start || pay.payDate || state.today;
           const recent = [...state.raw.payments].filter(x => !x.forWhat?.startsWith('session')).sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id)).slice(0, 25);

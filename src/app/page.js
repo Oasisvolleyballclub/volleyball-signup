@@ -1,8 +1,8 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import LadiesAdmin from './LadiesAdmin';
+import { LoginCard, SetPasswordCard, UserBar, TeamAdmin, ROLE_TABS } from './StaffAuth';
 
-const ADMIN_PW    = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'OVC2026';
 const WA_GROUP    = 'https://chat.whatsapp.com/GD7I8r3fnTNLAEN6s6q2b7';
 const AANI_NUM    = '+971501986469';
 const BANK_NAME   = 'Wio Bank';
@@ -313,8 +313,10 @@ export default function App() {
   const [loading, setLoading]       = useState(false);
 
   // Admin
-  const [adminOk, setAdminOk] = useState(false);
-  const [pw, setPw]           = useState('');
+  const [me, setMe]           = useState(undefined); // undefined = checking, null = logged out
+  useEffect(()=>{ fetch('/api/auth').then(r=>r.json()).then(d=>setMe(d.me||null)).catch(()=>setMe(null)); },[]);
+  const tabsFor = ROLE_TABS[me?.role] || [];
+  useEffect(()=>{ if(me&&!me.mustChange&&tabsFor.length&&!tabsFor.includes(av)) setAv(tabsFor[0]); },[me]);
   const [draft, setDraft]     = useState({...DEF, id:genId()});
   const [editId, setEditId]   = useState(null);
   const [saving, setSaving]   = useState(false);
@@ -1053,36 +1055,32 @@ export default function App() {
 
       {/* ══ ADMIN ══ */}
       {view==='admin'&&(
-        !adminOk?(
-          <div className="lock">
-            <div className="lock-card">
-              <div style={{fontSize:40,marginBottom:12}}>🔒</div>
-              <div className="lock-title">Admin</div>
-              <div className="lock-sub">Enter your password to continue</div>
-              <input className="inp" type="password" placeholder="Password…" value={pw}
-                onChange={e=>setPw(e.target.value)}
-                onKeyDown={e=>e.key==='Enter'&&pw===ADMIN_PW&&setAdminOk(true)}
-                style={{marginBottom:12}}/>
-              <button className="btn-primary" onClick={()=>pw===ADMIN_PW?setAdminOk(true):alert('Wrong password')}>
-                Unlock
-              </button>
-            </div>
-          </div>
+        me===undefined?(
+          <div className="pad" style={{textAlign:'center',color:'#64748b',paddingTop:60}}>Checking login…</div>
+        ):!me?(
+          <LoginCard onLogin={setMe}/>
+        ):me.mustChange?(
+          <SetPasswordCard me={me} onDone={setMe}/>
         ):(
           <>
             <div className="atabs">
-              <button className={`atb${av==='setup'?' on':''}`}   onClick={()=>setAv('setup')}>⚙️ Setup</button>
-              <button className={`atb${av==='night'?' on':''}`}   onClick={()=>setAv('night')}>🎮 On Night</button>
-              <button className={`atb${av==='teams'?' on':''}`}   onClick={()=>setAv('teams')}>👥 Teams</button>
-              <button className={`atb${av==='history'?' on':''}`} onClick={()=>{setAv('history');if(!histSearched)loadHist();}}>📅 History</button>
-              <button className={`atb${av==='ladies'?' on':''}`}  onClick={()=>setAv('ladies')}>🏐 Ladies</button>
+              {tabsFor.includes('setup')&&<button className={`atb${av==='setup'?' on':''}`}   onClick={()=>setAv('setup')}>⚙️ Setup</button>}
+              {tabsFor.includes('night')&&<button className={`atb${av==='night'?' on':''}`}   onClick={()=>setAv('night')}>🎮 On Night</button>}
+              {tabsFor.includes('teams')&&<button className={`atb${av==='teams'?' on':''}`}   onClick={()=>setAv('teams')}>👥 Teams</button>}
+              {tabsFor.includes('history')&&<button className={`atb${av==='history'?' on':''}`} onClick={()=>{setAv('history');if(!histSearched)loadHist();}}>📅 History</button>}
+              {tabsFor.includes('ladies')&&<button className={`atb${av==='ladies'?' on':''}`}  onClick={()=>setAv('ladies')}>🏐 Ladies</button>}
+              {tabsFor.includes('team')&&<button className={`atb${av==='team'?' on':''}`}  onClick={()=>setAv('team')}>🔑 Logins</button>}
             </div>
+            <UserBar me={me} onChange={setMe}/>
 
             {/* ── LADIES TRAINING ── */}
-            {av==='ladies'&&<LadiesAdmin adminKey={pw}/>}
+            {av==='ladies'&&tabsFor.includes('ladies')&&<LadiesAdmin role={me.role}/>}
+
+            {/* ── LOGINS & ACTIVITY (admin) ── */}
+            {av==='team'&&tabsFor.includes('team')&&<TeamAdmin me={me}/>}
 
             {/* ── SETUP ── */}
-            {av==='setup'&&(
+            {av==='setup'&&tabsFor.includes('setup')&&(
               <div className="pad">
                 {sessions.length>0&&(
                   <>
@@ -1170,7 +1168,7 @@ export default function App() {
             )}
 
             {/* ── ON THE NIGHT ── */}
-            {av==='night'&&(
+            {av==='night'&&tabsFor.includes('night')&&(
               <div className="pad">
                 {!gnSess?(
                   <>
@@ -1334,7 +1332,7 @@ export default function App() {
             )}
 
             {/* ── TEAMS ── */}
-            {av==='teams'&&(
+            {av==='teams'&&tabsFor.includes('teams')&&(
               <div className="pad">
                 {!tmSess?(
                   <>
@@ -1452,7 +1450,7 @@ export default function App() {
             )}
 
             {/* ── HISTORY ── */}
-            {av==='history'&&(
+            {av==='history'&&tabsFor.includes('history')&&(
               <div className="pad">
                 <div className="sec sec-line" style={{marginTop:4}}>Search History</div>
                 <div className="fl">

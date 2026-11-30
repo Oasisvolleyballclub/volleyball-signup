@@ -1,5 +1,6 @@
 import { google } from 'googleapis';
 import { NextResponse } from 'next/server';
+import { getMe, can } from '@/lib/auth';
 
 const SHEET = process.env.SPREADSHEET_ID;
 
@@ -66,6 +67,12 @@ export async function GET(request) {
 
     const s = getSheets();
 
+    // The public page only asks for one date's sign-ups. Searching history needs an admin login.
+    if (!date || nameF || paidF || attF || fromF || toF) {
+      const me = await getMe(s, request);
+      if (!can(me, 'admin')) return NextResponse.json({ error: 'Please log in as admin' }, { status: 401 });
+    }
+
     // Get all sheet names
     const meta = await s.spreadsheets.get({ spreadsheetId: SHEET });
     const allSheets = meta.data.sheets.map(sh => sh.properties.title);
@@ -130,7 +137,7 @@ export async function GET(request) {
     let friendRequests = [];
     if (date) {
       try {
-        const cr = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B50' });
+        const cr = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B500' });
         const fr = (cr.data.values || []).find(r => r[0] === `fr_${date}`);
         if (fr?.[1]) friendRequests = JSON.parse(fr[1]);
       } catch {}

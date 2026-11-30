@@ -1,11 +1,11 @@
-import { google } from 'googleapis';
 import { NextResponse } from 'next/server';
 import { normDate } from '@/lib/dates';
+import { getSheets, ensureTabs as ensureNamedTabs, logActivity, SHEET } from '@/lib/sheets';
+import { getMe, can } from '@/lib/auth';
 import { computeTraining, nameKey, packageType, packageValidUntil, isoToday } from '@/lib/training';
 
 export const dynamic = 'force-dynamic';
 
-const SHEET = process.env.SPREADSHEET_ID;
 // Social-game host credits after this date are read straight from the Sessions tab.
 // Earlier ones were imported from the old financial tracker.
 const HOST_AUTO_FROM = '2026-12-01';
@@ -25,42 +25,11 @@ const TABS = {
                 head: ['Date', 'Player', 'Source'] },
 };
 
-function adminKey() {
-  return process.env.ADMIN_PASSWORD || process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'OVC2026';
-}
-function authorised(req) {
-  return req.headers.get('x-admin-key') === adminKey();
-}
-
-function getSheets() {
-  const auth = new google.auth.GoogleAuth({
-    credentials: {
-      client_email: process.env.GOOGLE_CLIENT_EMAIL,
-      private_key: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-    },
-    scopes: ['https://www.googleapis.com/auth/spreadsheets'],
-  });
-  return google.sheets({ version: 'v4', auth });
-}
-
 const rng = (title, a1) => `'${title}'!${a1}`;
 const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 async function ensureTabs(s) {
-  const meta = await s.spreadsheets.get({ spreadsheetId: SHEET, fields: 'sheets.properties.title' });
-  const have = new Set(meta.data.sheets.map(x => x.properties.title));
-  const missing = Object.values(TABS).filter(t => !have.has(t.title));
-  if (!missing.length) return have;
-  await s.spreadsheets.batchUpdate({
-    spreadsheetId: SHEET,
-    requestBody: { requests: missing.map(t => ({ addSheet: { properties: { title: t.title, gridProperties: { frozenRowCount: 1 } } } })) },
-  });
-  await s.spreadsheets.values.batchUpdate({
-    spreadsheetId: SHEET,
-    requestBody: { valueInputOption: 'RAW', data: missing.map(t => ({ range: rng(t.title, 'A1'), values: [t.head] })) },
-  });
-  missing.forEach(t => have.add(t.title));
-  return have;
+  return ensureNamedTabs(s, Object.values(TABS));
 }
 
 function toObjects(tab, values) {
@@ -124,25 +93,46 @@ async function appendTab(s, key, rows) {
   });
 }
 
+// Coaches only see what they need for roll call — no money.
+function forRole(me, data, computed) {
+  if (me.role === 'admin') return { raw: data, ...computed, role: me.role };
+  const players = computed.players.map(p => ({
+    name: p.name, free: p.free, active: p.active, unknown: p.unknown, sessionsLeft: p.sessionsLeft,
+    activePackage: p.activePackage ? { validUntil: p.activePackage.validUntil } : null,
+    attended: p.attended.map(a => ({ date: a.date, trial: a.trial, coveredBy: a.coveredBy ? 'yes' : null, charge: 0 })),
+    flags: p.flags.filter(f => f === 'low' || f === 'expiring' || f === 'no package'),
+    lastSeen: p.lastSeen, balance: 0, payments: [], packages: [], hostCredits: [],
+  }));
+  const sessions = computed.sessions.map(s => ({ date: s.date, cancelled: s.cancelled, count: s.count, held: s.held }));
+  return { raw: { players: data.players.map(p => ({ name: p.name })), attendance: data.attendance, payments: [] },
+    players, sessions, totals: null, role: me.role };
+}
+const COACH_ACTIONS = new Set(['set_attendance', 'save_player']);
+
 const bad = msg => NextResponse.json({ error: msg }, { status: 400 });
 const isISO = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
 
 export async function GET(req) {
-  if (!authorised(req)) return NextResponse.json({ error: 'unauthorised' }, { status: 401 });
   try {
     const s = getSheets();
+    const me = await getMe(s, req);
+    if (!can(me, 'admin', 'coach')) return NextResponse.json({ error: 'Please log in' }, { status: 401 });
     const data = await readAll(s);
-    return NextResponse.json({ raw: data, ...computeTraining(data, isoToday()), today: isoToday() });
+    return NextResponse.json({ ...forRole(me, data, computeTraining(data, isoToday())), today: isoToday() });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }
 
 export async function POST(req) {
-  if (!authorised(req)) return NextResponse.json({ error: 'unauthorised' }, { status: 401 });
   try {
     const body = await req.json();
     const s = getSheets();
+    const me = await getMe(s, req);
+    if (!can(me, 'admin', 'coach')) return NextResponse.json({ error: 'Please log in' }, { status: 401 });
+    if (me.role === 'coach' && (!COACH_ACTIONS.has(body.action) || (body.action === 'save_player' && !body.isNew))) {
+      return NextResponse.json({ error: 'Coaches can only take attendance and add new players' }, { status: 403 });
+    }
     const data = await readAll(s);
     const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
     const same = (a, b) => nameKey(a) === nameKey(b);
@@ -277,8 +267,11 @@ export async function POST(req) {
         return bad('Unknown action');
     }
 
+    await logActivity(s, me, 'ladies ' + body.action, [body.date, (typeof body.player === 'object' ? body.player?.name : body.player), body.type ? `${body.type} package` : '',
+      body.amount || body.amountPaid ? `${body.amount || body.amountPaid} AED` : '', body.present === false ? 'removed' : '',
+      body.paid !== undefined ? (body.paid ? 'paid' : 'unpaid') : ''].filter(x => x && typeof x !== 'object').join(' · '));
     const fresh = await readAll(s);
-    return NextResponse.json({ ok: true, raw: fresh, ...computeTraining(fresh, isoToday()), today: isoToday() });
+    return NextResponse.json({ ok: true, ...forRole(me, fresh, computeTraining(fresh, isoToday())), today: isoToday() });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }

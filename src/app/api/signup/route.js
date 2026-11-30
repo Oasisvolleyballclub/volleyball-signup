@@ -1,5 +1,7 @@
 import { google } from 'googleapis';
 import { NextResponse } from 'next/server';
+import { getMe, can } from '@/lib/auth';
+import { logActivity } from '@/lib/sheets';
 
 // VERSION: 14-SEP-2026-v3
 
@@ -58,14 +60,14 @@ function nowTs() {
 
 async function getSessions(s) {
   try {
-    const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B30' });
+    const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B500' });
     const row = (r.data.values || []).find(r => r[0] === 'sessions');
     return row?.[1] ? JSON.parse(row[1]) : [];
   } catch { return []; }
 }
 
 async function saveSessions(s, sessions) {
-  const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B30' });
+  const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B500' });
   const rows = r.data.values || [];
   const idx = rows.findIndex(r => r[0] === 'sessions');
   if (idx >= 0) {
@@ -167,10 +169,56 @@ export async function GET() {
   }
 }
 
+// Which logged-in roles may use each action. Anything not listed is public
+// (sign up, add friend request, self-remove before the 24h cut-off).
+const STAFF_ACTIONS = {
+  publish: ['admin', 'host'], close: ['admin', 'host'],
+  update_signup: ['admin', 'host'], rate_player: ['admin', 'host'], mark_host: ['admin', 'host'],
+  bump_to_waitlist: ['admin', 'host'], promote_waitlist: ['admin', 'host'],
+  save_teams: ['admin', 'host'], load_teams: ['admin', 'host'],
+  archive: ['admin'], debug_date: ['admin'],
+};
+const NOT_LOGGED = new Set(['load_teams', 'debug_date', 'version']);
+
+// Session start (UAE time, UTC+4) within the next 24 hours?
+function startsWithin24h(sess) {
+  try {
+    const [timePart, meridiem] = String(sess.time || '8:00 PM').split('–')[0].trim().split(' ');
+    let [h, m] = timePart.split(':').map(Number);
+    if (meridiem === 'PM' && h !== 12) h += 12;
+    if (meridiem === 'AM' && h === 12) h = 0;
+    const [y, mo, d] = sess.date.split('-').map(Number);
+    const startUtc = Date.UTC(y, mo - 1, d, h - 4, m || 0);
+    const diff = startUtc - Date.now();
+    return diff <= 24 * 3600 * 1000;
+  } catch { return false; }
+}
+
+function describe(body) {
+  const b = body || {};
+  const who = b.name || b.player || '';
+  const bits = [b.date, who, b.field ? `${b.field} → ${b.value}` : '', b.session?.date ? `${b.session.title || ''} ${b.session.date}` : ''];
+  return bits.filter(Boolean).join(' · ');
+}
+
 export async function POST(req) {
   try {
     const body = await req.json();
     const s = getSheets();
+    const me = await getMe(s, req);
+    const allowed = STAFF_ACTIONS[body.action];
+    if (allowed && !can(me, ...allowed)) {
+      return NextResponse.json({ error: me ? 'You don\'t have access to that' : 'Please log in' }, { status: me ? 403 : 401 });
+    }
+    if (body.action === 'remove' && !can(me, 'admin', 'host')) {
+      const sess = (await getSessions(s)).find(x => x.date === body.date);
+      if (sess && startsWithin24h(sess)) {
+        return NextResponse.json({ error: 'Less than 24 hours to go — please message the organiser to cancel.' }, { status: 403 });
+      }
+    }
+    if (me && (allowed || body.action === 'remove') && !NOT_LOGGED.has(body.action)) {
+      await logActivity(s, me, body.action, describe(body));
+    }
 
     // ── publish ──────────────────────────────────────────────
     if (body.action === 'publish') {
@@ -258,7 +306,7 @@ export async function POST(req) {
 
       // Friend request
       if (friend?.trim()) {
-        const cr = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B50' });
+        const cr = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B500' });
         const crows = cr.data.values || [];
         const key = `fr_${date}`;
         const ci = crows.findIndex(r => r[0] === key);
