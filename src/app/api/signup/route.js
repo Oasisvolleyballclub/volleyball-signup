@@ -25,6 +25,30 @@ function toSheetDate(dateStr) {
   return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+// Normalise any date the sheet may return ("4 Dec 2026", "04 Dec 2026",
+// "4 Sept 2026", "2026-12-04", "04/12/2026", or a serial number) to "YYYY-MM-DD".
+// Google Sheets converts dates we write into real dates and may display them
+// without the leading zero, so never compare date strings directly.
+const MON_IDX = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,sept:8,oct:9,nov:10,dec:11 };
+function normDate(v) {
+  if (v === null || v === undefined) return '';
+  const s = String(v).trim();
+  if (!s) return '';
+  const pad = n => String(n).padStart(2, '0');
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  m = s.match(/^(\d{1,2})[\s-]+([A-Za-z]{3,4})[a-z]*[\s-]+(\d{4})$/);
+  if (m) { const mo = MON_IDX[m[2].toLowerCase()]; if (mo !== undefined) return `${m[3]}-${pad(mo + 1)}-${pad(m[1])}`; }
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); // day/month/year (UK)
+  if (m) return `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
+  if (/^\d{5}(\.\d+)?$/.test(s)) { // Sheets serial number
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s)) * 86400000);
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  }
+  return s;
+}
+function sameDate(a, b) { const x = normDate(a); return x !== '' && x === normDate(b); }
+
 function nowTs() {
   return new Date().toLocaleString('en-GB', {
     day:'2-digit', month:'short', year:'numeric',
@@ -120,7 +144,7 @@ export async function GET() {
           const sr = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Sessions!A:K' });
           for (let i = 2; i < sr.data.values.length; i++) {
             const row = sr.data.values[i];
-            if ((row[1] || '').trim() !== fd) continue;
+            if (!sameDate(row[1], fd)) continue;
             if (!(row[4] || '').trim() || row[4].trim() === '—') continue;
             if ((row[9] || '').trim() === 'Yes') continue; // host
             if ((row[5] || '').trim() === 'Waitlist') continue;
@@ -163,10 +187,10 @@ export async function POST(req) {
           const sr = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Sessions!A:K' });
           const rows = sr.data.values || [];
           const confirmed = rows.slice(2).filter(r =>
-            r[1] === fd && r[4]?.trim() && r[5] !== 'Waitlist' && r[9] !== 'Yes'
+            sameDate(r[1], fd) && r[4]?.trim() && r[5] !== 'Waitlist' && r[9] !== 'Yes'
           ).length;
           const toFill = Math.min(session.maxGames - oldMax, session.maxGames - confirmed);
-          const wl = rows.slice(2).filter(r => r[1] === fd && r[4]?.trim() && r[5] === 'Waitlist');
+          const wl = rows.slice(2).filter(r => sameDate(r[1], fd) && r[4]?.trim() && r[5] === 'Waitlist');
           for (let i = 0; i < Math.min(toFill, wl.length); i++) {
             const wi = rows.indexOf(wl[i]);
             await s.spreadsheets.values.update({
@@ -198,7 +222,7 @@ export async function POST(req) {
       // Server-side duplicate check
       const sr = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Sessions!B:F' });
       const existing = (sr.data.values || []).slice(2).find(r =>
-        r[0]?.trim() === fd && r[3]?.trim().toLowerCase() === name.trim().toLowerCase()
+        sameDate(r[0], fd) && r[3]?.trim().toLowerCase() === name.trim().toLowerCase()
       );
       if (existing) return NextResponse.json({ error: 'duplicate' }, { status: 400 });
 
@@ -276,7 +300,7 @@ export async function POST(req) {
       for (let i = 0; i < rows.length; i++) {
         const rowDate = (rows[i][1]||'').trim();
         const rowName = (rows[i][4]||'').trim();
-        if (rowName === name && rowDate === fd) {
+        if (rowName === name && sameDate(rowDate, fd)) {
           playerSheetRow = i + 1;
           ctype = (rows[i][5]||'').trim();
           break;
@@ -288,7 +312,7 @@ export async function POST(req) {
         for (let i = 0; i < rows.length; i++) {
           const rowDate = (rows[i][1]||'').trim().replace('Sept','Sep');
           const rowName = (rows[i][4]||'').trim();
-          if (rowName === name && rowDate === fd) {
+          if (rowName === name && sameDate(rowDate, fd)) {
             playerSheetRow = i + 1;
             ctype = (rows[i][5]||'').trim();
             break;
@@ -322,7 +346,7 @@ export async function POST(req) {
           const rDate = (r[1]||'').trim().replace('Sept','Sep');
           const rName = (r[4]||'').trim();
           const rType = (r[5]||'').trim();
-          if (rDate !== fd) continue;
+          if (!sameDate(rDate, fd)) continue;
           if (!rName || rName === '—') continue;
           if (rType !== 'Waitlist') continue;
           // Found — promote them
@@ -373,7 +397,7 @@ export async function POST(req) {
       if (!col) return NextResponse.json({ error: 'bad field' }, { status: 400 });
       const sr = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Sessions!A:K' });
       const rows = sr.data.values || [];
-      const ri = rows.findIndex(r => r[1]?.trim() === fd && r[4]?.trim() === name);
+      const ri = rows.findIndex(r => sameDate(r[1], fd) && r[4]?.trim() === name);
       if (ri >= 0) {
         // Update the field
         await s.spreadsheets.values.update({
@@ -422,7 +446,7 @@ export async function POST(req) {
       const fd = toSheetDate(date);
       const sr = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Sessions!A:K' });
       const rows = sr.data.values || [];
-      const ri = rows.findIndex(r => r[1]?.trim() === fd && r[4]?.trim() === name);
+      const ri = rows.findIndex(r => sameDate(r[1], fd) && r[4]?.trim() === name);
       if (ri >= 0) {
         // Host=Yes/No, Paid=Yes/No, Amount=0 if host, Status
         const amount  = isHost ? 0 : (parseFloat(rows[ri][2]) || 0);
@@ -452,7 +476,7 @@ export async function POST(req) {
       let oldType = '';
       let playerRow = null;
       for (let i = 0; i < rows.length; i++) {
-        if ((rows[i][1]||'').trim() === fd && (rows[i][4]||'').trim() === name) {
+        if (sameDate(rows[i][1], fd) && (rows[i][4]||'').trim() === name) {
           playerIdx = i;
           oldType = (rows[i][5]||'').trim();
           playerRow = rows[i];
@@ -498,7 +522,7 @@ export async function POST(req) {
         const rows2 = sr2.data.values || [];
         for (let i = 0; i < rows2.length; i++) {
           const r = rows2[i];
-          if ((r[1]||'').trim() !== fd) continue;
+          if (!sameDate(r[1], fd)) continue;
           if (!(r[4]||'').trim() || (r[4]||'').trim() === '—') continue;
           if ((r[5]||'').trim() !== 'Waitlist') continue;
           if ((r[4]||'').trim() === name) continue; // skip bumped player
@@ -544,7 +568,7 @@ export async function POST(req) {
       const toKeep = trows.filter((r, i) => {
         if (i < 3) return true; // keep header rows
         const rDate = (r[1]||'').trim().replace('Sept','Sep');
-        return rDate !== fd;
+        return !sameDate(rDate, fd);
       });
 
       // Build new rows for this date
@@ -620,7 +644,7 @@ export async function POST(req) {
         name: r[4]||'',
         type: r[5]||'',
         status: r[7]||'',
-      })).filter(r => r.date.trim() === fd || r.date.includes('Sep'));
+      })).filter(r => sameDate(r.date, fd));
       return NextResponse.json({ fd, matching });
     }
 
@@ -639,7 +663,7 @@ export async function POST(req) {
         const rColor = (r[3]||'').trim();
         const rRole = (r[4]||'').trim();
         const rRating = (r[5]||'').trim();
-        if (rDate !== fd || !rName || !rColor) continue;
+        if (!sameDate(rDate, fd) || !rName || !rColor) continue;
         if (!teamMap[rColor]) teamMap[rColor] = [];
         teamMap[rColor].push({
           name: rName,
@@ -670,7 +694,7 @@ export async function POST(req) {
         const rDate = (r[1]||'').trim().replace('Sept','Sep');
         const rName = (r[4]||'').trim();
         const rType = (r[5]||'').trim();
-        if (rDate !== fd) continue;
+        if (!sameDate(rDate, fd)) continue;
         if (!rName || rName === '—') continue;
         if (rType !== 'Waitlist') continue;
         // If specific name requested, match it; otherwise take first waitlist player
