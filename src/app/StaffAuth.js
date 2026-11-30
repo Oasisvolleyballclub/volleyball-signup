@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 
 // Must match ROLES in src/lib/auth.js (the server enforces it; this only decides which tabs show)
 export const ROLE_TABS = {
-  admin: ['setup', 'night', 'teams', 'history', 'ladies', 'team'],
+  admin: ['setup', 'night', 'teams', 'history', 'ladies', 'money', 'team'],
   host:  ['setup', 'night', 'teams'],
   coach: ['ladies'],
 };

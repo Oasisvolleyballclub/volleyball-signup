@@ -1,97 +1,10 @@
 import { NextResponse } from 'next/server';
-import { normDate } from '@/lib/dates';
-import { getSheets, ensureTabs as ensureNamedTabs, logActivity, SHEET } from '@/lib/sheets';
+import { getSheets, logActivity } from '@/lib/sheets';
 import { getMe, can } from '@/lib/auth';
 import { computeTraining, nameKey, packageType, packageValidUntil, isoToday } from '@/lib/training';
+import { readAll, writeTab, appendTab, genId } from '@/lib/trainingData';
 
 export const dynamic = 'force-dynamic';
-
-// Social-game host credits after this date are read straight from the Sessions tab.
-// Earlier ones were imported from the old financial tracker.
-const HOST_AUTO_FROM = '2026-12-01';
-
-const TABS = {
-  players:    { title: 'Ladies Players',      cols: ['name', 'rate', 'free', 'active', 'notes'],
-                head: ['Name', 'Rate (AED, blank = 100)', 'Free (Y/N)', 'Active (Y/N)', 'Notes'] },
-  sessions:   { title: 'Ladies Sessions',     cols: ['date', 'status', 'costOverride', 'notes'],
-                head: ['Date', 'Status (blank or Cancelled)', 'Cost Override (AED)', 'Notes'] },
-  attendance: { title: 'Ladies Attendance',   cols: ['date', 'player', 'trial', 'recordedAt'],
-                head: ['Date', 'Player', 'Free Trial (Y/N)', 'Recorded At'] },
-  packages:   { title: 'Ladies Packages',     cols: ['id', 'player', 'type', 'sessions', 'price', 'start', 'validUntil', 'notes'],
-                head: ['ID', 'Player', 'Package', 'Sessions', 'Price (AED)', 'Start', 'Valid Until', 'Notes'] },
-  payments:   { title: 'Ladies Payments',     cols: ['id', 'date', 'player', 'amount', 'method', 'forWhat', 'notes'],
-                head: ['ID', 'Date', 'Player', 'Amount (AED)', 'Method', 'For', 'Notes'] },
-  hostGames:  { title: 'Ladies Host Credits', cols: ['date', 'player', 'source'],
-                head: ['Date', 'Player', 'Source'] },
-};
-
-const rng = (title, a1) => `'${title}'!${a1}`;
-const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-
-async function ensureTabs(s) {
-  return ensureNamedTabs(s, Object.values(TABS));
-}
-
-function toObjects(tab, values) {
-  return (values || []).slice(1)
-    .filter(r => r.some(c => String(c ?? '').trim() !== ''))
-    .map(r => {
-      const o = {};
-      tab.cols.forEach((c, i) => { o[c] = r[i] === undefined ? '' : String(r[i]).trim(); });
-      if ('date' in o) o.date = normDate(o.date);
-      if ('start' in o) o.start = normDate(o.start);
-      if ('validUntil' in o) o.validUntil = normDate(o.validUntil);
-      return o;
-    });
-}
-const toRow = (tab, o) => tab.cols.map(c => (o[c] === undefined || o[c] === null ? '' : o[c]));
-
-async function readAll(s) {
-  const have = await ensureTabs(s);
-  const keys = Object.keys(TABS);
-  const ranges = keys.map(k => rng(TABS[k].title, 'A1:Z'));
-  const archives = [...have].filter(t => t === 'Sessions' || t.startsWith('Archive_'));
-  ranges.push(...archives.map(t => rng(t, 'A1:K')));
-  const res = await s.spreadsheets.values.batchGet({ spreadsheetId: SHEET, ranges, valueRenderOption: 'FORMATTED_VALUE' });
-  const vr = res.data.valueRanges;
-  const data = {};
-  keys.forEach((k, i) => { data[k] = toObjects(TABS[k], vr[i].values); });
-
-  // Host credits from the social-games app (Host = Yes), from HOST_AUTO_FROM onwards
-  const seen = new Set(data.hostGames.map(h => h.date + '|' + nameKey(h.player)));
-  const auto = [];
-  vr.slice(keys.length).forEach(v => {
-    for (const r of (v.values || []).slice(2)) {
-      const d = normDate(r[1]); const name = (r[4] || '').trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < HOST_AUTO_FROM || !name) continue;
-      if (String(r[9] || '').trim().toLowerCase() !== 'yes') continue;
-      const key = d + '|' + nameKey(name);
-      if (seen.has(key)) continue;
-      seen.add(key); auto.push({ date: d, player: name, source: 'Social games app' });
-    }
-  });
-  data.hostGames = [...data.hostGames, ...auto];
-  return data;
-}
-
-async function writeTab(s, key, rows) {
-  const tab = TABS[key];
-  await s.spreadsheets.values.clear({ spreadsheetId: SHEET, range: rng(tab.title, 'A2:Z') });
-  if (rows.length) {
-    await s.spreadsheets.values.update({
-      spreadsheetId: SHEET, range: rng(tab.title, 'A2'), valueInputOption: 'RAW',
-      requestBody: { values: rows.map(o => toRow(tab, o)) },
-    });
-  }
-}
-async function appendTab(s, key, rows) {
-  if (!rows.length) return;
-  const tab = TABS[key];
-  await s.spreadsheets.values.append({
-    spreadsheetId: SHEET, range: rng(tab.title, 'A:A'), valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS',
-    requestBody: { values: rows.map(o => toRow(tab, o)) },
-  });
-}
 
 // Coaches only see what they need for roll call — no money.
 function forRole(me, data, computed) {

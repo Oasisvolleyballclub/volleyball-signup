@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import LadiesAdmin from './LadiesAdmin';
+import MoneyAdmin from './MoneyAdmin';
 import { LoginCard, SetPasswordCard, UserBar, TeamAdmin, ROLE_TABS } from './StaffAuth';
 
 const WA_GROUP    = 'https://chat.whatsapp.com/GD7I8r3fnTNLAEN6s6q2b7';
@@ -221,8 +222,9 @@ textarea.inp{resize:vertical;}
 .back-btn:hover{color:#0d1b5e;}
 
 /* Admin */
-.atabs{display:flex;background:#0d1b5e;border-bottom:1px solid #1e3a8a;}
-.atb{flex:1;padding:14px 4px;text-align:center;border:none;background:none;font-size:10px;font-weight:700;color:#475569;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .2s;text-transform:uppercase;letter-spacing:.5px;}
+.atabs{display:flex;background:#0d1b5e;border-bottom:1px solid #1e3a8a;overflow-x:auto;scrollbar-width:none;}
+.atabs::-webkit-scrollbar{display:none;}
+.atb{flex:1 0 auto;padding:14px 10px;white-space:nowrap;text-align:center;border:none;background:none;font-size:10px;font-weight:700;color:#475569;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .2s;text-transform:uppercase;letter-spacing:.5px;}
 .atb.on{color:#00d4c8;border-bottom-color:#00d4c8;}
 
 /* Game night / history rows */
@@ -1069,12 +1071,16 @@ export default function App() {
               {tabsFor.includes('teams')&&<button className={`atb${av==='teams'?' on':''}`}   onClick={()=>setAv('teams')}>👥 Teams</button>}
               {tabsFor.includes('history')&&<button className={`atb${av==='history'?' on':''}`} onClick={()=>{setAv('history');if(!histSearched)loadHist();}}>📅 History</button>}
               {tabsFor.includes('ladies')&&<button className={`atb${av==='ladies'?' on':''}`}  onClick={()=>setAv('ladies')}>🏐 Ladies</button>}
+              {tabsFor.includes('money')&&<button className={`atb${av==='money'?' on':''}`}  onClick={()=>setAv('money')}>💰 Money</button>}
               {tabsFor.includes('team')&&<button className={`atb${av==='team'?' on':''}`}  onClick={()=>setAv('team')}>🔑 Logins</button>}
             </div>
             <UserBar me={me} onChange={setMe}/>
 
             {/* ── LADIES TRAINING ── */}
             {av==='ladies'&&tabsFor.includes('ladies')&&<LadiesAdmin role={me.role}/>}
+
+            {/* ── MONEY (admin) ── */}
+            {av==='money'&&tabsFor.includes('money')&&<MoneyAdmin/>}
 
             {/* ── LOGINS & ACTIVITY (admin) ── */}
             {av==='team'&&tabsFor.includes('team')&&<TeamAdmin me={me}/>}
