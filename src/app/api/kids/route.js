@@ -86,12 +86,44 @@ export async function POST(req) {
         break;
       }
       case 'add_note': {
-        const { groupId, playerId, type, text, date } = body;
+        const { groupId, playerId, type, text, date, private: priv } = body;
         if (!String(text || '').trim()) return bad('Write a note first');
         if (!groupId) return bad('Group is required');
         await appendKids(s, 'notes', [{ id: genId(), date: isISO(date) ? date : isoToday(), groupId, playerId: playerId || '',
-          type: NOTE_TYPES.includes(type) ? type : 'Comment', text: String(text).trim().slice(0, 2000), by: me.name }]);
+          type: NOTE_TYPES.includes(type) ? type : 'Comment', text: String(text).trim().slice(0, 2000), by: me.name,
+          private: priv ? 'Y' : '', sentAt: '', sentBy: '' }]);
         detail = `${type || 'Comment'} ${data.players.find(p => p.id === playerId)?.name || ''}`;
+        break;
+      }
+      case 'mark_sent': {
+        const i = data.notes.findIndex(x => x.id === body.id);
+        if (i < 0) return bad('Note not found');
+        if (data.notes[i].private === 'Y') return bad('This note is private');
+        data.notes[i] = { ...data.notes[i], sentAt: uaeNow(), sentBy: me.name };
+        await writeKids(s, 'notes', data.notes);
+        detail = `note to parent of ${data.players.find(p => p.id === data.notes[i].playerId)?.name || ''}`;
+        break;
+      }
+      case 'set_star': {
+        const { week, groupId, playerId, reason } = body;
+        if (!isISO(week) || !groupId || !playerId) return bad('Week, group and player are required');
+        const rec = { week, groupId, playerId, reason: String(reason || '').trim().slice(0, 500), by: me.name, sentAt: '', sentBy: '' };
+        const rows = data.stars.filter(x => !(x.week === week && x.groupId === groupId));
+        rows.push(rec); rows.sort((a, b) => a.week.localeCompare(b.week));
+        await writeKids(s, 'stars', rows);
+        detail = `star ${week} ${data.players.find(p => p.id === playerId)?.name || ''}`;
+        break;
+      }
+      case 'clear_star': {
+        await writeKids(s, 'stars', data.stars.filter(x => !(x.week === body.week && x.groupId === body.groupId)));
+        detail = `star cleared ${body.week}`;
+        break;
+      }
+      case 'star_sent': {
+        const i = data.stars.findIndex(x => x.week === body.week && x.groupId === body.groupId);
+        if (i < 0) return bad('No star chosen for that week');
+        data.stars[i] = { ...data.stars[i], sentAt: uaeNow(), sentBy: me.name };
+        await writeKids(s, 'stars', data.stars);
         break;
       }
       case 'delete_note': {

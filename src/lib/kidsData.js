@@ -11,8 +11,10 @@ export const KTABS = {
                 head: ['Date', 'Group ID', 'Player ID', 'Marked by', 'Recorded at'] },
   sessions:   { title: 'Kids Sessions',   cols: ['date', 'groupId', 'status', 'plan'],
                 head: ['Date', 'Group ID', 'Status (blank or Cancelled)', 'Session plan / notes'] },
-  notes:      { title: 'Kids Notes',      cols: ['id', 'date', 'groupId', 'playerId', 'type', 'text', 'by'],
-                head: ['ID', 'Date', 'Group ID', 'Player ID', 'Type', 'Note', 'By'] },
+  notes:      { title: 'Kids Notes',      cols: ['id', 'date', 'groupId', 'playerId', 'type', 'text', 'by', 'private', 'sentAt', 'sentBy'],
+                head: ['ID', 'Date', 'Group ID', 'Player ID', 'Type', 'Note', 'By', 'Private (Y = never send)', 'Sent to parent at', 'Sent by'] },
+  stars:      { title: 'Kids Stars',      cols: ['week', 'groupId', 'playerId', 'reason', 'by', 'sentAt', 'sentBy'],
+                head: ['Week starting (Mon)', 'Group ID', 'Player ID', 'Why', 'Chosen by', 'Sent to parent at', 'Sent by'] },
 };
 const KEYS = Object.keys(KTABS);
 
@@ -35,6 +37,7 @@ function toObjects(tab, values) {
       if ('date' in o) o.date = normDate(o.date);
       if ('joined' in o) o.joined = normDate(o.joined);
       if ('dob' in o) o.dob = normDate(o.dob);
+      if ('week' in o) o.week = normDate(o.week);
       return o;
     });
 }

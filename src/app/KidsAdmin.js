@@ -15,7 +15,17 @@ const fmt = iso => { if (!iso) return ''; const [, m, d] = iso.split('-').map(Nu
 const fmtDay = iso => iso ? `${DAY_LONG[wd(iso)]} ${fmt(iso)}` : '';
 const groupDays = g => String(g.days || '').split(/[,\s/]+/).map(x => DAY_KEYS.findIndex(k => x.toLowerCase().startsWith(k.toLowerCase()))).filter(i => i >= 0);
 const daysLabel = g => groupDays(g).map(i => DAY_KEYS[i]).join(' & ');
-const waLink = phone => { const d = String(phone || '').replace(/\D/g, ''); return d ? `https://wa.me/${d.startsWith('0') ? '971' + d.slice(1) : d}` : ''; };
+const waLink = (phone, text) => {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '971' + d.slice(1);
+  return `https://wa.me/${d}` + (text ? `?text=${encodeURIComponent(text)}` : '');
+};
+const first = s => String(s || '').trim().split(/\s+/)[0] || '';
+const parentMessage = (n, pl) => `Hi ${first(pl.parentName) || 'there'}, a quick update on ${first(pl.name)} from Oasis Volleyball:\n\n${n.text}\n\nCoach ${n.by}`;
+const SENDABLE = t => t !== 'Parent message';
+const weekOf = iso => add(iso, -((wd(iso) + 6) % 7)); // Monday of that week
+const starMessage = (st, pl, g) => `Hi ${first(pl.parentName) || 'there'}! ${first(pl.name)} is this week's Oasis Volleyball Star of the Week in ${g.name}!${st.reason ? `\n\n${st.reason}` : ''}\n\nWell done ${first(pl.name)}, keep it up!\n\nCoach ${st.by}`;
 
 function stepDay(g, iso, dir) {
   const days = groupDays(g);
@@ -63,6 +73,12 @@ const CSS = `
 .kd-stat div{flex:1;background:#fff;border-radius:14px;padding:12px 8px;text-align:center;}
 .kd-stat b{display:block;font-size:22px;font-weight:700;letter-spacing:-.02em;}
 .kd-stat span{font-size:13px;color:#6e6e73;}
+.kd-star{background:linear-gradient(135deg,#0d1b5e,#1b2d7a);color:#fff;border-radius:20px;padding:20px;margin-bottom:14px;position:relative;overflow:hidden;}
+.kd-star .kd-starico{width:54px;height:54px;border-radius:16px;background:#f4c21b;color:#2a2000;display:flex;align-items:center;justify-content:center;margin-bottom:12px;}
+.kd-star h3{font-size:24px;font-weight:700;letter-spacing:-.02em;margin:0;}
+.kd-star p{font-size:15px;opacity:.85;margin-top:4px;line-height:1.4;}
+.kd-cnt{display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:600;color:#b86e00;}
+.kd-sugg{display:inline-block;font-size:12px;font-weight:600;padding:3px 8px;border-radius:7px;background:#fdf0c4;color:#7a5a00;margin-left:6px;vertical-align:middle;}
 `;
 
 export default function KidsAdmin({ role }) {
@@ -75,9 +91,12 @@ export default function KidsAdmin({ role }) {
   const [pid, setPid] = useState(null);
   const [form, setForm] = useState(null);      // player being added / edited
   const [gForm, setGForm] = useState(null);    // group being added / edited (admin)
-  const [note, setNote] = useState({ type: 'Comment', text: '' });
+  const [note, setNote] = useState({ type: 'Comment', text: '', priv: false });
   const [planOpen, setPlanOpen] = useState(false);
   const [plan, setPlan] = useState('');
+  const [week, setWeek] = useState('');
+  const [starPick, setStarPick] = useState(null);
+  const [starWhy, setStarWhy] = useState('');
   const isAdmin = role === 'admin';
 
   const load = useCallback(async () => {
@@ -102,6 +121,7 @@ export default function KidsAdmin({ role }) {
   const g = groups.find(x => x.id === gid);
   const roster = g ? data.players.filter(p => p.groupId === g.id && p.status !== 'Left').sort((a, b) => a.name.localeCompare(b.name)) : [];
   const attOf = (pId) => data.attendance.filter(a => a.playerId === pId);
+  const starsOf = (pId) => (data.stars || []).filter(x => x.playerId === pId);
   const groupDates = g ? [...new Set(data.attendance.filter(a => a.groupId === g.id).map(a => a.date))] : [];
   const errBox = err && <div className="alert-err" style={{ marginBottom: 12 }}><Icon n="alert" size={18} style={{ marginTop: 1 }} /><span>{err}</span></div>;
 
@@ -213,16 +233,21 @@ export default function KidsAdmin({ role }) {
     );
   }
 
-  const NoteForm = ({ playerId }) => (
+  const NoteForm = ({ playerId }) => ( // called as a function, not <NoteForm/>, so typing never loses focus
     <div className="card">
       <div className="kd-types">
         {NOTE_TYPES.map(t => <button key={t} className={`kd-type${note.type === t ? ' on' : ''}`} style={note.type === t ? null : { background: '#f2f2f7' }} onClick={() => setNote(n => ({ ...n, type: t }))}>{t}</button>)}
       </div>
       <textarea className="inp" rows={3} placeholder={note.type === 'Parent message' ? 'What did you tell the parent, or what did they say?' : 'Write a note'}
-        defaultValue={note.text} onBlur={e => setNote(n => ({ ...n, text: e.target.value }))} id={'kd-note-' + (playerId || 'group')} />
+        value={note.text} onChange={e => setNote(n => ({ ...n, text: e.target.value }))} />
+      {playerId && SENDABLE(note.type) && (
+        <label className={`tog${note.priv ? ' on' : ''}`} style={{ marginTop: 10 }}>
+          <input type="checkbox" checked={note.priv} onChange={e => setNote(n => ({ ...n, priv: e.target.checked }))} style={{ accentColor: '#0d1b5e' }} />
+          <span>Private, staff only (never sent to the parent)</span>
+        </label>
+      )}
       <button className="btn-primary" style={{ marginTop: 10 }} disabled={busy.note} onClick={async () => {
-        const el = document.getElementById('kd-note-' + (playerId || 'group')); const text = el ? el.value : note.text;
-        if (await act('note', { action: 'add_note', groupId: g.id, playerId: playerId || '', type: note.type, text, date: data.today })) { setNote({ type: note.type, text: '' }); if (el) el.value = ''; }
+        if (await act('note', { action: 'add_note', groupId: g.id, playerId: playerId || '', type: note.type, text: note.text, date: data.today, private: playerId ? note.priv : true })) setNote({ type: note.type, text: '', priv: false });
       }}>{busy.note ? 'Saving…' : 'Save note'}</button>
     </div>
   );
@@ -235,7 +260,22 @@ export default function KidsAdmin({ role }) {
         <div key={n.id} className="kd-note">
           <span className="kd-ntype" style={{ background: bg, color: fg }}>{n.type}</span>
           {who && <span style={{ fontSize: 15, fontWeight: 600, marginLeft: 8 }}>{who.name}</span>}
+          {n.private === 'Y' && n.playerId && <span className="kd-ntype" style={{ background: '#f2f2f7', color: '#6e6e73', marginLeft: 6 }}>Private</span>}
           <div className="kd-ntext">{n.text}</div>
+          {who && n.private !== 'Y' && SENDABLE(n.type) && (() => {
+            const link = waLink(who.parentPhone, parentMessage(n, who));
+            if (!link) return <div style={{ fontSize: 13, color: '#8e8e93', marginTop: 8 }}>No parent WhatsApp number on file</div>;
+            return (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
+                <a className="btn-outline" href={link} target="_blank" rel="noreferrer"
+                  style={n.sentAt ? null : { background: '#1f9d55', color: '#fff' }}
+                  onClick={() => act('s' + n.id, { action: 'mark_sent', id: n.id })}>
+                  <Icon n="chat" size={17} />{n.sentAt ? 'Send again' : 'Send to parent'}
+                </a>
+                {n.sentAt && <span style={{ fontSize: 13, color: '#1f9d55', fontWeight: 600 }}>Sent {fmt(n.sentAt.slice(0, 10))} by {n.sentBy}</span>}
+              </div>
+            );
+          })()}
           <div className="kd-nmeta"><span>{fmt(n.date)} · {n.by}</span>
             {(isAdmin || n.by === data.me) && <button className="btn-ghost" style={{ minHeight: 30, padding: 0, color: '#8e8e93' }}
               onClick={() => confirm('Delete this note?') && act('dn' + n.id, { action: 'delete_note', id: n.id })}><Icon n="x" size={16} /></button>}
@@ -262,7 +302,7 @@ export default function KidsAdmin({ role }) {
         <div className="kd-stat">
           <div><b>{att.length}</b><span>sessions</span></div>
           <div><b>{groupDates.length ? Math.round(100 * att.length / groupDates.length) : 0}%</b><span>attendance</span></div>
-          <div><b>{att.length ? fmt(att.map(a => a.date).sort().pop()) : '–'}</b><span>last here</span></div>
+          <div><b style={{ color: '#b86e00' }}>{starsOf(pl.id).length}</b><span>star awards</span></div>
         </div>
         {pl.medical && <div className="alert-err" style={{ marginTop: 0, marginBottom: 12 }}><Icon n="alert" size={18} style={{ marginTop: 1 }} /><span><b>Medical:</b> {pl.medical}</span></div>}
         <div className="card" style={{ padding: '4px 16px' }}>
@@ -277,9 +317,9 @@ export default function KidsAdmin({ role }) {
           <button className="btn-outline" style={{ flex: wa ? 'none' : 1, minHeight: 54 }} onClick={() => setForm({ ...pl })}>Edit</button>
         </div>
         <div className="sec">Add a note</div>
-        <NoteForm playerId={pl.id} />
+        {NoteForm({ playerId: pl.id })}
         <div className="sec">Notes and parent messages</div>
-        <NoteList list={notes} />
+        {NoteList({ list: notes })}
       </div>
     );
   }
@@ -300,6 +340,7 @@ export default function KidsAdmin({ role }) {
       <div className="kd-sub">
         <button className={`kd-sb${sub === 'att' ? ' on' : ''}`} onClick={() => setSub('att')}>Attendance</button>
         <button className={`kd-sb${sub === 'players' ? ' on' : ''}`} onClick={() => setSub('players')}>Players</button>
+        <button className={`kd-sb${sub === 'star' ? ' on' : ''}`} onClick={() => { setSub('star'); setWeek(w => w || weekOf(data.today)); setStarPick(null); }}>Star</button>
         <button className={`kd-sb${sub === 'notes' ? ' on' : ''}`} onClick={() => setSub('notes')}>Notes</button>
       </div>
       {errBox}
@@ -365,6 +406,7 @@ export default function KidsAdmin({ role }) {
                 <span className="gi" style={{ width: 38, height: 38, borderRadius: '50%', background: '#eef0f8', color: '#0d1b5e', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, flexShrink: 0 }}>{p.name.slice(0, 1).toUpperCase()}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span className="kd-name">{p.name}</span>{p.medical && <span className="kd-flag">Medical</span>}
+                  {starsOf(p.id).length > 0 && <span className="kd-cnt" style={{ marginLeft: 8 }}><Icon n="star" size={14} stroke={2.2} />{starsOf(p.id).length}</span>}
                   <span className="kd-meta" style={{ display: 'block' }}>{[p.year, `${n} session${n !== 1 ? 's' : ''}`, p.parentName ? `Parent: ${p.parentName}` : ''].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span style={{ color: '#c7c7cc' }}><Icon n="chevron" size={18} /></span>
@@ -375,11 +417,90 @@ export default function KidsAdmin({ role }) {
         </>
       )}
 
+      {sub === 'star' && (() => {
+        const wk = week || weekOf(data.today);
+        const cur = (data.stars || []).find(x => x.week === wk && x.groupId === g.id);
+        const curP = cur && data.players.find(p => p.id === cur.playerId);
+        const wkEnd = add(wk, 6);
+        const hereThisWeek = new Set(data.attendance.filter(a => a.groupId === g.id && a.date >= wk && a.date <= wkEnd).map(a => a.playerId));
+        const gStars = (data.stars || []).filter(x => x.groupId === g.id);
+        const ranked = roster.map(p => {
+          const mine = gStars.filter(x => x.playerId === p.id);
+          return { p, count: mine.length, last: mine.map(x => x.week).sort().pop() || '', here: hereThisWeek.has(p.id) };
+        }).sort((a, b) => a.count - b.count || (b.here - a.here) || a.last.localeCompare(b.last) || a.p.name.localeCompare(b.p.name));
+        const minCount = ranked.length ? Math.min(...ranked.filter(r => r.here || !hereThisWeek.size).map(r => r.count).concat([Infinity])) : 0;
+        const link = curP ? waLink(curP.parentPhone, starMessage(cur, curP, g)) : '';
+        return (
+          <>
+            <div className="kd-datebar">
+              <button className="kd-arrow" aria-label="Previous week" onClick={() => { setWeek(add(wk, -7)); setStarPick(null); }}><Icon n="back" size={22} /></button>
+              <div className="inp" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>Week of {fmt(wk)}{wk === weekOf(data.today) ? ' · this week' : ''}</div>
+              <button className="kd-arrow" aria-label="Next week" onClick={() => { setWeek(add(wk, 7)); setStarPick(null); }}><Icon n="chevron" size={22} /></button>
+            </div>
+            {cur && curP && !starPick ? (
+              <div className="kd-star">
+                <div className="kd-starico"><Icon n="star" size={30} stroke={2} /></div>
+                <div style={{ fontSize: 13, opacity: .7, fontWeight: 600 }}>STAR OF THE WEEK</div>
+                <h3>{curP.name}</h3>
+                {cur.reason && <p>{cur.reason}</p>}
+                <p style={{ fontSize: 13, opacity: .6 }}>Chosen by {cur.by}{cur.sentAt ? ` · sent to parent ${fmt(cur.sentAt.slice(0, 10))}` : ''}</p>
+                <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+                  {link ? <a className="btn-outline" href={link} target="_blank" rel="noreferrer" style={{ background: cur.sentAt ? 'rgba(255,255,255,.15)' : '#1f9d55', color: '#fff' }}
+                      onClick={() => act('ss', { action: 'star_sent', week: wk, groupId: g.id })}><Icon n="chat" size={17} />{cur.sentAt ? 'Send again' : 'Tell the parent'}</a>
+                    : <span style={{ fontSize: 13, opacity: .7 }}>No parent WhatsApp on file</span>}
+                  <button className="btn-outline" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }} onClick={() => { setStarPick(cur.playerId); setStarWhy(cur.reason || ''); }}>Change</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="sec" style={{ marginTop: 6 }}>{starPick ? 'Why are they the star?' : 'Pick this week\'s star'}</div>
+                {starPick && (() => { const sp = data.players.find(p => p.id === starPick); return (
+                  <div className="card">
+                    <div style={{ fontSize: 19, fontWeight: 700, marginBottom: 8 }}>{sp?.name}</div>
+                    <textarea className="inp" rows={2} value={starWhy} onChange={e => setStarWhy(e.target.value)} placeholder="For example: amazing effort and always helping teammates" />
+                    <button className="btn-primary" style={{ marginTop: 10 }} disabled={busy.star}
+                      onClick={async () => { if (await act('star', { action: 'set_star', week: wk, groupId: g.id, playerId: starPick, reason: starWhy })) { setStarPick(null); setStarWhy(''); } }}>
+                      <Icon n="star" size={19} />{busy.star ? 'Saving…' : 'Make them star of the week'}
+                    </button>
+                    <button className="btn-ghost" style={{ width: '100%', justifyContent: 'center' }} onClick={() => setStarPick(null)}>Cancel</button>
+                  </div>
+                ); })()}
+                {!starPick && <div style={{ fontSize: 14, color: '#6e6e73', margin: '-2px 4px 10px' }}>Players with the fewest stars are at the top, so everyone gets a turn.</div>}
+                {!starPick && ranked.map(r => (
+                  <button key={r.p.id} className="kd-row" onClick={() => { setStarPick(r.p.id); setStarWhy(''); }}>
+                    <span className="kd-chk" style={{ borderColor: '#f4c21b', color: '#b86e00', background: r.count ? '#fdf0c4' : '#fff', fontSize: 14, fontWeight: 700 }}>{r.count}</span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span className="kd-name">{r.p.name}</span>{r.count === minCount && (r.here || !hereThisWeek.size) && <span className="kd-sugg">Suggested</span>}
+                      <span className="kd-meta" style={{ display: 'block' }}>{[r.count ? `${r.count} star${r.count !== 1 ? 's' : ''}, last week of ${fmt(r.last)}` : 'No stars yet', r.here ? 'Here this week' : ''].filter(Boolean).join(' · ')}</span>
+                    </span>
+                    <span style={{ color: '#c7c7cc' }}><Icon n="chevron" size={18} /></span>
+                  </button>
+                ))}
+                {!starPick && ranked.length === 0 && <div className="alert-info">Add players to this group first.</div>}
+              </>
+            )}
+            {gStars.length > 0 && !starPick && (
+              <>
+                <div className="sec">Past stars</div>
+                <div className="glist">
+                  {[...gStars].sort((a, b) => b.week.localeCompare(a.week)).slice(0, 12).map(x => (
+                    <button key={x.week} className="grow" onClick={() => setWeek(x.week)}>
+                      <span className="gi" style={{ background: '#f4c21b', color: '#2a2000' }}><Icon n="star" size={17} stroke={2} /></span>
+                      <span className="gt">{data.players.find(p => p.id === x.playerId)?.name || 'Unknown'}<span style={{ display: 'block', fontSize: 13, color: '#6e6e73' }}>Week of {fmt(x.week)}</span></span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </>
+        );
+      })()}
+
       {sub === 'notes' && (
         <>
-          <NoteForm playerId="" />
+          {NoteForm({ playerId: '' })}
           <div className="sec">All notes for this group</div>
-          <NoteList list={gNotes} />
+          {NoteList({ list: gNotes })}
         </>
       )}
     </div>
