@@ -383,10 +383,13 @@ export default function App() {
   useEffect(()=>{ fetch('/api/auth').then(r=>r.json()).then(d=>setMe(d.me||null)).catch(()=>setMe(null)); },[]);
   const tabsFor = ROLE_TABS[me?.role] || [];
   const hasArea = k => k==='social' ? SOCIAL_KEYS.some(x=>tabsFor.includes(x)) : tabsFor.includes(k);
-  const areaOf = k => SOCIAL_KEYS.includes(k) ? 'social' : k;
+  const areaOf = k => (SOCIAL_KEYS.includes(k)||k==='game') ? 'social' : k;
   const [plSearch, setPlSearch] = useState('');
   const [plOpen, setPlOpen] = useState(null);
-  useEffect(()=>{ if(me&&!me.mustChange&&tabsFor.length&&!tabsFor.includes(av)&&!['home','social'].includes(av)) setAv('home'); },[me]);
+  const [gtab, setGtab] = useState('players');   // inside one game: players | teams | details
+  const [game, setGame] = useState(null);
+  const openGame = s => { setGame(s); setGtab('players'); setGnSess(s); setTmForcePool(false); setTmSess(s); setAv('game'); window.scrollTo(0,0); };
+  useEffect(()=>{ if(me&&!me.mustChange&&tabsFor.length&&!tabsFor.includes(av)&&!['home','social','game'].includes(av)) setAv('home'); },[me]);
   const [draft, setDraft]     = useState({...DEF, id:genId()});
   const [editId, setEditId]   = useState(null);
   const [saving, setSaving]   = useState(false);
@@ -523,7 +526,8 @@ export default function App() {
         body:JSON.stringify({action:'publish',session:draft})});
       loadAll();
       setDraft({...DEF,id:genId()}); setEditId(null);
-      alert('Session published!');
+      alert(editId?'Session updated.':'Session published!');
+      setAv('social'); setGame(null);
     }finally{setSaving(false);}
   };
 
@@ -1133,10 +1137,11 @@ export default function App() {
           <>
             {!['home','kids'].includes(av)&&(
               <div className="lhead page" style={{paddingBottom:2}}>
-                {SOCIAL_KEYS.includes(av)&&(
+                {(SOCIAL_KEYS.includes(av)||av==='game')&&(
                   <button className="back-btn" style={{marginLeft:-6,marginBottom:0,minHeight:36,padding:0}} onClick={()=>goSection('social')}><Icon n="back" size={20}/>Social games</button>
                 )}
-                <div className="ltitle">{TITLES[av]||''}</div>
+                <div className="ltitle">{av==='game'&&game?new Date(game.date+'T00:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'}):av==='setup'?(editId?'Edit session':'New session'):(TITLES[av]||'')}</div>
+                {av==='game'&&game&&<div className="lsub">{game.time} · {game.location}</div>}
               </div>
             )}
             {tabsFor.length>0&&(
@@ -1187,24 +1192,70 @@ export default function App() {
               );
             })()}
             {av==='social'&&(
-              <div className="page pad" style={{paddingTop:10}}>
-                <div className="dash">
-                  {SOCIAL.filter(t=>tabsFor.includes(t.key)).map(t=>{
-                    const next=[...sessions].sort((a,b)=>a.date.localeCompare(b.date))[0];
-                    const info={night:next?`${new Date(next.date+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${counts[next.id]||0} signed up`:'No game coming up',
-                      setup:sessions.length?`${sessions.length} open session${sessions.length!==1?'s':''}`:'No open sessions',
-                      players:`${players.length} players`};
-                    return(
-                      <button key={t.key} className="dtile" onClick={()=>goSection(t.key)}>
-                        <span className="dico" style={{background:t.color}}><Icon n={t.icon} size={26} stroke={1.9}/></span>
-                        <span className="dlabel">{t.label}</span>
-                        <span className="dsub">{info[t.key]||t.sub}</span>
-                      </button>
-                    );
-                  })}
+              <div className="page pad" style={{paddingTop:8}}>
+                <div className="sec" style={{marginTop:6}}>Games</div>
+                {sessions.length===0&&<div className="alert-info" style={{marginBottom:12}}>No games open for sign-up.</div>}
+                {[...sessions].sort((a,b)=>a.date.localeCompare(b.date)).map(s=>{
+                  const n=counts[s.id]||0, left=Math.max(0,(s.maxGames||0)-n);
+                  return(
+                    <button key={s.id} className="pick" style={{width:'100%',border:'none',textAlign:'left',display:'block'}} onClick={()=>openGame(s)}>
+                      <div className="pick-head" style={{marginBottom:4}}>
+                        <div className="pick-title">{new Date(s.date+'T00:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})}</div>
+                        <span style={{color:'#c7c7cc'}}><Icon n="chevron" size={20}/></span>
+                      </div>
+                      <div className="pick-meta"><Icon n="clock" size={18}/>{s.time}</div>
+                      <div className="pick-meta"><Icon n="pin" size={18}/>{s.location}</div>
+                      <div className="pick-spots">
+                        <div className="psn"><div className="psn-n" style={{color:'#0d1b5e'}}>{n}</div><div className="psn-l">signed up</div></div>
+                        <div className="psn"><div className="psn-n" style={{color:left===0?'#e5383b':left<=5?'#b86e00':'#1f9d55'}}>{left}</div><div className="psn-l">spots left</div></div>
+                      </div>
+                    </button>
+                  );
+                })}
+                {tabsFor.includes('setup')&&(
+                  <button className="btn-primary" style={{marginTop:4}} onClick={()=>{setDraft({...DEF,id:genId()});setEditId(null);goSection('setup');}}>
+                    <Icon n="plus" size={19}/>New session
+                  </button>
+                )}
+                <div className="sec" style={{marginTop:28}}>More</div>
+                <div className="glist">
+                  {SOCIAL.filter(t=>['players','history'].includes(t.key)&&tabsFor.includes(t.key)).map(t=>(
+                    <button key={t.key} className="grow" onClick={()=>goSection(t.key)}>
+                      <span className="gi" style={{background:t.color}}><Icon n={t.icon} size={17} stroke={2}/></span>
+                      <span className="gt">{t.label}<span style={{display:'block',fontSize:13,color:'#6e6e73',marginTop:1}}>{t.key==='players'?`${players.length} players · ratings and setters`:t.sub}</span></span>
+                      <span className="gc"><Icon n="chevron" size={18}/></span>
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
+            {av==='game'&&game&&(
+              <div className="page" style={{padding:'10px 16px 0'}}>
+                <div className="n-sel" style={{marginBottom:4}}>
+                  {[['players','Players'],['teams','Teams'],['details','Details']].filter(([k])=>k!=='teams'||tabsFor.includes('teams')).map(([k,l])=>(
+                    <button key={k} className={`n-btn${gtab===k?' on':''}`} onClick={()=>setGtab(k)}>{l}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {av==='game'&&game&&gtab==='details'&&(()=>{
+              const n=counts[game.id]||0;
+              return(
+                <div className="page pad">
+                  <div className="card" style={{padding:'4px 16px'}}>
+                    {[['Title',game.title],['Signed up',`${n} of ${game.maxGames}`],['Price',`${game.prices?.games||35} AED`],['Hosts',game.hosts||'–'],['Notes for players',game.notes||'–']].map(([k,v])=>(
+                      <div key={k} style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:16,padding:'12px 0',borderBottom:'.5px solid #e5e5ea'}}><span style={{color:'#6e6e73'}}>{k}</span><span style={{textAlign:'right'}}>{v}</span></div>
+                    ))}
+                  </div>
+                  {tabsFor.includes('setup')&&(
+                    <>
+                      <button className="btn-primary" onClick={()=>{setDraft({...game});setEditId(game.id);goSection('setup');}}>Edit session</button>
+                      <button className="btn-danger" style={{width:'100%',marginTop:10,minHeight:52}} onClick={async()=>{await doClose(game.id);}}>Close sign-ups</button>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
             {av==='kids'&&tabsFor.includes('kids')&&<KidsAdmin role={me.role}/>}
             {av==='players'&&tabsFor.includes('players')&&(
               <div className="page pad">
@@ -1247,8 +1298,8 @@ export default function App() {
 
             {/* ── SETUP ── */}
             {av==='setup'&&tabsFor.includes('setup')&&(
-              <div className="pad">
-                {sessions.length>0&&(
+              <div className="pad page">
+                {false&&sessions.length>0&&(
                   <>
                     <div className="sec sec-line" style={{marginTop:4}}>Open sessions</div>
                     {sessions.map(s=>(
@@ -1265,7 +1316,7 @@ export default function App() {
                   </>
                 )}
 
-                <div className="sec sec-line" style={{marginTop:sessions.length>0?4:4}}>{editId?'Edit session':'New session'}</div>
+                
                 <div className="fl"><label>Title</label>
                   <input className="inp" value={draft.title} onChange={e=>setDraft(p=>({...p,title:e.target.value}))}/>
                 </div>
@@ -1334,8 +1385,8 @@ export default function App() {
             )}
 
             {/* ── ON THE NIGHT ── */}
-            {av==='night'&&tabsFor.includes('night')&&(
-              <div className="pad">
+            {(av==='night'||(av==='game'&&gtab==='players'))&&tabsFor.includes('night')&&(
+              <div className="pad page">
                 {!gnSess?(
                   <>
                     <div className="sec sec-line" style={{marginTop:4}}>Choose a session</div>
@@ -1351,14 +1402,19 @@ export default function App() {
                   </>
                 ):(
                   <>
+                    {av==='game'?(
+                      <div style={{display:'flex',justifyContent:'flex-end',margin:'-4px 0 6px'}}>
+                        <button className="btn-ghost" onClick={()=>loadGn(gnSess)}><Icon n="refresh" size={17}/>Refresh</button>
+                      </div>
+                    ):(
                     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:2}}>
                       <button className="back-btn" style={{marginLeft:-6,marginBottom:0}} onClick={()=>setGnSess(null)}><Icon n="back" size={20}/>Sessions</button>
                       <button className="btn-outline" onClick={()=>loadGn(gnSess)}><Icon n="refresh" size={17}/>Refresh</button>
-                    </div>
-                    <div className="card" style={{marginBottom:14}}>
+                    </div>)}
+                    {av!=='game'&&<div className="card" style={{marginBottom:14}}>
                       <div style={{fontSize:19,fontWeight:700,color:'#1c1c1e',letterSpacing:'-.01em'}}>{gnSess.title}</div>
                       <div style={{fontSize:15,color:'#6e6e73',marginTop:3}}>{fmtLong(gnSess.date)} · {gnSess.location}</div>
-                    </div>
+                    </div>}
 
                     {gnFriends.length>0&&(
                       <div className="card card-teal" style={{marginBottom:12}}>
@@ -1498,8 +1554,8 @@ export default function App() {
             )}
 
             {/* ── TEAMS ── */}
-            {av==='teams'&&tabsFor.includes('teams')&&(
-              <div className="pad">
+            {(av==='teams'||(av==='game'&&gtab==='teams'))&&tabsFor.includes('teams')&&(
+              <div className="pad page">
                 {!tmSess?(
                   <>
                     <div className="sec sec-line" style={{marginTop:4}}>Choose a session</div>
@@ -1513,14 +1569,19 @@ export default function App() {
                   </>
                 ):(
                   <>
+                    {av==='game'?(
+                      <div style={{display:'flex',justifyContent:'flex-end',margin:'-4px 0 6px'}}>
+                        <button className="btn-ghost" onClick={()=>{setTmForcePool(false);loadTm(tmSess);}}><Icon n="refresh" size={17}/>Refresh</button>
+                      </div>
+                    ):(
                     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:2}}>
                       <button className="back-btn" style={{marginLeft:-6,marginBottom:0}} onClick={()=>{setTmForcePool(false);setTmSess(null);}}><Icon n="back" size={20}/>Sessions</button>
                       <button className="btn-outline" onClick={()=>{setTmForcePool(false);loadTm(tmSess);}}><Icon n="refresh" size={17}/>Refresh</button>
-                    </div>
-                    <div className="card" style={{marginBottom:14}}>
+                    </div>)}
+                    {av!=='game'&&<div className="card" style={{marginBottom:14}}>
                       <div style={{fontSize:19,fontWeight:700,color:'#1c1c1e',letterSpacing:'-.01em'}}>{tmSess.title}</div>
                       <div style={{fontSize:15,color:'#6e6e73',marginTop:3}}>{fmtLong(tmSess.date)} · {tmSess.location}</div>
-                    </div>
+                    </div>}
 
                     {tmFriends.length>0&&(
                       <div className="card" style={{borderLeft:'4px solid #7c3aed',marginBottom:12}}>
@@ -1581,7 +1642,7 @@ export default function App() {
                     ))}
 
                     {tmPool.length===0&&tmTeams.length===0&&(
-                      <div className="alert-info">No confirmed paid players yet. Mark players as paid in On the Night first.</div>
+                      <div className="alert-info">No paid players yet. Mark players as Paid on the Players tab first.</div>
                     )}
 
                     {tmTeams.length>0&&(
