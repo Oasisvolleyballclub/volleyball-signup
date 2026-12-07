@@ -77,11 +77,11 @@ export default function MoneyAdmin() {
   const sum = useMemo(() => {
     if (!d) return null;
     const p = periods[period];
-    return summarise({ games: d.games, training: d.training, expenses: d.expenses, from: p.from, to: p.to, today });
+    return summarise({ games: d.games, training: d.training, kids: d.kids, expenses: d.expenses, from: p.from, to: p.to, today });
   }, [d, period, periods]);
   const projection = useMemo(() => {
     if (!d) return null;
-    const s = summarise({ games: d.games, training: d.training, expenses: d.expenses, from: SEASON_START, to: SEASON_END, today });
+    const s = summarise({ games: d.games, training: d.training, kids: d.kids, expenses: d.expenses, from: SEASON_START, to: SEASON_END, today });
     return projectSeason(s, today);
   }, [d]);
 
@@ -125,6 +125,7 @@ export default function MoneyAdmin() {
                 <tbody>
                   <tr><td>Social games<div style={{ fontSize: 12, color: '#8e8e93' }}>{sum.social.games} games · court hire</div></td><td>{n0(sum.social.in)}</td><td>{n0(sum.social.out)}</td><td style={{ color: col(sum.social.net), fontWeight: 700 }}>{signed(sum.social.net)}</td></tr>
                   <tr><td>Ladies training<div style={{ fontSize: 12, color: '#8e8e93' }}>{sum.train.sessions} sessions · court + coach</div></td><td>{n0(sum.train.in)}</td><td>{n0(sum.train.out)}</td><td style={{ color: col(sum.train.net), fontWeight: 700 }}>{signed(sum.train.net)}</td></tr>
+                  <tr><td>Kids &amp; youth<div style={{ fontSize: 12, color: '#8e8e93' }}>{sum.kids.sessions} sessions · coach + hall</div></td><td>{n0(sum.kids.in)}</td><td>{n0(sum.kids.out)}</td><td style={{ color: col(sum.kids.net), fontWeight: 700 }}>{signed(sum.kids.net)}</td></tr>
                   <tr><td>Other expenses<div style={{ fontSize: 12, color: '#8e8e93' }}>{sum.other.count} items</div></td><td>—</td><td>{n0(sum.other.out)}</td><td style={{ color: col(-sum.other.out), fontWeight: 700 }}>{signed(-sum.other.out)}</td></tr>
                   <tr className="tot"><td>Total</td><td>{n0(sum.moneyIn)}</td><td>{n0(sum.moneyOut)}</td><td style={{ color: col(sum.net) }}>{signed(sum.net)}</td></tr>
                 </tbody>
@@ -174,6 +175,7 @@ export default function MoneyAdmin() {
             <div className="sec">Still to come in</div>
             <div className="card" style={{ padding: '4px 14px' }}>
               <div className="mn-line"><span>Ladies owe for training</span><b style={{ color: d.training.owed ? '#e5383b' : '#6e6e73' }}>{n0(d.training.owed)} AED</b></div>
+              <div className="mn-line"><span>Kids &amp; youth fees not paid yet</span><b style={{ color: d.kids?.owed ? '#e5383b' : '#6e6e73' }}>{n0(d.kids?.owed || 0)} AED</b></div>
               <div className="mn-line"><span>Unpaid at social games <span style={{ color: '#8e8e93' }}>({periods[period].label.toLowerCase()})</span></span><b style={{ color: sum.unpaidSocial ? '#e5383b' : '#6e6e73' }}>{n0(sum.unpaidSocial)} AED</b></div>
               {sum.unpaidGames.slice(0, 6).map(g => (
                 <div key={g.date} style={{ fontSize: 13, color: '#6e6e73', padding: '0 0 8px' }}>{fmtDay(g.date)}: {g.unpaid.join(', ')}</div>

@@ -4,6 +4,8 @@ import { getMe, can } from '@/lib/auth';
 import { computeTraining, isoToday } from '@/lib/training';
 import { readAll, writeTab, appendTab, genId } from '@/lib/trainingData';
 import { buildGames } from '@/lib/money';
+import { readKids } from '@/lib/kidsData';
+import { kidsMoney } from '@/lib/kids';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +13,7 @@ const bad = msg => NextResponse.json({ error: msg }, { status: 400 });
 const isISO = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
 const numOrBlank = v => (v === '' || v === null || v === undefined || isNaN(Number(v)) ? '' : Number(v));
 
-function payload(data) {
+function payload(data, kidsData) {
   const today = isoToday();
   const t = computeTraining(data, today);
   return {
@@ -24,6 +26,7 @@ function payload(data) {
       owed: t.totals.owed, credits: t.totals.credits, prepaidSessionsLeft: t.totals.prepaidSessionsLeft,
       hostCreditsGiven: t.players.reduce((n, p) => n + p.credit, 0),
     },
+    kids: kidsData ? kidsMoney(kidsData, today) : { payments: [], sessions: [], owed: 0 },
     needsImport: data.gameMoney.length === 0 && data.expenses.length === 0,
   };
 }
@@ -33,7 +36,8 @@ export async function GET(req) {
     const s = getSheets();
     const me = await getMe(s, req);
     if (!can(me, 'admin')) return NextResponse.json({ error: 'Admins only' }, { status: 401 });
-    return NextResponse.json(payload(await readAll(s, { money: true })));
+    const [data, kidsData] = await Promise.all([readAll(s, { money: true }), readKids(s).catch(() => null)]);
+    return NextResponse.json(payload(data, kidsData));
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
@@ -97,7 +101,7 @@ export async function POST(req) {
     }
 
     await logActivity(s, me, 'money ' + body.action, log);
-    return NextResponse.json({ ok: true, ...payload(await readAll(s, { money: true })) });
+    return NextResponse.json({ ok: true, ...payload(await readAll(s, { money: true }), await readKids(s).catch(() => null)) });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }

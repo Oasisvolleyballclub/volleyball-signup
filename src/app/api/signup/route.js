@@ -543,10 +543,13 @@ export async function POST(req) {
         requestBody: { values: [['','','','','','','','','','','']] },
       });
 
-      // Step 2: Append player as Waitlist at the bottom
+      // Step 2: Add player as Waitlist on the next free row (same as a normal sign-up).
+      // values.append is not used here: column A is blank on app rows, so Sheets' table
+      // detection could start the row in column B and shift every value one column right.
       // Amount=0, Paid=No, Name, Type=Waitlist, Rating, Status=Pending, Attended=Yes, Host=No, SignedAt=original
-      await s.spreadsheets.values.append({
-        spreadsheetId: SHEET, range: 'Sessions!A:K',
+      const wlRow = await findNextRow(s);
+      await s.spreadsheets.values.update({
+        spreadsheetId: SHEET, range: `Sessions!A${wlRow}:K${wlRow}`,
         valueInputOption: 'RAW',
         requestBody: { values: [[
           '',

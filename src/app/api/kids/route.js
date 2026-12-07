@@ -3,11 +3,15 @@ import { getSheets, logActivity, uaeNow } from '@/lib/sheets';
 import { getMe, can } from '@/lib/auth';
 import { readKids, writeKids, appendKids, genId } from '@/lib/kidsData';
 import { isoToday } from '@/lib/training';
+import { PLANS, PAY_METHODS } from '@/lib/kids';
 
 export const dynamic = 'force-dynamic';
 
 const STAFF = ['admin', 'coach', 'kids'];
-const ADMIN_ONLY = new Set(['save_group']);
+const ADMIN_ONLY = new Set(['mark_sent', 'star_sent', 'save_group', 'save_term', 'save_fee', 'delete_fee', 'add_payment', 'delete_payment']);
+
+// Coaches never see money: fees and payments are only sent to admins.
+const forRole = (data, me) => (me.role === 'admin' ? data : { ...data, fees: [], payments: [] });
 const bad = msg => NextResponse.json({ error: msg }, { status: 400 });
 const isISO = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
 const NOTE_TYPES = ['Comment', 'Parent message', 'Progress', 'Injury'];
@@ -18,7 +22,7 @@ export async function GET(req) {
     const me = await getMe(s, req);
     if (!can(me, ...STAFF)) return NextResponse.json({ error: 'Please log in' }, { status: 401 });
     const data = await readKids(s);
-    return NextResponse.json({ ...data, today: isoToday(), role: me.role, me: me.name });
+    return NextResponse.json({ ...forRole(data, me), today: isoToday(), role: me.role, me: me.name });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
@@ -39,7 +43,8 @@ export async function POST(req) {
         const g = body.group || {};
         if (!String(g.name || '').trim()) return bad('Group name is required');
         const rec = { id: g.id || genId(), name: g.name.trim(), school: g.school || '', days: g.days || '', time: g.time || '',
-          years: g.years || '', coach: g.coach || '', active: g.active === 'N' ? 'N' : 'Y', notes: g.notes || '' };
+          years: g.years || '', coach: g.coach || '', active: g.active === 'N' ? 'N' : 'Y', notes: g.notes || '',
+          type: g.type === 'ECA' ? 'ECA' : 'Club', coachCost: g.coachCost ?? '', hallCost: g.hallCost ?? '' };
         const i = data.groups.findIndex(x => x.id === rec.id);
         if (i >= 0) data.groups[i] = rec; else data.groups.push(rec);
         await writeKids(s, 'groups', data.groups);
@@ -126,6 +131,47 @@ export async function POST(req) {
         await writeKids(s, 'stars', data.stars);
         break;
       }
+      case 'save_term': {
+        const t = body.term || {};
+        if (!String(t.name || '').trim() || !isISO(t.start) || !isISO(t.end)) return bad('Term name, start and end are required');
+        const rec = { id: t.id || genId(), name: t.name.trim(), start: t.start, end: t.end, sessionsTwice: t.sessionsTwice ?? '', sessionsOnce: t.sessionsOnce ?? '',
+          rateTwice: t.rateTwice ?? '', rateOnce: t.rateOnce ?? '' };
+        const i = data.terms.findIndex(x => x.id === rec.id);
+        if (i >= 0) data.terms[i] = rec; else data.terms.push(rec);
+        data.terms.sort((a, b) => a.start.localeCompare(b.start));
+        await writeKids(s, 'terms', data.terms);
+        detail = rec.name;
+        break;
+      }
+      case 'save_fee': {
+        const f = body.fee || {};
+        if (!f.termId || !f.groupId || !f.playerId) return bad('Term, group and player are required');
+        const rec = { id: f.id || genId(), termId: f.termId, groupId: f.groupId, playerId: f.playerId, plan: PLANS.includes(f.plan) ? f.plan : 'Twice a week',
+          day: f.plan === 'Once a week' ? String(f.day ?? '') : '', start: isISO(f.start) ? f.start : '', sessions: Number(f.sessions) || 0,
+          rate: Number(f.rate) || 0, amount: Number(f.amount) || 0, discount: Number(f.discount) || 0, notes: f.notes || '' };
+        const rows = data.fees.filter(x => x.id !== rec.id && !(x.termId === rec.termId && x.playerId === rec.playerId));
+        rows.push(rec);
+        await writeKids(s, 'fees', rows);
+        detail = `${data.players.find(p => p.id === rec.playerId)?.name || ''} ${rec.plan} ${rec.amount - rec.discount} AED`;
+        break;
+      }
+      case 'delete_fee': {
+        await writeKids(s, 'fees', data.fees.filter(x => x.id !== body.id));
+        break;
+      }
+      case 'add_payment': {
+        const p = body.payment || {};
+        if (!(Number(p.amount) > 0) || !p.termId || !p.groupId) return bad('Amount, term and group are required');
+        await appendKids(s, 'payments', [{ id: genId(), date: isISO(p.date) ? p.date : isoToday(), termId: p.termId, groupId: p.groupId,
+          playerId: p.playerId || '', amount: Number(p.amount), method: PAY_METHODS.includes(p.method) ? p.method : 'Bank transfer',
+          notes: p.notes || '', by: me.name }]);
+        detail = `${p.amount} AED ${data.players.find(x => x.id === p.playerId)?.name || 'ISM payout'}`;
+        break;
+      }
+      case 'delete_payment': {
+        await writeKids(s, 'payments', data.payments.filter(x => x.id !== body.id));
+        break;
+      }
       case 'delete_note': {
         const n = data.notes.find(x => x.id === body.id);
         if (!n) return bad('Note not found');
@@ -138,7 +184,7 @@ export async function POST(req) {
     }
     await logActivity(s, me, 'kids ' + body.action, detail);
     const fresh = await readKids(s);
-    return NextResponse.json({ ok: true, ...fresh, today: isoToday(), role: me.role, me: me.name });
+    return NextResponse.json({ ok: true, ...forRole(fresh, me), today: isoToday(), role: me.role, me: me.name });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }

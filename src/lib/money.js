@@ -79,23 +79,27 @@ const monthOf = d => d.slice(0, 7);
  * upcoming games are listed separately.
  * training = { payments:[{date,amount}], sessions:[{date,cost}], owed, credits, prepaidSessionsLeft }
  */
-export function summarise({ games, training, expenses, from, to, today }) {
+export function summarise({ games, training, kids, expenses, from, to, today }) {
   const inRange = d => d && d >= from && d <= to && d <= today;
   const g = games.filter(x => inRange(x.date));
   const tp = (training.payments || []).filter(p => inRange(p.date));
   const ts = (training.sessions || []).filter(s => inRange(s.date) && s.cost);
   const ex = (expenses || []).filter(e => inRange(e.date));
+  const kp = ((kids && kids.payments) || []).filter(p => inRange(p.date));
+  const ks = ((kids && kids.sessions) || []).filter(s => inRange(s.date) && s.cost);
 
   const social = { in: sum(g, 'income'), out: sum(g, 'cost'), games: g.length, players: sum(g, 'paying') };
   social.net = social.in - social.out;
   const train = { in: sum(tp, 'amount'), out: sum(ts, 'cost'), sessions: ts.length };
   train.net = train.in - train.out;
+  const kid = { in: sum(kp, 'amount'), out: sum(ks, 'cost'), sessions: ks.length };
+  kid.net = kid.in - kid.out;
   const other = { out: sum(ex, 'amount'), count: ex.length };
   const byCategory = {};
   for (const e of ex) byCategory[e.category || 'Other'] = (byCategory[e.category || 'Other'] || 0) + (num(e.amount) || 0);
 
-  const moneyIn = social.in + train.in;
-  const moneyOut = social.out + train.out + other.out;
+  const moneyIn = social.in + train.in + kid.in;
+  const moneyOut = social.out + train.out + kid.out + other.out;
 
   // Month by month
   const months = [];
@@ -108,15 +112,17 @@ export function summarise({ games, training, expenses, from, to, today }) {
       socialIn: sum(g.filter(x => inM(x.date)), 'income'), socialOut: sum(g.filter(x => inM(x.date)), 'cost'),
       trainIn: sum(tp.filter(x => inM(x.date)), 'amount'), trainOut: sum(ts.filter(x => inM(x.date)), 'cost'),
       otherOut: sum(ex.filter(x => inM(x.date)), 'amount'),
+      kidsIn: sum(kp.filter(x => inM(x.date)), 'amount'), kidsOut: sum(ks.filter(x => inM(x.date)), 'cost'),
     };
-    row.in = row.socialIn + row.trainIn; row.out = row.socialOut + row.trainOut + row.otherOut; row.net = row.in - row.out;
+    row.in = row.socialIn + row.trainIn + row.kidsIn; row.out = row.socialOut + row.trainOut + row.kidsOut + row.otherOut; row.net = row.in - row.out;
     months.push(row);
     m = addMonths(m + '-01', 1).slice(0, 7);
   }
 
   const unpaidGames = g.filter(x => x.unpaidAmount > 0);
   return {
-    from, to, social, train, other, byCategory, moneyIn, moneyOut, net: moneyIn - moneyOut, months,
+    from, to, social, train, kids: kid, other, byCategory, moneyIn, moneyOut, net: moneyIn - moneyOut, months,
+    owedKids: (kids && kids.owed) || 0,
     owedTraining: training.owed || 0, creditsTraining: training.credits || 0,
     prepaidSessionsLeft: training.prepaidSessionsLeft || 0,
     unpaidSocial: unpaidGames.reduce((t, x) => t + x.unpaidAmount, 0), unpaidGames,
@@ -129,7 +135,7 @@ export function projectSeason(seasonSummary, today) {
   const full = seasonSummary.months.filter(r => r.month < today.slice(0, 7));
   const recent = full.slice(-3);
   if (!recent.length) return null;
-  const avg = recent.reduce((t, r) => t + (r.socialIn - r.socialOut + r.trainIn - r.trainOut), 0) / recent.length;
+  const avg = recent.reduce((t, r) => t + (r.socialIn - r.socialOut + r.trainIn - r.trainOut + (r.kidsIn || 0) - (r.kidsOut || 0)), 0) / recent.length;
   // whole months after this one, up to May, plus half of June (season ends 15 June)
   let monthsLeft = 0, m = addMonths(today.slice(0, 7) + '-01', 1).slice(0, 7);
   while (m < SEASON_END.slice(0, 7)) { monthsLeft++; m = addMonths(m + '-01', 1).slice(0, 7); }
