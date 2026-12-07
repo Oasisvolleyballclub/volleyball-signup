@@ -1,4 +1,5 @@
 'use client';
+import Icon from './Icons';
 import { useState, useEffect } from 'react';
 
 // Must match ROLES in src/lib/auth.js (the server enforces it; this only decides which tabs show)
@@ -35,7 +36,7 @@ export function LoginCard({ onLogin }) {
   return (
     <div className="lock">
       <div className="lock-card">
-        <div style={{ fontSize: 40, marginBottom: 12 }}>🔒</div>
+        <img className="lock-logo" src="/logo.png" alt="Oasis Volleyball Club" />
         <div className="lock-title">Staff login</div>
         <div className="lock-sub">For admins, hosts and coaches</div>
         <input className="inp" placeholder="Your name" autoComplete="username" value={name} onChange={e => setName(e.target.value)} style={{ marginBottom: 10 }} />
@@ -70,7 +71,7 @@ export function SetPasswordCard({ me, onDone }) {
   return (
     <div className="lock">
       <div className="lock-card">
-        <div style={{ fontSize: 40, marginBottom: 12 }}>🔑</div>
+        <img className="lock-logo" src="/logo.png" alt="Oasis Volleyball Club" />
         <div className="lock-title">Hi {me.name}!</div>
         <div className="lock-sub">Set your own password. After this, the old shared password stops working for everyone.</div>
         <PasswordFields busy={busy} label="Save my password" onSave={async pw => {
@@ -87,24 +88,32 @@ export function UserBar({ me, onChange }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   return (
-    <div style={{ background: '#fff', borderBottom: '1px solid #e2e8f0', padding: '8px 16px', fontSize: 12, color: '#64748b' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span>Logged in as <b style={{ color: '#0f172a' }}>{me.name}</b> · {ROLE_INFO[me.role]?.label}</span>
-        <span style={{ display: 'flex', gap: 12 }}>
-          <button className="btn-ghost" onClick={() => { setOpen(o => !o); setDone(false); }}>Password</button>
-          <button className="btn-ghost" onClick={async () => { await post({ action: 'logout' }).catch(() => {}); onChange(null); }}>Log out</button>
-        </span>
+    <>
+      <div className="glist">
+        <div className="grow" style={{ cursor: 'default' }}>
+          <span className="gi" style={{ borderRadius: '50%', background: '#12cdbd', color: '#0d1b5e', fontWeight: 700, fontSize: 15 }}>{(me.name || '?').slice(0, 1).toUpperCase()}</span>
+          <span className="gt">{me.name}<span style={{ display: 'block', fontSize: 13, color: '#6e6e73', marginTop: 1 }}>{ROLE_INFO[me.role]?.label}</span></span>
+        </div>
+        <button className="grow" onClick={() => { setOpen(o => !o); setDone(false); }}>
+          <span className="gi" style={{ background: '#8e8e93' }}><Icon n="key" size={17} stroke={2} /></span>
+          <span className="gt">Change password</span>
+          <span className="gc"><Icon n="chevron" size={18} /></span>
+        </button>
+        <button className="grow" style={{ color: '#e5383b' }} onClick={async () => { await post({ action: 'logout' }).catch(() => {}); onChange(null); }}>
+          <span className="gi" style={{ background: '#e5383b' }}><Icon n="back" size={17} stroke={2.2} /></span>
+          <span className="gt">Log out</span>
+        </button>
       </div>
       {open && (
-        <div style={{ maxWidth: 320, margin: '10px 0 6px' }}>
-          {done ? <div className="alert-info">Password changed ✓</div> :
-            <PasswordFields busy={busy} label="Change my password" onSave={async pw => {
+        <div className="card">
+          {done ? <div className="alert-info">Password changed</div> :
+            <PasswordFields busy={busy} label="Save new password" onSave={async pw => {
               setBusy(true);
               try { onChange((await post({ action: 'change_password', newPassword: pw })).me); setDone(true); } finally { setBusy(false); }
             }} />}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -141,15 +150,15 @@ export function TeamAdmin({ me }) {
     <div className="pad">
       {err && <div className="alert-err" style={{ marginTop: 0, marginBottom: 12 }}>{err}</div>}
       <div className="sec" style={{ marginTop: 4 }}>Who can log in</div>
-      {!users && <div style={{ color: '#64748b', fontSize: 13 }}>Loading…</div>}
+      {!users && <div style={{ color: '#6e6e73', fontSize: 14 }}>Loading…</div>}
       {users?.map(u => (
         <div key={u.name} className="card" style={{ padding: 12, opacity: u.active ? 1 : .55, cursor: 'pointer' }}
           onClick={() => setForm({ originalName: u.name, name: u.name, role: u.role, password: '', active: u.active })}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <b style={{ fontSize: 15 }}>{u.name}{u.name === me.name ? ' (you)' : ''}</b>
-            <span className={u.role === 'admin' ? 'pill-navy' : u.role === 'host' ? 'pill-blue' : 'pill-green'} style={{ marginTop: 0, fontSize: 11, padding: '3px 10px' }}>{ROLE_INFO[u.role]?.label || u.role}</span>
+            <span className={u.role === 'admin' ? 'pill-navy' : u.role === 'host' ? 'pill-blue' : 'pill-green'} style={{ marginTop: 0, fontSize: 12, padding: '3px 10px' }}>{ROLE_INFO[u.role]?.label || u.role}</span>
           </div>
-          <div style={{ fontSize: 12, color: '#64748b', marginTop: 3 }}>
+          <div style={{ fontSize: 13, color: '#6e6e73', marginTop: 3 }}>
             {u.active ? (u.lastLogin ? `Last login ${u.lastLogin}` : 'Has not logged in yet') : 'Deactivated — cannot log in'}
           </div>
         </div>
@@ -158,14 +167,14 @@ export function TeamAdmin({ me }) {
 
       {form && (
         <div className="card" style={{ border: '1.5px solid #0d1b5e' }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: '#0d1b5e', marginBottom: 12 }}>{form.originalName ? `Edit ${form.originalName}` : 'New login'}</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: '#0d1b5e', marginBottom: 12 }}>{form.originalName ? `Edit ${form.originalName}` : 'New login'}</div>
           <div className="fl"><label>Name (what they type to log in)</label>
             <input className="inp" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
           </div>
           <div className="fl"><label>Role</label>
             {Object.entries(ROLE_INFO).map(([k, r]) => (
               <div key={k} className={`tog${form.role === k ? ' on' : ''}`} style={{ marginBottom: 6 }} onClick={() => setForm(f => ({ ...f, role: k }))}>
-                <span>{form.role === k ? '● ' : '○ '}{r.label}<span style={{ fontWeight: 500, color: '#64748b' }}> — {r.what}</span></span>
+                <span>{form.role === k ? '● ' : '○ '}{r.label}<span style={{ fontWeight: 500, color: '#6e6e73' }}> — {r.what}</span></span>
               </div>
             ))}
           </div>
@@ -174,7 +183,7 @@ export function TeamAdmin({ me }) {
           </div>
           {form.originalName && (
             <div className={`tog${form.active ? ' on' : ''}`} style={{ marginBottom: 12 }} onClick={() => setForm(f => ({ ...f, active: !f.active }))}>
-              <span>{form.active ? '✓ Active — can log in' : 'Deactivated — cannot log in'}</span>
+              <span>{form.active ? 'Active · can log in' : 'Deactivated · cannot log in'}</span>
             </div>
           )}
           <div style={{ display: 'flex', gap: 8 }}>
@@ -187,16 +196,16 @@ export function TeamAdmin({ me }) {
       <div className="sec sec-line">Activity</div>
       <input className="inp" placeholder="Search (name, action…)" value={filter} onChange={e => setFilter(e.target.value)} style={{ marginBottom: 10 }} />
       <div className="card" style={{ padding: '4px 14px' }}>
-        {!activity && <div style={{ padding: 8, color: '#64748b', fontSize: 13 }}>Loading…</div>}
-        {activity && shown.length === 0 && <div style={{ padding: 8, color: '#94a3b8', fontSize: 13 }}>Nothing yet</div>}
+        {!activity && <div style={{ padding: 8, color: '#6e6e73', fontSize: 14 }}>Loading…</div>}
+        {activity && shown.length === 0 && <div style={{ padding: 8, color: '#8e8e93', fontSize: 14 }}>Nothing yet</div>}
         {shown.slice(0, 150).map((a, i) => (
-          <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9', fontSize: 13 }}>
-            <div><b>{a.who}</b> <span style={{ color: '#475569' }}>{a.action.replace(/_/g, ' ')}</span></div>
-            <div style={{ fontSize: 12, color: '#94a3b8' }}>{a.time}{a.details ? ` · ${a.details}` : ''}</div>
+          <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9', fontSize: 14 }}>
+            <div><b>{a.who}</b> <span style={{ color: '#3a3a3c' }}>{a.action.replace(/_/g, ' ')}</span></div>
+            <div style={{ fontSize: 13, color: '#8e8e93' }}>{a.time}{a.details ? ` · ${a.details}` : ''}</div>
           </div>
         ))}
       </div>
-      <button className="btn-ghost" style={{ marginTop: 12 }} onClick={load}>↻ Refresh</button>
+      <button className="btn-ghost" style={{ marginTop: 12 }} onClick={load}><Icon n="refresh" size={17} />Refresh</button>
     </div>
   );
 }

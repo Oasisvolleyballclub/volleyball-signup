@@ -1,4 +1,5 @@
 'use client';
+import Icon from './Icons';
 import { useState, useEffect, useMemo } from 'react';
 import {
   PACKAGES, DEFAULT_RATE, packageValidUntil, packageType, addDays, weekday,
@@ -14,30 +15,31 @@ const aed = n => `${Math.round(Number(n)||0).toLocaleString('en-US')} AED`;
 const METHODS = ['Aani', 'Bank transfer', 'Cash'];
 
 const CSS = `
-.lt-sub{display:flex;gap:6px;padding:12px 16px 0;}
-.lt-sb{flex:1;border:1.5px solid #e2e8f0;background:#fff;border-radius:10px;padding:9px 4px;font-size:12px;font-weight:700;color:#475569;}
-.lt-sb.on{background:#0d1b5e;border-color:#0d1b5e;color:#fff;}
-.lt-row{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:8px;}
-.lt-row.on{border-color:#22c55e;background:#f0fdf4;}
-.lt-chk{width:30px;height:30px;border-radius:50%;border:2px solid #cbd5e1;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:900;color:#fff;flex-shrink:0;background:#fff;}
-.lt-row.on .lt-chk{background:#22c55e;border-color:#22c55e;}
-.lt-name{font-size:15px;font-weight:700;color:#0f172a;}
-.lt-meta{font-size:12px;color:#64748b;margin-top:2px;}
-.lt-mini{border:1.5px solid #e2e8f0;background:#fff;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;color:#475569;white-space:nowrap;}
-.lt-mini.paid{background:#16a34a;border-color:#16a34a;color:#fff;}
-.lt-mini.owe{border-color:#fca5a5;color:#dc2626;}
-.lt-mini.trial{background:#7c3aed;border-color:#7c3aed;color:#fff;}
-.lt-stats{display:flex;gap:8px;margin-bottom:12px;}
-.lt-stat{flex:1;background:#fff;border-radius:12px;padding:10px 8px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.06);}
-.lt-stat b{display:block;font-size:17px;font-weight:900;color:#0d1b5e;}
-.lt-stat span{font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
-.lt-bal{font-size:13px;font-weight:800;text-align:right;white-space:nowrap;}
-.lt-line{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:7px 0;border-bottom:1px solid #f1f5f9;}
+.lt-sub{display:flex;gap:2px;margin:10px 16px 0;padding:3px;background:rgba(118,118,128,.12);border-radius:12px;max-width:488px;}
+@media(min-width:521px){.lt-sub{margin-left:auto;margin-right:auto;}}
+.lt-sb{flex:1;min-height:38px;border:none;background:none;border-radius:9px;padding:6px 4px;font-size:15px;font-weight:600;color:#3a3a3c;transition:all .15s;}
+.lt-sb.on{background:#fff;color:#1c1c1e;box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04);}
+.lt-row{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;min-height:64px;padding:12px 14px;margin-bottom:8px;transition:background .15s;}
+.lt-row.on{background:#fff;}
+.lt-chk{width:30px;height:30px;border-radius:50%;border:2px solid #c7c7cc;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;background:#fff;transition:all .15s;padding:0;}
+.lt-row.on .lt-chk{background:#1f9d55;border-color:#1f9d55;}
+.lt-name{font-size:17px;font-weight:600;color:#1c1c1e;}
+.lt-meta{font-size:14px;color:#6e6e73;margin-top:2px;}
+.lt-mini{display:inline-flex;align-items:center;gap:4px;min-height:34px;border:none;background:rgba(118,118,128,.12);border-radius:17px;padding:0 12px;font-size:13px;font-weight:600;color:#3a3a3c;white-space:nowrap;}
+.lt-mini.paid{background:#e8f7ee;color:#1f9d55;}
+.lt-mini.owe{background:#fdecec;color:#e5383b;}
+.lt-mini.trial{background:#ece7fd;color:#5b3cc4;}
+.lt-stats{display:flex;gap:10px;margin-bottom:14px;}
+.lt-stat{flex:1;background:#fff;border-radius:14px;padding:12px 8px;text-align:center;}
+.lt-stat b{display:block;font-size:22px;font-weight:700;color:#1c1c1e;letter-spacing:-.02em;}
+.lt-stat span{font-size:13px;color:#6e6e73;font-weight:500;}
+.lt-bal{font-size:15px;font-weight:600;text-align:right;white-space:nowrap;}
+.lt-line{display:flex;justify-content:space-between;gap:8px;font-size:15px;padding:10px 0;border-bottom:.5px solid #e5e5ea;}
 .lt-line:last-child{border-bottom:none;}
-.lt-x{background:none;border:none;color:#cbd5e1;font-size:15px;padding:0 2px;}
-.lt-x:hover{color:#ef4444;}
-.lt-datebar{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
-.lt-arrow{border:1.5px solid #e2e8f0;background:#fff;border-radius:10px;width:42px;height:42px;font-size:18px;font-weight:800;color:#0d1b5e;flex-shrink:0;}
+.lt-x{background:none;border:none;color:#c7c7cc;padding:4px;display:inline-flex;}
+.lt-x:hover{color:#e5383b;}
+.lt-datebar{display:flex;align-items:center;gap:8px;margin-bottom:14px;}
+.lt-arrow{border:none;background:#fff;border-radius:12px;width:50px;height:50px;color:#0d1b5e;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
 `;
 
 function flagPills(p) {
@@ -113,7 +115,7 @@ export default function LadiesAdmin({ role }) {
     setDate(d); setCostEdit(null);
   };
 
-  if (loading && !state) return <div className="pad" style={{ textAlign: 'center', color: '#64748b', paddingTop: 40 }}>Loading ladies' training…</div>;
+  if (loading && !state) return <div className="pad" style={{ textAlign: 'center', color: '#6e6e73', paddingTop: 40 }}>Loading ladies' training…</div>;
   if (!state) return <div className="pad"><div className="alert-err">{err || 'Could not load'}</div><button className="btn-outline" style={{ marginTop: 12 }} onClick={load}>Try again</button></div>;
 
   const needsImport = state.raw.players.length === 0;
@@ -123,9 +125,9 @@ export default function LadiesAdmin({ role }) {
     <div>
       <style>{CSS}</style>
       {!isCoach && <div className="lt-sub">
-        <button className={`lt-sb${sub==='roll'?' on':''}`} onClick={() => setSub('roll')}>✅ Roll call</button>
-        <button className={`lt-sb${sub==='players'?' on':''}`} onClick={() => { setSub('players'); setSelPlayer(null); }}>👩 Players</button>
-        <button className={`lt-sb${sub==='pay'?' on':''}`} onClick={() => setSub('pay')}>💳 Payments</button>
+        <button className={`lt-sb${sub==='roll'?' on':''}`} onClick={() => setSub('roll')}>Roll call</button>
+        <button className={`lt-sb${sub==='players'?' on':''}`} onClick={() => { setSub('players'); setSelPlayer(null); }}>Players</button>
+        <button className={`lt-sb${sub==='pay'?' on':''}`} onClick={() => setSub('pay')}>Payments</button>
       </div>}
       <div className="pad">
         {err && <div className="alert-err" style={{ marginTop: 0, marginBottom: 12 }}>{err}</div>}
@@ -144,19 +146,19 @@ export default function LadiesAdmin({ role }) {
           return (
             <>
               <div className="lt-datebar">
-                <button className="lt-arrow" onClick={() => stepDate(-1)}>‹</button>
+                <button className="lt-arrow" onClick={() => stepDate(-1)} aria-label="Previous session"><Icon n="back" size={22} /></button>
                 <input className="inp" type="date" value={date} onChange={e => { if (e.target.value) { setDate(e.target.value); setCostEdit(null); } }} style={{ textAlign: 'center', fontWeight: 700 }} />
-                <button className="lt-arrow" onClick={() => stepDate(1)}>›</button>
+                <button className="lt-arrow" onClick={() => stepDate(1)} aria-label="Next session"><Icon n="chevron" size={22} /></button>
               </div>
               <div className="card" style={{ padding: 14 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
-                    <div style={{ fontSize: 16, fontWeight: 800, color: '#0d1b5e' }}>{fmtDay(date)}</div>
-                    <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: '#0d1b5e' }}>{fmtDay(date)}</div>
+                    <div style={{ fontSize: 14, color: '#6e6e73', marginTop: 2 }}>
                       {cancelled ? 'Cancelled — no sessions used' : isCoach ? `${hereCount} here` : `${hereCount} here · Court & coach ${aed(costNow)}`}
                     </div>
                   </div>
-                  {busy.sess && <span style={{ fontSize: 12, color: '#64748b' }}>Saving…</span>}
+                  {busy.sess && <span style={{ fontSize: 13, color: '#6e6e73' }}>Saving…</span>}
                 </div>
                 {isCoach ? null : costEdit === null ? (
                   <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
@@ -171,7 +173,7 @@ export default function LadiesAdmin({ role }) {
                     <input className="inp" type="number" inputMode="numeric" value={costEdit} onChange={e => setCostEdit(e.target.value)} style={{ width: 110 }} />
                     <button className="btn-outline" onClick={async () => { if (await saveSession({ costOverride: costEdit === '' || Number(costEdit) === defaultCost ? '' : Number(costEdit) })) setCostEdit(null); }}>Save</button>
                     <button className="btn-ghost" onClick={() => setCostEdit(null)}>Cancel</button>
-                    <span style={{ fontSize: 11, color: '#94a3b8' }}>Usual: {defaultCost}</span>
+                    <span style={{ fontSize: 12, color: '#8e8e93' }}>Usual: {defaultCost}</span>
                   </div>
                 )}
               </div>
@@ -186,25 +188,25 @@ export default function LadiesAdmin({ role }) {
                 return (
                   <div key={k} className={`lt-row${here ? ' on' : ''}`} style={{ opacity: isBusy ? .6 : 1 }}>
                     <button className="lt-chk" disabled={isBusy || cancelled}
-                      onClick={() => act('a' + k, { action: 'set_attendance', date, player: p.name, present: !here })}>{here ? '✓' : ''}</button>
+                      onClick={() => act('a' + k, { action: 'set_attendance', date, player: p.name, present: !here })}>{here ? <Icon n="check" size={18} stroke={3} /> : null}</button>
                     <div style={{ flex: 1, minWidth: 0 }} onClick={() => !isBusy && !cancelled && act('a' + k, { action: 'set_attendance', date, player: p.name, present: !here })}>
-                      <div className="lt-name">{p.name}{!p.active && <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}> · inactive</span>}</div>
+                      <div className="lt-name">{p.name}{!p.active && <span style={{ fontSize: 12, color: '#8e8e93', fontWeight: 600 }}> · inactive</span>}</div>
                       <div className="lt-meta">
                         {planLine(p)}
-                        {!isCoach && p.balance > 0 && <span style={{ color: '#dc2626', fontWeight: 700 }}> · owes {p.balance}</span>}
-                        {!isCoach && p.balance < 0 && <span style={{ color: '#16a34a', fontWeight: 700 }}> · credit {-p.balance}</span>}
+                        {!isCoach && p.balance > 0 && <span style={{ color: '#e5383b', fontWeight: 700 }}> · owes {p.balance}</span>}
+                        {!isCoach && p.balance < 0 && <span style={{ color: '#1f9d55', fontWeight: 700 }}> · credit {-p.balance}</span>}
                       </div>
                     </div>
                     {here && rec && rec.charge > 0 && !isCoach && (
                       <button className={`lt-mini${rec.paidOnNight ? ' paid' : ' owe'}`} disabled={isBusy}
                         onClick={() => act('p' + k, { action: 'set_session_paid', date, player: p.name, paid: !rec.paidOnNight, amount: rec.charge, method: 'Cash' })}>
-                        {rec.paidOnNight ? `✓ Paid ${rec.charge}` : `Unpaid ${rec.charge}`}
+                        {rec.paidOnNight ? `Paid ${rec.charge}` : `Unpaid ${rec.charge}`}
                       </button>
                     )}
                     {here && rec && (rec.trial || (firstTime && !p.free && (isCoach ? !rec.coveredBy : rec.charge > 0))) && (
                       <button className={`lt-mini${rec.trial ? ' trial' : ''}`} disabled={isBusy}
                         onClick={() => act('a' + k, { action: 'set_attendance', date, player: p.name, present: true, trial: !rec.trial })}>
-                        {rec.trial ? '✓ Free trial' : 'Free trial?'}
+                        {rec.trial ? 'Free trial' : 'Free trial?'}
                       </button>
                     )}
                   </div>
@@ -222,7 +224,7 @@ export default function LadiesAdmin({ role }) {
                     && await act('newp', { action: 'set_attendance', date, player: name, present: true, trial: true })) setNewName('');
                 }}>{busy.newp ? '…' : 'Add'}</button>
               </div>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 6 }}>New players are marked as a free first session — untick "Free trial" if they paid.</div>
+              <div style={{ fontSize: 13, color: '#8e8e93', marginTop: 6 }}>New players are marked as a free first session — untick "Free trial" if they paid.</div>
             </>
           );
         })()}
@@ -237,8 +239,8 @@ export default function LadiesAdmin({ role }) {
           return (
             <>
               <div className="lt-stats">
-                <div className="lt-stat"><b style={{ color: '#dc2626' }}>{t.owed}</b><span>AED owed</span></div>
-                <div className="lt-stat"><b style={{ color: '#16a34a' }}>{t.credits}</b><span>AED credit</span></div>
+                <div className="lt-stat"><b style={{ color: '#e5383b' }}>{t.owed}</b><span>AED owed</span></div>
+                <div className="lt-stat"><b style={{ color: '#1f9d55' }}>{t.credits}</b><span>AED credit</span></div>
                 <div className="lt-stat"><b>{t.prepaidSessionsLeft}</b><span>Prepaid left</span></div>
               </div>
               <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
@@ -248,12 +250,12 @@ export default function LadiesAdmin({ role }) {
               {list.map(p => (
                 <div key={p.name} className="lt-row" style={{ cursor: 'pointer' }} onClick={() => { setSelPlayer(p.name); setEdit(null); }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="lt-name">{p.name}{!p.active && <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}> · inactive</span>}</div>
+                    <div className="lt-name">{p.name}{!p.active && <span style={{ fontSize: 12, color: '#8e8e93', fontWeight: 600 }}> · inactive</span>}</div>
                     <div className="lt-meta">{planLine(p)} · {p.attended.length} sessions{p.lastSeen ? ` · last ${fmt(p.lastSeen)}` : ''}</div>
                     {(p.flags.length > 0) && <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 5 }}>{flagPills(p)}</div>}
                   </div>
-                  <div className="lt-bal" style={{ color: p.balance > 0 ? '#dc2626' : p.balance < 0 ? '#16a34a' : '#94a3b8' }}>
-                    {p.balance > 0 ? `owes ${p.balance}` : p.balance < 0 ? `credit ${-p.balance}` : '✓'}
+                  <div className="lt-bal" style={{ color: p.balance > 0 ? '#e5383b' : p.balance < 0 ? '#1f9d55' : '#8e8e93' }}>
+                    {p.balance > 0 ? `owes ${p.balance}` : p.balance < 0 ? `credit ${-p.balance}` : 'Settled'}
                   </div>
                 </div>
               ))}
@@ -276,14 +278,14 @@ export default function LadiesAdmin({ role }) {
             <>
               <button className="btn-ghost" onClick={() => setSelPlayer(null)} style={{ marginBottom: 8 }}>‹ All players</button>
               <div className="card card-navy">
-                <div style={{ fontSize: 20, fontWeight: 900 }}>{p.name}</div>
-                <div style={{ fontSize: 13, color: '#94a3b8', marginTop: 4 }}>{planLine(p)}</div>
-                <div style={{ display: 'flex', gap: 16, marginTop: 12, fontSize: 13 }}>
-                  <div><div style={{ color: '#94a3b8', fontSize: 11 }}>BALANCE</div><b style={{ fontSize: 18, color: p.balance > 0 ? '#fca5a5' : '#5eead4' }}>{p.balance > 0 ? `owes ${p.balance}` : p.balance < 0 ? `credit ${-p.balance}` : 'settled'}</b></div>
-                  <div><div style={{ color: '#94a3b8', fontSize: 11 }}>SESSIONS</div><b style={{ fontSize: 18 }}>{p.attended.length}</b></div>
-                  {p.credit > 0 && <div><div style={{ color: '#94a3b8', fontSize: 11 }}>HOSTED</div><b style={{ fontSize: 18 }}>{p.hostCredits.length}×</b></div>}
+                <div style={{ fontSize: 20, fontWeight: 700 }}>{p.name}</div>
+                <div style={{ fontSize: 14, color: '#8e8e93', marginTop: 4 }}>{planLine(p)}</div>
+                <div style={{ display: 'flex', gap: 16, marginTop: 12, fontSize: 14 }}>
+                  <div><div style={{ color: '#8e8e93', fontSize: 12 }}>BALANCE</div><b style={{ fontSize: 18, color: p.balance > 0 ? '#fca5a5' : '#5eead4' }}>{p.balance > 0 ? `owes ${p.balance}` : p.balance < 0 ? `credit ${-p.balance}` : 'settled'}</b></div>
+                  <div><div style={{ color: '#8e8e93', fontSize: 12 }}>SESSIONS</div><b style={{ fontSize: 18 }}>{p.attended.length}</b></div>
+                  {p.credit > 0 && <div><div style={{ color: '#8e8e93', fontSize: 12 }}>HOSTED</div><b style={{ fontSize: 18 }}>{p.hostCredits.length}×</b></div>}
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 10 }}>
+                <div style={{ fontSize: 13, color: '#8e8e93', marginTop: 10 }}>
                   Charged {aed(p.charges)} − paid {aed(p.paid)}{p.credit ? ` − host credit ${aed(p.credit)}` : ''}
                 </div>
               </div>
@@ -295,38 +297,38 @@ export default function LadiesAdmin({ role }) {
               {edit && <div className="card" style={{ marginTop: 10 }}><PlayerForm initial={p} busy={busy.save} onSave={async np => { if (await act('save', { action: 'save_player', originalName: p.name, player: np })) { setSelPlayer(np.name); setEdit(null); } }} /></div>}
 
               <div className="sec">Packages</div>
-              {p.packages.length === 0 && <div style={{ fontSize: 13, color: '#94a3b8' }}>None</div>}
+              {p.packages.length === 0 && <div style={{ fontSize: 14, color: '#8e8e93' }}>None</div>}
               {[...p.packages].sort((a, b) => b.start.localeCompare(a.start)).map(pk => (
                 <div key={pk.id || pk.start} className="card" style={{ padding: 12 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <b style={{ fontSize: 14 }}>{packageType(pk.type)?.label || pk.type} · {aed(pk.price)}</b>
                     <span className={pk.status === 'Active' ? 'pill-green' : pk.status === 'Not started' ? 'pill-blue' : 'pill-amber'}>{pk.status}</span>
                   </div>
-                  <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>{fmtY(pk.start)} → {fmtY(pk.validUntil)} · used {pk.used} of {pk.sessions}{pk.left ? ` · ${pk.left} left` : ''}</div>
-                  {pk.notes && <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{pk.notes}</div>}
-                  <button className="btn-ghost" style={{ color: '#ef4444', marginTop: 4 }} disabled={busy['dk' + pk.id]}
+                  <div style={{ fontSize: 13, color: '#6e6e73', marginTop: 4 }}>{fmtY(pk.start)} → {fmtY(pk.validUntil)} · used {pk.used} of {pk.sessions}{pk.left ? ` · ${pk.left} left` : ''}</div>
+                  {pk.notes && <div style={{ fontSize: 13, color: '#8e8e93', marginTop: 2 }}>{pk.notes}</div>}
+                  <button className="btn-ghost" style={{ color: '#e5383b', marginTop: 4 }} disabled={busy['dk' + pk.id]}
                     onClick={() => confirm(`Delete this ${packageType(pk.type)?.label || ''} package and its linked payment?`) && act('dk' + pk.id, { action: 'delete_package', id: pk.id })}>Delete package</button>
                 </div>
               ))}
 
               <div className="sec">Payments</div>
               <div className="card" style={{ padding: '4px 14px' }}>
-                {pays.length === 0 && <div className="lt-line" style={{ color: '#94a3b8' }}>None</div>}
+                {pays.length === 0 && <div className="lt-line" style={{ color: '#8e8e93' }}>None</div>}
                 {pays.map(x => (
                   <div key={x.id} className="lt-line">
-                    <span>{fmtY(x.date)} · <b>{aed(x.amount)}</b> <span style={{ color: '#94a3b8' }}>{x.method}{x.forWhat?.startsWith('session') ? ' · on the night' : ''}</span></span>
-                    <button className="lt-x" title="Delete" onClick={() => confirm(`Delete payment of ${aed(x.amount)} on ${fmtY(x.date)}?`) && act('dp' + x.id, { action: 'delete_payment', id: x.id })}>✕</button>
+                    <span>{fmtY(x.date)} · <b>{aed(x.amount)}</b> <span style={{ color: '#8e8e93' }}>{x.method}{x.forWhat?.startsWith('session') ? ' · on the night' : ''}</span></span>
+                    <button className="lt-x" title="Delete" onClick={() => confirm(`Delete payment of ${aed(x.amount)} on ${fmtY(x.date)}?`) && act('dp' + x.id, { action: 'delete_payment', id: x.id })}><Icon n="x" size={18} /></button>
                   </div>
                 ))}
               </div>
 
               <div className="sec">Attendance</div>
               <div className="card" style={{ padding: '4px 14px' }}>
-                {p.attended.length === 0 && <div className="lt-line" style={{ color: '#94a3b8' }}>No sessions yet</div>}
+                {p.attended.length === 0 && <div className="lt-line" style={{ color: '#8e8e93' }}>No sessions yet</div>}
                 {[...p.attended].reverse().map(a => (
                   <div key={a.date} className="lt-line">
                     <span>{fmtDay(a.date)}</span>
-                    <span style={{ color: a.charge && !a.paidOnNight ? '#dc2626' : '#64748b', fontWeight: 600 }}>
+                    <span style={{ color: a.charge && !a.paidOnNight ? '#e5383b' : '#6e6e73', fontWeight: 600 }}>
                       {a.trial ? 'Free trial' : a.coveredBy === 'Free' ? 'Free' : a.coveredBy ? 'Package' : a.paidOnNight ? `Paid ${a.charge}` : `${a.charge} AED`}
                     </span>
                   </div>
@@ -335,7 +337,7 @@ export default function LadiesAdmin({ role }) {
               {p.hostCredits.length > 0 && (
                 <>
                   <div className="sec">Host credits ({HOSTLINE(p)})</div>
-                  <div style={{ fontSize: 12, color: '#64748b', lineHeight: 1.7 }}>{[...p.hostCredits].sort().reverse().map(fmt).join(' · ')}</div>
+                  <div style={{ fontSize: 13, color: '#6e6e73', lineHeight: 1.7 }}>{[...p.hostCredits].sort().reverse().map(fmt).join(' · ')}</div>
                 </>
               )}
             </>
@@ -365,7 +367,7 @@ export default function LadiesAdmin({ role }) {
                   {players.filter(x => !x.unknown).map(x => <option key={x.name} value={x.name}>{x.name}{x.balance > 0 ? ` (owes ${x.balance})` : ''}</option>)}
                 </select>
               </div>
-              {sel && <div style={{ fontSize: 12, color: '#64748b', marginTop: -8, marginBottom: 12 }}>{planLine(sel)}{sel.balance > 0 ? ` · owes ${sel.balance}` : sel.balance < 0 ? ` · credit ${-sel.balance}` : ''}</div>}
+              {sel && <div style={{ fontSize: 13, color: '#6e6e73', marginTop: -8, marginBottom: 12 }}>{planLine(sel)}{sel.balance > 0 ? ` · owes ${sel.balance}` : sel.balance < 0 ? ` · credit ${-sel.balance}` : ''}</div>}
               <div className="fl"><label>What for</label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                   {PACKAGES.map(pk => (
@@ -390,7 +392,7 @@ export default function LadiesAdmin({ role }) {
               {t && (
                 <div className="fl"><label>Package starts</label>
                   <input className="inp" type="date" value={start} onChange={e => setPay(v => ({ ...v, start: e.target.value }))} />
-                  <div style={{ fontSize: 12, color: '#64748b', marginTop: 5 }}>
+                  <div style={{ fontSize: 13, color: '#6e6e73', marginTop: 5 }}>
                     Valid until <b>{fmtY(packageValidUntil(t.key, start))}</b>. Sessions she came to from this date are taken from the package — backdate it if she started before paying.
                     {Number(pay.amount) < t.price && Number(pay.amount) >= 0 && ` She'll owe ${t.price - Number(pay.amount)} AED until the rest is paid.`}
                   </div>
@@ -405,16 +407,16 @@ export default function LadiesAdmin({ role }) {
               <div className="lt-stats">
                 <div className="lt-stat"><b>{tt.moneyIn.toLocaleString()}</b><span>Paid in</span></div>
                 <div className="lt-stat"><b>{tt.costs.toLocaleString()}</b><span>Court + coach</span></div>
-                <div className="lt-stat"><b style={{ color: tt.net < 0 ? '#dc2626' : '#16a34a' }}>{tt.net.toLocaleString()}</b><span>Net</span></div>
+                <div className="lt-stat"><b style={{ color: tt.net < 0 ? '#e5383b' : '#1f9d55' }}>{tt.net.toLocaleString()}</b><span>Net</span></div>
               </div>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: -4, marginBottom: 8 }}>{tt.sessionsHeld} sessions held · {tt.owed} AED still owed to the club</div>
+              <div style={{ fontSize: 13, color: '#8e8e93', marginTop: -4, marginBottom: 8 }}>{tt.sessionsHeld} sessions held · {tt.owed} AED still owed to the club</div>
 
               <div className="sec">Recent payments</div>
               <div className="card" style={{ padding: '4px 14px' }}>
                 {recent.map(x => (
                   <div key={x.id} className="lt-line">
-                    <span>{fmt(x.date)} · <b>{x.player}</b> · {aed(x.amount)} <span style={{ color: '#94a3b8' }}>{x.method}</span></span>
-                    <button className="lt-x" title="Delete" onClick={() => confirm(`Delete ${x.player}'s payment of ${aed(x.amount)}?`) && act('dp' + x.id, { action: 'delete_payment', id: x.id })}>✕</button>
+                    <span>{fmt(x.date)} · <b>{x.player}</b> · {aed(x.amount)} <span style={{ color: '#8e8e93' }}>{x.method}</span></span>
+                    <button className="lt-x" title="Delete" onClick={() => confirm(`Delete ${x.player}'s payment of ${aed(x.amount)}?`) && act('dp' + x.id, { action: 'delete_payment', id: x.id })}><Icon n="x" size={18} /></button>
                   </div>
                 ))}
               </div>
@@ -422,7 +424,7 @@ export default function LadiesAdmin({ role }) {
           );
         })()}
 
-        <button className="btn-ghost" style={{ marginTop: 16 }} onClick={load}>{loading ? 'Refreshing…' : '↻ Refresh'}</button>
+        <button className="btn-ghost" style={{ marginTop: 16 }} onClick={load}>{loading ? 'Refreshing…' : <><Icon n="refresh" size={17} />Refresh</>}</button>
       </div>
     </div>
   );
@@ -443,8 +445,8 @@ function PlayerForm({ initial, onSave, busy }) {
         <div className="fl"><label>Notes</label><input className="inp" value={f.notes} onChange={e => setF(v => ({ ...v, notes: e.target.value }))} /></div>
       </div>
       <div className="tog-row">
-        <div className={`tog${f.free ? ' on' : ''}`} onClick={() => setF(v => ({ ...v, free: !v.free }))}><span>{f.free ? '✓ ' : ''}Plays free (coach / sponsored)</span></div>
-        <div className={`tog${f.active ? ' on' : ''}`} onClick={() => setF(v => ({ ...v, active: !v.active }))}><span>{f.active ? '✓ Active' : 'Inactive'}</span></div>
+        <div className={`tog${f.free ? ' on' : ''}`} onClick={() => setF(v => ({ ...v, free: !v.free }))}><span>Plays free (coach or sponsored)</span></div>
+        <div className={`tog${f.active ? ' on' : ''}`} onClick={() => setF(v => ({ ...v, active: !v.active }))}><span>{f.active ? 'Active' : 'Inactive'}</span></div>
       </div>
       <button className="btn-primary" disabled={busy || !f.name.trim()} onClick={() => onSave({ ...f, name: f.name.trim(), rate: f.rate === '' ? '' : Number(f.rate) })}>
         {busy ? 'Saving…' : initial ? 'Save changes' : 'Add player'}
@@ -458,8 +460,8 @@ function ImportCard({ onImport, busy }) {
   const [info, setInfo] = useState('');
   return (
     <div className="card card-teal">
-      <div style={{ fontSize: 15, fontWeight: 800, color: '#0d1b5e', marginBottom: 6 }}>Bring in your existing data</div>
-      <div style={{ fontSize: 13, color: '#134e4a', lineHeight: 1.6, marginBottom: 12 }}>
+      <div style={{ fontSize: 15, fontWeight: 700, color: '#0d1b5e', marginBottom: 6 }}>Bring in your existing data</div>
+      <div style={{ fontSize: 14, color: '#134e4a', lineHeight: 1.6, marginBottom: 12 }}>
         Choose the <b>ladies-import.json</b> file Claude sent you. It loads the roster, packages, payments, attendance and host credits from the old financial tracker. This only works once, while the ladies' list is empty.
       </div>
       <input type="file" accept=".json,application/json" onChange={async e => {
@@ -470,7 +472,7 @@ function ImportCard({ onImport, busy }) {
           setInfo(`${d.players?.length || 0} players · ${d.packages?.length || 0} packages · ${d.payments?.length || 0} payments · ${d.attendance?.length || 0} attendance marks`);
         } catch { setFile(null); setInfo('That file could not be read — is it the .json file?'); }
       }} />
-      {info && <div style={{ fontSize: 12, color: '#134e4a', marginTop: 8 }}>{info}</div>}
+      {info && <div style={{ fontSize: 13, color: '#134e4a', marginTop: 8 }}>{info}</div>}
       <button className="btn-primary" style={{ marginTop: 12 }} disabled={!file || busy} onClick={() => onImport(file)}>{busy ? 'Importing…' : 'Import'}</button>
     </div>
   );

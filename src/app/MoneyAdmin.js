@@ -1,4 +1,5 @@
 'use client';
+import Icon from './Icons';
 import { useState, useEffect, useMemo } from 'react';
 import { summarise, projectSeason, SEASON_START, MONEY_START, EXPENSE_CATEGORIES } from '@/lib/money';
 import { SEASON_END, weekday, addMonths, addDays } from '@/lib/training';
@@ -11,27 +12,28 @@ const fmtDay = iso => iso ? `${DAYS[weekday(iso)]} ${fmt(iso)}` : '';
 const monthName = ym => { const [y, m] = ym.split('-').map(Number); return `${MON[m - 1]} ${String(y).slice(2)}`; };
 const n0 = v => Math.round(Number(v) || 0).toLocaleString('en-US');
 const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n0(Math.abs(v));
-const col = v => (v < 0 ? '#dc2626' : v > 0 ? '#16a34a' : '#64748b');
+const col = v => (v < 0 ? '#e5383b' : v > 0 ? '#1f9d55' : '#6e6e73');
 
 const CSS = `
-.mn-sub{display:flex;gap:6px;padding:12px 16px 0;}
-.mn-sb{flex:1;border:1.5px solid #e2e8f0;background:#fff;border-radius:10px;padding:9px 4px;font-size:12px;font-weight:700;color:#475569;}
-.mn-sb.on{background:#0d1b5e;border-color:#0d1b5e;color:#fff;}
-.mn-chip{border:1.5px solid #e2e8f0;background:#fff;border-radius:20px;padding:6px 12px;font-size:12px;font-weight:700;color:#475569;white-space:nowrap;}
-.mn-chip.on{background:#00d4c8;border-color:#00d4c8;color:#0d1b5e;}
-.mn-tbl{width:100%;border-collapse:collapse;font-size:13px;}
-.mn-tbl th{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#94a3b8;font-weight:700;text-align:right;padding:6px 4px;}
+.mn-sub{display:flex;gap:2px;margin:10px 16px 0;padding:3px;background:rgba(118,118,128,.12);border-radius:12px;max-width:488px;}
+@media(min-width:521px){.mn-sub{margin-left:auto;margin-right:auto;}}
+.mn-sb{flex:1;min-height:38px;border:none;background:none;border-radius:9px;padding:6px 4px;font-size:15px;font-weight:600;color:#3a3a3c;transition:all .15s;}
+.mn-sb.on{background:#fff;color:#1c1c1e;box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04);}
+.mn-chip{min-height:36px;border:none;background:#fff;border-radius:18px;padding:0 14px;font-size:14px;font-weight:600;color:#3a3a3c;white-space:nowrap;}
+.mn-chip.on{background:#0d1b5e;color:#fff;}
+.mn-tbl{width:100%;border-collapse:collapse;font-size:15px;}
+.mn-tbl th{font-size:12px;color:#8e8e93;font-weight:600;text-align:right;padding:6px 4px;}
 .mn-tbl th:first-child,.mn-tbl td:first-child{text-align:left;}
-.mn-tbl td{padding:9px 4px;border-top:1px solid #f1f5f9;text-align:right;font-variant-numeric:tabular-nums;}
-.mn-tbl tr.tot td{font-weight:800;border-top:2px solid #e2e8f0;}
-.mn-bar{height:8px;border-radius:4px;background:#e2e8f0;overflow:hidden;margin-top:4px;}
+.mn-tbl td{padding:11px 4px;border-top:.5px solid #e5e5ea;text-align:right;font-variant-numeric:tabular-nums;}
+.mn-tbl tr.tot td{font-weight:700;border-top:1px solid #d1d1d6;}
+.mn-bar{height:8px;border-radius:4px;background:#e5e5ea;overflow:hidden;margin-top:5px;}
 .mn-bar>div{height:100%;border-radius:4px;}
-.mn-game{background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;padding:11px 13px;margin-bottom:8px;cursor:pointer;}
-.mn-game.up{border-style:dashed;}
-.mn-line{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:8px 0;border-bottom:1px solid #f1f5f9;}
+.mn-game{background:#fff;border:none;border-radius:14px;padding:14px;margin-bottom:8px;cursor:pointer;}
+.mn-game.up{background:transparent;border:1.5px dashed #c7c7cc;}
+.mn-line{display:flex;justify-content:space-between;gap:8px;font-size:15px;padding:11px 0;border-bottom:.5px solid #e5e5ea;}
 .mn-line:last-child{border-bottom:none;}
-.mn-x{background:none;border:none;color:#cbd5e1;font-size:15px;padding:0 2px;}
-.mn-x:hover{color:#ef4444;}
+.mn-x{background:none;border:none;color:#c7c7cc;padding:4px;display:inline-flex;}
+.mn-x:hover{color:#e5383b;}
 `;
 
 export default function MoneyAdmin() {
@@ -83,7 +85,7 @@ export default function MoneyAdmin() {
     return projectSeason(s, today);
   }, [d]);
 
-  if (!d) return <div className="pad">{err ? <div className="alert-err">{err}</div> : <div style={{ textAlign: 'center', color: '#64748b', paddingTop: 30 }}>Adding it all up…</div>}</div>;
+  if (!d) return <div className="pad">{err ? <div className="alert-err">{err}</div> : <div style={{ textAlign: 'center', color: '#6e6e73', paddingTop: 30 }}>Adding it all up…</div>}</div>;
 
   const maxCat = Math.max(1, ...Object.values(sum.byCategory));
   const maxMonth = Math.max(1, ...sum.months.map(m => Math.max(m.in, m.out)));
@@ -92,9 +94,9 @@ export default function MoneyAdmin() {
     <div>
       <style>{CSS}</style>
       <div className="mn-sub">
-        <button className={`mn-sb${sub === 'dash' ? ' on' : ''}`} onClick={() => setSub('dash')}>📊 Overview</button>
-        <button className={`mn-sb${sub === 'games' ? ' on' : ''}`} onClick={() => setSub('games')}>🏐 Games</button>
-        <button className={`mn-sb${sub === 'exp' ? ' on' : ''}`} onClick={() => setSub('exp')}>🧾 Expenses</button>
+        <button className={`mn-sb${sub === 'dash' ? ' on' : ''}`} onClick={() => setSub('dash')}>Overview</button>
+        <button className={`mn-sb${sub === 'games' ? ' on' : ''}`} onClick={() => setSub('games')}>Games</button>
+        <button className={`mn-sb${sub === 'exp' ? ' on' : ''}`} onClick={() => setSub('exp')}>Expenses</button>
       </div>
       <div className="pad">
         {err && <div className="alert-err" style={{ marginTop: 0, marginBottom: 12 }}>{err}</div>}
@@ -108,11 +110,11 @@ export default function MoneyAdmin() {
             </div>
 
             <div className="card card-navy">
-              <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase' }}>Club result · {periods[period].label}</div>
-              <div style={{ fontSize: 34, fontWeight: 900, color: sum.net < 0 ? '#fca5a5' : '#5eead4', margin: '4px 0 10px' }}>{signed(sum.net)} <span style={{ fontSize: 15 }}>AED</span></div>
-              <div style={{ display: 'flex', gap: 22, fontSize: 13 }}>
-                <div><div style={{ color: '#94a3b8', fontSize: 11 }}>MONEY IN</div><b style={{ fontSize: 17 }}>{n0(sum.moneyIn)}</b></div>
-                <div><div style={{ color: '#94a3b8', fontSize: 11 }}>MONEY OUT</div><b style={{ fontSize: 17 }}>{n0(sum.moneyOut)}</b></div>
+              <div style={{ fontSize: 12, color: '#8e8e93', fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase' }}>Club result · {periods[period].label}</div>
+              <div style={{ fontSize: 34, fontWeight: 700, color: sum.net < 0 ? '#fca5a5' : '#5eead4', margin: '4px 0 10px' }}>{signed(sum.net)} <span style={{ fontSize: 15 }}>AED</span></div>
+              <div style={{ display: 'flex', gap: 22, fontSize: 14 }}>
+                <div><div style={{ color: '#8e8e93', fontSize: 12 }}>MONEY IN</div><b style={{ fontSize: 17 }}>{n0(sum.moneyIn)}</b></div>
+                <div><div style={{ color: '#8e8e93', fontSize: 12 }}>MONEY OUT</div><b style={{ fontSize: 17 }}>{n0(sum.moneyOut)}</b></div>
               </div>
             </div>
 
@@ -121,9 +123,9 @@ export default function MoneyAdmin() {
               <table className="mn-tbl">
                 <thead><tr><th></th><th>In</th><th>Out</th><th>Net</th></tr></thead>
                 <tbody>
-                  <tr><td>🏐 Social games<div style={{ fontSize: 11, color: '#94a3b8' }}>{sum.social.games} games · court hire</div></td><td>{n0(sum.social.in)}</td><td>{n0(sum.social.out)}</td><td style={{ color: col(sum.social.net), fontWeight: 700 }}>{signed(sum.social.net)}</td></tr>
-                  <tr><td>👩 Ladies training<div style={{ fontSize: 11, color: '#94a3b8' }}>{sum.train.sessions} sessions · court + coach</div></td><td>{n0(sum.train.in)}</td><td>{n0(sum.train.out)}</td><td style={{ color: col(sum.train.net), fontWeight: 700 }}>{signed(sum.train.net)}</td></tr>
-                  <tr><td>🧾 Other expenses<div style={{ fontSize: 11, color: '#94a3b8' }}>{sum.other.count} items</div></td><td>—</td><td>{n0(sum.other.out)}</td><td style={{ color: col(-sum.other.out), fontWeight: 700 }}>{signed(-sum.other.out)}</td></tr>
+                  <tr><td>Social games<div style={{ fontSize: 12, color: '#8e8e93' }}>{sum.social.games} games · court hire</div></td><td>{n0(sum.social.in)}</td><td>{n0(sum.social.out)}</td><td style={{ color: col(sum.social.net), fontWeight: 700 }}>{signed(sum.social.net)}</td></tr>
+                  <tr><td>Ladies training<div style={{ fontSize: 12, color: '#8e8e93' }}>{sum.train.sessions} sessions · court + coach</div></td><td>{n0(sum.train.in)}</td><td>{n0(sum.train.out)}</td><td style={{ color: col(sum.train.net), fontWeight: 700 }}>{signed(sum.train.net)}</td></tr>
+                  <tr><td>Other expenses<div style={{ fontSize: 12, color: '#8e8e93' }}>{sum.other.count} items</div></td><td>—</td><td>{n0(sum.other.out)}</td><td style={{ color: col(-sum.other.out), fontWeight: 700 }}>{signed(-sum.other.out)}</td></tr>
                   <tr className="tot"><td>Total</td><td>{n0(sum.moneyIn)}</td><td>{n0(sum.moneyOut)}</td><td style={{ color: col(sum.net) }}>{signed(sum.net)}</td></tr>
                 </tbody>
               </table>
@@ -135,7 +137,7 @@ export default function MoneyAdmin() {
                 <div className="card">
                   {Object.entries(sum.byCategory).sort((a, b) => b[1] - a[1]).map(([c, v]) => (
                     <div key={c} style={{ marginBottom: 10 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span>{c}</span><b>{n0(v)}</b></div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}><span>{c}</span><b>{n0(v)}</b></div>
                       <div className="mn-bar"><div style={{ width: `${(v / maxCat) * 100}%`, background: '#0d1b5e' }} /></div>
                     </div>
                   ))}
@@ -154,10 +156,10 @@ export default function MoneyAdmin() {
                         <tr key={m.month}>
                           <td>{monthName(m.month)}
                             <div style={{ display: 'flex', gap: 2, marginTop: 4, width: 90 }}>
-                              <div style={{ height: 5, width: `${(m.in / maxMonth) * 90}px`, background: '#16a34a', borderRadius: 3 }} />
+                              <div style={{ height: 5, width: `${(m.in / maxMonth) * 90}px`, background: '#1f9d55', borderRadius: 3 }} />
                             </div>
                             <div style={{ display: 'flex', gap: 2, marginTop: 2, width: 90 }}>
-                              <div style={{ height: 5, width: `${(m.out / maxMonth) * 90}px`, background: '#dc2626', borderRadius: 3 }} />
+                              <div style={{ height: 5, width: `${(m.out / maxMonth) * 90}px`, background: '#e5383b', borderRadius: 3 }} />
                             </div>
                           </td>
                           <td>{n0(m.in)}</td><td>{n0(m.out)}</td><td style={{ color: col(m.net), fontWeight: 700 }}>{signed(m.net)}</td>
@@ -171,10 +173,10 @@ export default function MoneyAdmin() {
 
             <div className="sec">Still to come in</div>
             <div className="card" style={{ padding: '4px 14px' }}>
-              <div className="mn-line"><span>Ladies owe for training</span><b style={{ color: d.training.owed ? '#dc2626' : '#64748b' }}>{n0(d.training.owed)} AED</b></div>
-              <div className="mn-line"><span>Unpaid at social games <span style={{ color: '#94a3b8' }}>({periods[period].label.toLowerCase()})</span></span><b style={{ color: sum.unpaidSocial ? '#dc2626' : '#64748b' }}>{n0(sum.unpaidSocial)} AED</b></div>
+              <div className="mn-line"><span>Ladies owe for training</span><b style={{ color: d.training.owed ? '#e5383b' : '#6e6e73' }}>{n0(d.training.owed)} AED</b></div>
+              <div className="mn-line"><span>Unpaid at social games <span style={{ color: '#8e8e93' }}>({periods[period].label.toLowerCase()})</span></span><b style={{ color: sum.unpaidSocial ? '#e5383b' : '#6e6e73' }}>{n0(sum.unpaidSocial)} AED</b></div>
               {sum.unpaidGames.slice(0, 6).map(g => (
-                <div key={g.date} style={{ fontSize: 12, color: '#64748b', padding: '0 0 8px' }}>{fmtDay(g.date)}: {g.unpaid.join(', ')}</div>
+                <div key={g.date} style={{ fontSize: 13, color: '#6e6e73', padding: '0 0 8px' }}>{fmtDay(g.date)}: {g.unpaid.join(', ')}</div>
               ))}
               <div className="mn-line"><span>Credit held by hosts / players</span><b>{n0(d.training.credits)} AED</b></div>
               <div className="mn-line"><span>Prepaid training sessions not used yet</span><b>{d.training.prepaidSessionsLeft}</b></div>
@@ -182,14 +184,14 @@ export default function MoneyAdmin() {
 
             {period === 'season' && projection && (
               <div className="card card-teal" style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#0d1b5e', marginBottom: 4 }}>End of season estimate (15 June)</div>
-                <div style={{ fontSize: 24, fontWeight: 900, color: col(projection.projected) }}>{signed(projection.projected)} AED</div>
-                <div style={{ fontSize: 12, color: '#134e4a', marginTop: 6, lineHeight: 1.6 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: '#0d1b5e', marginBottom: 4 }}>End of season estimate (15 June)</div>
+                <div style={{ fontSize: 24, fontWeight: 700, color: col(projection.projected) }}>{signed(projection.projected)} AED</div>
+                <div style={{ fontSize: 13, color: '#134e4a', marginTop: 6, lineHeight: 1.6 }}>
                   Games and training have made about <b>{signed(projection.avgMonthlyNet)} AED a month</b> over the last 3 months. If that continues for the {projection.monthsLeft} months left, with no more one-off expenses, the season ends around here. Each future league fee or big purchase comes off this.
                 </div>
               </div>
             )}
-            <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 12, lineHeight: 1.6 }}>
+            <div style={{ fontSize: 12, color: '#8e8e93', marginTop: 12, lineHeight: 1.6 }}>
               Training money counts payments on the day they were received. Hosts earned {n0(d.training.hostCreditsGiven)} AED of credit in total; that's not cash, it reduces what they owe for training.
             </div>
           </>
@@ -200,7 +202,7 @@ export default function MoneyAdmin() {
           const list = showAllGames ? d.games : d.games.slice(0, 20);
           return (
             <>
-              <div style={{ fontSize: 12, color: '#64748b', marginBottom: 12, lineHeight: 1.6 }}>
+              <div style={{ fontSize: 13, color: '#6e6e73', marginBottom: 12, lineHeight: 1.6 }}>
                 From tonight, each game's money comes from On Night (paid / cash / attended). Usual court cost: Monday 360, Friday 352 per court — tap a game to change it.
               </div>
               {list.map(g => {
@@ -211,13 +213,13 @@ export default function MoneyAdmin() {
                       <b style={{ fontSize: 15 }}>{fmtDay(g.date)}{g.upcoming && <span className="pill-blue" style={{ marginLeft: 6 }}>upcoming</span>}</b>
                       <b style={{ color: col(g.net) }}>{signed(g.net)}</b>
                     </div>
-                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 3 }}>
-                      {g.paying} paid · {n0(g.income)} in · court {n0(g.cost)}{g.courts !== 1 ? ` (${g.courts} courts)` : ''}{g.costIsDefault ? '' : ' ✎'}
+                    <div style={{ fontSize: 13, color: '#6e6e73', marginTop: 3 }}>
+                      {g.paying} paid · {n0(g.income)} in · court {n0(g.cost)}{g.courts !== 1 ? ` (${g.courts} courts)` : ''}{g.costIsDefault ? '' : ' (edited)'}
                       {g.hosts.length > 0 && ` · hosts ${g.hosts.join(' & ')}`}
                     </div>
-                    {g.unpaid.length > 0 && <div style={{ fontSize: 12, color: '#dc2626', marginTop: 3 }}>Unpaid: {g.unpaid.join(', ')}</div>}
-                    {g.noShowCash.length > 0 && <div style={{ fontSize: 12, color: '#d97706', marginTop: 3 }}>Cash no-shows (not counted): {g.noShowCash.join(', ')}</div>}
-                    {g.notes && !open && <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>{g.notes}</div>}
+                    {g.unpaid.length > 0 && <div style={{ fontSize: 13, color: '#e5383b', marginTop: 3 }}>Unpaid: {g.unpaid.join(', ')}</div>}
+                    {g.noShowCash.length > 0 && <div style={{ fontSize: 13, color: '#d97706', marginTop: 3 }}>Cash no-shows (not counted): {g.noShowCash.join(', ')}</div>}
+                    {g.notes && !open && <div style={{ fontSize: 13, color: '#8e8e93', marginTop: 3 }}>{g.notes}</div>}
                     {open && gameEdit && (
                       <div style={{ marginTop: 12 }} onClick={e => e.stopPropagation()}>
                         <div className="row2">
@@ -225,7 +227,7 @@ export default function MoneyAdmin() {
                           <div className="fl"><label>Court cost (AED)</label><input className="inp" type="number" inputMode="numeric" placeholder={`usual ${g.defaultCost}`} value={gameEdit.cost} onChange={e => setGameEdit(v => ({ ...v, cost: e.target.value }))} /></div>
                         </div>
                         <div className="fl"><label>Note</label><input className="inp" value={gameEdit.notes} onChange={e => setGameEdit(v => ({ ...v, notes: e.target.value }))} /></div>
-                        <div style={{ fontSize: 11, color: '#94a3b8', marginTop: -6, marginBottom: 10 }}>Leave court cost blank to use the usual price × courts.</div>
+                        <div style={{ fontSize: 12, color: '#8e8e93', marginTop: -6, marginBottom: 10 }}>Leave court cost blank to use the usual price × courts.</div>
                         <div style={{ display: 'flex', gap: 8 }}>
                           <button className="btn-primary" style={{ flex: 1 }} disabled={busy.g} onClick={async () => {
                             if (await act('g', { action: 'set_game', date: g.date, courts: gameEdit.courts, costOverride: gameEdit.cost, notes: gameEdit.notes })) setOpenGame(null);
@@ -248,7 +250,7 @@ export default function MoneyAdmin() {
             {!exp && <button className="btn-primary btn-teal" onClick={() => setExp({ date: today, item: '', category: 'Equipment', amount: '', paidBy: 'Club funds', notes: '' })}>+ Add an expense</button>}
             {exp && (
               <div className="card" style={{ border: '1.5px solid #0d1b5e' }}>
-                <div style={{ fontSize: 15, fontWeight: 800, color: '#0d1b5e', marginBottom: 12 }}>{exp.id ? 'Edit expense' : 'New expense'}</div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#0d1b5e', marginBottom: 12 }}>{exp.id ? 'Edit expense' : 'New expense'}</div>
                 <div className="fl"><label>What was it?</label><input className="inp" placeholder="e.g. UAE League fees" value={exp.item} onChange={e => setExp(v => ({ ...v, item: e.target.value }))} /></div>
                 <div className="row2">
                   <div className="fl"><label>Amount (AED)</label><input className="inp" type="number" inputMode="numeric" value={exp.amount} onChange={e => setExp(v => ({ ...v, amount: e.target.value }))} /></div>
@@ -279,11 +281,11 @@ export default function MoneyAdmin() {
                     {rows.map(e => (
                       <div key={e.id} className="mn-line" style={{ alignItems: 'center' }}>
                         <span style={{ cursor: 'pointer', flex: 1 }} onClick={() => setExp({ ...e, amount: String(e.amount) })}>
-                          <b>{e.item}</b> <span style={{ color: '#94a3b8' }}>· {fmt(e.date)} · {e.category}</span>
-                          {e.notes && <div style={{ fontSize: 11, color: '#94a3b8' }}>{e.notes}</div>}
+                          <b>{e.item}</b> <span style={{ color: '#8e8e93' }}>· {fmt(e.date)} · {e.category}</span>
+                          {e.notes && <div style={{ fontSize: 12, color: '#8e8e93' }}>{e.notes}</div>}
                         </span>
                         <b style={{ marginRight: 8 }}>{n0(e.amount)}</b>
-                        <button className="mn-x" title="Delete" onClick={() => confirm(`Delete "${e.item}" (${n0(e.amount)} AED)?`) && act('d' + e.id, { action: 'delete_expense', id: e.id })}>✕</button>
+                        <button className="mn-x" title="Delete" onClick={() => confirm(`Delete "${e.item}" (${n0(e.amount)} AED)?`) && act('d' + e.id, { action: 'delete_expense', id: e.id })}><Icon n="x" size={18} /></button>
                       </div>
                     ))}
                   </div>
@@ -293,7 +295,7 @@ export default function MoneyAdmin() {
           </>
         )}
 
-        <button className="btn-ghost" style={{ marginTop: 16 }} onClick={load}>↻ Refresh</button>
+        <button className="btn-ghost" style={{ marginTop: 16 }} onClick={load}><Icon n="refresh" size={17} />Refresh</button>
       </div>
     </div>
   );
@@ -304,8 +306,8 @@ function ImportCard({ onImport, busy }) {
   const [info, setInfo] = useState('');
   return (
     <div className="card card-teal">
-      <div style={{ fontSize: 15, fontWeight: 800, color: '#0d1b5e', marginBottom: 6 }}>Bring in past games and expenses</div>
-      <div style={{ fontSize: 13, color: '#134e4a', lineHeight: 1.6, marginBottom: 12 }}>
+      <div style={{ fontSize: 15, fontWeight: 700, color: '#0d1b5e', marginBottom: 6 }}>Bring in past games and expenses</div>
+      <div style={{ fontSize: 14, color: '#134e4a', lineHeight: 1.6, marginBottom: 12 }}>
         Choose the <b>money-import.json</b> file Claude sent you. It loads every social game up to 27 November (players, income, court cost) and your expenses list from the old financial tracker. Works once.
       </div>
       <input type="file" accept=".json,application/json" onChange={async e => {
@@ -313,7 +315,7 @@ function ImportCard({ onImport, busy }) {
         try { const j = JSON.parse(await f.text()); setFile(j); setInfo(`${j.gameMoney?.length || 0} games · ${j.expenses?.length || 0} expenses`); }
         catch { setFile(null); setInfo('That file could not be read — is it the .json file?'); }
       }} />
-      {info && <div style={{ fontSize: 12, color: '#134e4a', marginTop: 8 }}>{info}</div>}
+      {info && <div style={{ fontSize: 13, color: '#134e4a', marginTop: 8 }}>{info}</div>}
       <button className="btn-primary" style={{ marginTop: 12 }} disabled={!file || busy} onClick={() => onImport(file)}>{busy ? 'Importing…' : 'Import'}</button>
     </div>
   );

@@ -3,6 +3,21 @@ import { useState, useEffect, useCallback } from 'react';
 import LadiesAdmin from './LadiesAdmin';
 import MoneyAdmin from './MoneyAdmin';
 import { LoginCard, SetPasswordCard, UserBar, TeamAdmin, ROLE_TABS } from './StaffAuth';
+import Icon from './Icons';
+
+const LOGO = '/logo.png';
+const TABS = [
+  {key:'setup', label:'Sessions', icon:'sessions'},
+  {key:'night', label:'Tonight', icon:'tonight'},
+  {key:'teams', label:'Teams', icon:'users'},
+  {key:'ladies', label:'Ladies', icon:'ball'},
+  {key:'money', label:'Money', icon:'wallet'},
+];
+const MORE = [
+  {key:'history', label:'History', icon:'history', sub:'Past games, payments and no-shows'},
+  {key:'team', label:'Logins', icon:'key', sub:'Staff accounts and activity'},
+];
+const TITLES = {setup:'Sessions', night:'Tonight', teams:'Teams', history:'History', ladies:'Ladies training', money:'Money', team:'Logins', more:'More'};
 
 const WA_GROUP    = 'https://chat.whatsapp.com/GD7I8r3fnTNLAEN6s6q2b7';
 const AANI_NUM    = '+971501986469';
@@ -53,247 +68,282 @@ const DEF = {
 };
 
 const TEAM_COLOR_HEX = {
-  Blue:'#3b82f6', Black:'#1e293b', White:'#94a3b8',
-  Green:'#22c55e', Yellow:'#eab308', Red:'#ef4444',
+  Blue:'#3b82f6', Black:'#1e293b', White:'#8e8e93',
+  Green:'#22c55e', Yellow:'#eab308', Red:'#e5383b',
 };
 
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-*{box-sizing:border-box;margin:0;padding:0;}
-body,html{font-family:'Inter',sans-serif;background:#f1f5f9;color:#0f172a;min-height:100vh;}
-input,select,textarea,button{font-family:'Inter',sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{--navy:#0d1b5e;--navy-2:#1b2d7a;--aqua:#12cdbd;--ink:#1c1c1e;--ink-2:#3a3a3c;--sub:#6e6e73;--faint:#aeaeb2;--sep:#e5e5ea;--bg:#f2f2f7;--card:#fff;--fill:rgba(118,118,128,.12);--green:#1f9d55;--green-bg:#e8f7ee;--red:#e5383b;--red-bg:#fdecec;--amber:#b86e00;--amber-bg:#fff4e0;--tint:#eef0f8;}
+body,html{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased;letter-spacing:-.01em;}
+input,select,textarea,button{font-family:inherit;letter-spacing:inherit;}
 button{cursor:pointer;}
 a{text-decoration:none;color:inherit;}
 
-/* Nav */
-.nav{display:flex;background:#0d1b5e;position:sticky;top:0;z-index:50;box-shadow:0 2px 12px rgba(13,27,94,.25);}
-.nb{flex:1;padding:16px 4px;text-align:center;border:none;background:none;font-size:11px;font-weight:700;color:#94a3b8;border-bottom:3px solid transparent;margin-bottom:0;transition:all .2s;text-transform:uppercase;letter-spacing:.8px;}
-.nb.on{color:#00d4c8;border-bottom-color:#00d4c8;}
-.nav-badge{background:#00d4c8;color:#0d1b5e;font-size:10px;font-weight:800;border-radius:10px;padding:1px 7px;margin-left:4px;}
+/* Top bar */
+.top{position:sticky;top:0;z-index:60;background:rgba(242,242,247,.82);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid rgba(60,60,67,.18);}
+.top-in{max-width:520px;margin:0 auto;height:56px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;color:var(--navy);}
+.brand img{height:30px;width:auto;display:block;}
+.top-link{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:18px;border:none;background:var(--fill);color:var(--navy);font-size:15px;font-weight:600;}
+.top-link:active{opacity:.6;}
+
+/* Large title */
+.ltitle{font-size:32px;font-weight:700;letter-spacing:-.025em;color:var(--ink);line-height:1.1;}
+.lsub{font-size:15px;color:var(--sub);margin-top:4px;}
+.lhead{padding:18px 20px 6px;}
+
+/* Bottom tab bar */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:60;background:rgba(249,249,251,.9);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid rgba(60,60,67,.2);padding-bottom:env(safe-area-inset-bottom);}
+.tabbar-in{max-width:520px;margin:0 auto;display:flex;}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 7px;border:none;background:none;color:#8e8e93;font-size:10.5px;font-weight:600;letter-spacing:0;}
+.tab.on{color:var(--navy);}
+.tab:active{opacity:.6;}
+.has-tabbar{padding-bottom:96px;}
+
+/* Grouped list (iOS settings style) */
+.glist{background:var(--card);border-radius:14px;overflow:hidden;margin-bottom:16px;}
+.grow{display:flex;align-items:center;gap:12px;min-height:52px;padding:12px 16px;border:none;background:none;width:100%;text-align:left;font-size:17px;color:var(--ink);position:relative;}
+.grow+.grow::before{content:"";position:absolute;top:0;left:52px;right:0;border-top:.5px solid var(--sep);}
+.grow .gi{width:30px;height:30px;border-radius:8px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;}
+.grow .gt{flex:1;}
+.grow .gc{color:#c7c7cc;}
+.grow:active{background:#e5e5ea;}
 
 /* Layout */
-.page{max-width:480px;margin:0 auto;}
-.pad{padding:20px 16px;}
+.page{max-width:520px;margin:0 auto;}
+.pad{padding:12px 16px 20px;}
 
 /* Inputs */
-.inp{width:100%;background:#fff;border:1.5px solid #e2e8f0;border-radius:10px;color:#0f172a;font-size:14px;padding:11px 13px;outline:none;transition:border-color .2s;-webkit-appearance:none;}
-.inp:focus{border-color:#0d1b5e;}
-.inp::placeholder{color:#94a3b8;}
-select.inp option{color:#0f172a;}
-textarea.inp{resize:vertical;}
-.fl{margin-bottom:14px;}
-.fl label,.lbl{display:block;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;}
-.row2{display:flex;gap:12px;}.row2 .fl{flex:1;}
-.row3{display:flex;gap:8px;}.row3 .fl{flex:1;}
+.inp{width:100%;background:#fff;border:1px solid #d1d1d6;border-radius:12px;color:var(--ink);font-size:17px;min-height:50px;padding:12px 14px;outline:none;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none;appearance:none;}
+select.inp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px;}
+.inp:focus{border-color:var(--navy);box-shadow:0 0 0 4px rgba(13,27,94,.12);}
+.inp::placeholder{color:var(--faint);}
+select.inp option{color:var(--ink);}
+textarea.inp{resize:vertical;min-height:84px;}
+.fl{margin-bottom:16px;}
+.fl label,.lbl{display:block;font-size:13px;font-weight:600;color:var(--sub);margin:0 0 7px 4px;}
+.row2{display:flex;gap:12px;}.row2 .fl{flex:1;min-width:0;}
+.row3{display:flex;gap:10px;}.row3 .fl{flex:1;min-width:0;}
 
 /* Buttons */
-.btn-primary{width:100%;background:#0d1b5e;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;padding:14px;transition:all .2s;letter-spacing:.2px;}
-.btn-primary:hover{background:#1e3a8a;}
-.btn-primary:disabled{opacity:.5;cursor:not-allowed;}
-.btn-teal{background:#00d4c8;color:#0d1b5e;}
-.btn-teal:hover{background:#00bfb3;}
-.btn-outline{background:#fff;border:1.5px solid #e2e8f0;color:#475569;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:600;transition:all .2s;}
-.btn-outline:hover{border-color:#0d1b5e;color:#0d1b5e;}
-.btn-danger{background:#fff;border:1.5px solid #fecaca;color:#ef4444;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:600;transition:all .2s;}
-.btn-danger:hover{background:#fef2f2;}
-.btn-ghost{background:none;border:none;color:#64748b;font-size:12px;font-weight:600;padding:4px 0;}
+.btn-primary{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;background:var(--navy);color:#fff;border:none;border-radius:14px;font-size:17px;font-weight:600;padding:14px 18px;transition:transform .1s,opacity .15s,background .15s;}
+.btn-primary:hover{background:var(--navy-2);}
+.btn-primary:active{transform:scale(.985);opacity:.9;}
+.btn-primary:disabled{opacity:.45;cursor:not-allowed;}
+.btn-teal{background:var(--navy);color:#fff;}
+.btn-teal:hover{background:var(--navy-2);}
+.btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:var(--tint);border:none;color:var(--navy);border-radius:12px;padding:10px 18px;font-size:15px;font-weight:600;transition:background .15s,opacity .15s;}
+.btn-outline:hover{background:#e3e6f3;}
+.btn-outline:active{opacity:.6;}
+.btn-danger{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:var(--red-bg);border:none;color:var(--red);border-radius:12px;padding:10px 18px;font-size:15px;font-weight:600;transition:opacity .15s;}
+.btn-danger:active{opacity:.6;}
+.btn-ghost{display:inline-flex;align-items:center;gap:6px;background:none;border:none;color:var(--navy);font-size:15px;font-weight:600;padding:10px 0;min-height:44px;}
+.btn-ghost:active{opacity:.5;}
 
 /* Cards */
-.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.06),0 0 0 1px rgba(0,0,0,.04);}
-.card-navy{box-shadow:none;background:#0d1b5e;color:#fff;}
-.card-teal{box-shadow:none;background:#f0fdfc;border:1.5px solid #99f6e4;}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;}
+.card-navy{background:var(--navy);color:#fff;}
+.card-teal{background:#e7f8f6;}
 
-/* Section label */
-.sec{font-size:10px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:#0d1b5e;margin:20px 0 10px;}
-.sec-line{border-top:2px solid #e2e8f0;padding-top:16px;}
+/* Section header (iOS grouped style) */
+.sec{font-size:13px;font-weight:500;letter-spacing:.02em;text-transform:uppercase;color:var(--sub);margin:24px 4px 8px;}
+.sec-line{border:none;padding-top:0;}
 
 /* Toggles */
 .tog-row{display:flex;gap:10px;margin-bottom:12px;}
-.tog{flex:1;display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:11px 13px;border:1.5px solid #e2e8f0;transition:all .2s;cursor:pointer;}
-.tog.on{border-color:#0d1b5e;background:#eff6ff;}
-.tog span{font-size:13px;font-weight:600;color:#0f172a;}
+.tog{flex:1;display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;min-height:50px;padding:12px 14px;border:1px solid #d1d1d6;transition:all .15s;cursor:pointer;}
+.tog.on{border-color:var(--navy);background:var(--tint);}
+.tog span{font-size:15px;font-weight:500;color:var(--ink);}
+.tog input{width:20px;height:20px;}
 
 /* Status pills */
-.pill-green{display:inline-block;background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;border-radius:20px;font-size:11px;font-weight:700;padding:3px 10px;}
-.pill-red{display:inline-block;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:20px;font-size:11px;font-weight:700;padding:3px 10px;}
-.pill-amber{display:inline-block;background:#fffbeb;color:#d97706;border:1px solid #fde68a;border-radius:20px;font-size:11px;font-weight:700;padding:3px 10px;}
-.pill-blue{display:inline-block;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:20px;font-size:11px;font-weight:700;padding:3px 10px;}
-.pill-navy{display:inline-block;background:#0d1b5e;color:#fff;border-radius:20px;font-size:12px;font-weight:700;padding:5px 16px;margin-top:10px;}
-.pill-teal{display:inline-block;background:#0d1b5e22;color:#0d1b5e;border-radius:20px;font-size:10px;font-weight:700;padding:3px 10px;}
+.pill-green,.pill-red,.pill-amber,.pill-blue,.pill-teal{display:inline-flex;align-items:center;gap:4px;border-radius:8px;font-size:12px;font-weight:600;padding:4px 9px;border:none;}
+.pill-green{background:var(--green-bg);color:var(--green);}
+.pill-red{background:var(--red-bg);color:var(--red);}
+.pill-amber{background:var(--amber-bg);color:var(--amber);}
+.pill-blue{background:var(--tint);color:var(--navy);}
+.pill-teal{background:var(--tint);color:var(--navy);}
+.pill-navy{display:inline-block;background:var(--navy);color:#fff;border-radius:10px;font-size:15px;font-weight:600;padding:8px 16px;margin-top:14px;}
 
 /* Alerts */
-.alert-err{background:#fef2f2;border:1px solid #fecaca;color:#dc2626;border-radius:10px;padding:12px 14px;font-size:13px;margin-top:12px;font-weight:500;}
-.alert-warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:12px 14px;font-size:13px;margin-bottom:14px;font-weight:500;}
-.alert-info{background:#f0fdfc;border:1px solid #99f6e4;color:#134e4a;border-radius:10px;padding:12px 14px;font-size:13px;}
+.alert-err,.alert-warn,.alert-info{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.4;border:none;}
+.alert-err{background:var(--red-bg);color:#b3261e;margin-top:12px;}
+.alert-warn{background:var(--amber-bg);color:#7a4a00;margin-bottom:14px;}
+.alert-info{background:#fff;color:var(--ink-2);}
 
-/* Banner */
-.banner{background:#0d1b5e;padding:24px 20px 20px;position:relative;overflow:hidden;}
-.banner-glow{position:absolute;width:200px;height:200px;background:#00d4c8;border-radius:50%;opacity:.06;top:-80px;right:-60px;pointer-events:none;}
-.banner-tag{font-size:10px;letter-spacing:4px;text-transform:uppercase;color:#00d4c8;font-weight:700;margin-bottom:6px;}
-.banner-title{font-size:clamp(18px,5vw,26px);font-weight:900;color:#fff;line-height:1.15;margin-bottom:12px;}
-.banner-row{font-size:13px;color:#94a3b8;display:flex;gap:8px;margin-bottom:4px;}
-.banner-row a{color:#00d4c8;}
+/* Session header */
+.banner{background:var(--navy);padding:20px 20px 22px;position:relative;overflow:hidden;color:#fff;}
+.banner-glow{position:absolute;width:260px;height:260px;background:var(--aqua);border-radius:50%;opacity:.12;top:-120px;right:-90px;pointer-events:none;}
+.banner-tag{font-size:13px;color:rgba(255,255,255,.6);font-weight:500;margin-bottom:4px;}
+.banner-title{font-size:28px;font-weight:700;letter-spacing:-.02em;color:#fff;line-height:1.15;margin-bottom:14px;}
+.banner-row{font-size:15px;color:rgba(255,255,255,.85);display:flex;align-items:center;gap:10px;margin-bottom:7px;}
+.banner-row svg{opacity:.7;}
+.banner-row a{color:#7ff0e6;text-decoration:underline;text-underline-offset:3px;}
 
 /* Spots */
-.spots-bar{display:flex;background:#fff;border-bottom:1px solid #f1f5f9;}
-.spot{flex:1;padding:14px 6px;text-align:center;border-right:1px solid #f1f5f9;}
-.spot:last-child{border-right:none;}
-.spot-n{font-size:24px;font-weight:900;line-height:1;}
-.spot-l{font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;margin-top:3px;font-weight:600;}
+.spots-bar{display:flex;background:#fff;margin:12px 16px 0;border-radius:16px;overflow:hidden;}
+.spot{flex:1;padding:14px 6px;text-align:center;position:relative;}
+.spot+.spot::before{content:"";position:absolute;left:0;top:14px;bottom:14px;border-left:.5px solid var(--sep);}
+.spot-n{font-size:28px;font-weight:700;line-height:1;letter-spacing:-.02em;}
+.spot-l{font-size:13px;color:var(--sub);margin-top:5px;font-weight:500;}
 
 /* Price row */
-.price-bar{display:flex;background:#f8fafc;border-bottom:1px solid #f1f5f9;}
-.pc{flex:1;padding:10px 4px;text-align:center;border-right:1px solid #f1f5f9;}
-.pc:last-child{border-right:none;}
-.pa{font-size:16px;font-weight:800;color:#0d1b5e;}
-.pl{font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;margin-top:2px;font-weight:600;}
+.price-bar{display:flex;background:#fff;margin:8px 16px 0;border-radius:16px;overflow:hidden;}
+.pc{flex:1;padding:12px 4px;text-align:center;position:relative;}
+.pc+.pc::before{content:"";position:absolute;left:0;top:12px;bottom:12px;border-left:.5px solid var(--sep);}
+.pa{font-size:17px;font-weight:700;color:var(--navy);}
+.pl{font-size:13px;color:var(--sub);margin-top:2px;font-weight:500;}
 
-/* Type buttons */
-.tbtn{width:100%;background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;padding:14px 16px;text-align:left;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;transition:all .2s;box-shadow:0 1px 3px rgba(0,0,0,.04);}
-.tbtn:hover:not([disabled]){border-color:#0d1b5e;}
-.tbtn.sel{border-color:#0d1b5e;background:#eff6ff;box-shadow:0 0 0 3px rgba(13,27,94,.08);}
+/* Choice buttons */
+.tbtn{width:100%;background:#fff;border:1.5px solid transparent;border-radius:14px;min-height:64px;padding:14px 16px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;transition:all .15s;}
+.tbtn:hover:not([disabled]){border-color:#c7c7cc;}
+.tbtn.sel{border-color:var(--navy);background:var(--tint);}
 .tbtn[disabled]{opacity:.4;cursor:not-allowed;}
-.tbtn.wait{border-color:#fecaca;}
-.tbtn.wait.sel{background:#fef2f2;border-color:#ef4444;}
-.tbtn-l{font-size:14px;font-weight:600;color:#0f172a;}
-.tbtn-sub{font-size:11px;color:#94a3b8;margin-top:2px;}
-.tbtn-price{font-size:17px;font-weight:800;color:#0d1b5e;}
-.tbtn-price.red{color:#ef4444;}
-.tbtn-psub{font-size:10px;color:#94a3b8;margin-top:1px;text-align:right;}
+.tbtn.wait.sel{background:var(--red-bg);border-color:var(--red);}
+.tbtn-l{font-size:17px;font-weight:600;color:var(--ink);}
+.tbtn-sub{font-size:13px;color:var(--sub);margin-top:3px;}
+.tbtn-price{font-size:17px;font-weight:700;color:var(--navy);white-space:nowrap;}
+.tbtn-price.red{color:var(--red);}
+.tbtn-psub{font-size:12px;color:var(--sub);margin-top:2px;text-align:right;}
 
 /* Suggestions */
-.sugg-wrap{position:relative;margin-bottom:14px;}
-.suggs{position:absolute;top:calc(100%+4px);left:0;right:0;background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;z-index:100;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.1);}
-.sugg{padding:11px 14px;font-size:14px;font-weight:500;color:#0f172a;transition:background .1s;border-bottom:1px solid #f8fafc;}
+.sugg-wrap{position:relative;margin-bottom:0;}
+.suggs{position:absolute;top:calc(100% + 6px);left:0;right:0;background:#fff;border-radius:14px;z-index:100;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.08);}
+.sugg{padding:14px 16px;font-size:17px;color:var(--ink);border-bottom:.5px solid var(--sep);}
 .sugg:last-child{border-bottom:none;}
-.sugg:hover{background:#f8fafc;cursor:pointer;}
+.sugg:hover,.sugg:active{background:#f2f2f7;cursor:pointer;}
 
 /* Success */
-.succ{margin:20px 16px;background:#fff;border-radius:16px;padding:28px 20px;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.08);}
-.succ-icon{font-size:48px;margin-bottom:12px;}
-.succ-h{font-size:22px;font-weight:900;color:#0d1b5e;margin-bottom:6px;}
-.succ-sub{font-size:14px;color:#64748b;line-height:1.6;}
+.succ{margin:16px;background:#fff;border-radius:20px;padding:30px 22px;text-align:center;}
+.succ-icon{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;background:var(--green-bg);color:var(--green);}
+.succ-h{font-size:26px;font-weight:700;color:var(--ink);margin-bottom:8px;letter-spacing:-.02em;}
+.succ-sub{font-size:16px;color:var(--sub);line-height:1.5;}
 
 /* Payment box */
-.pay-box{margin:0 16px 16px;background:#fff;border-radius:14px;padding:16px;box-shadow:0 1px 4px rgba(0,0,0,.06);}
-.pay-title{font-size:11px;font-weight:700;color:#0d1b5e;text-transform:uppercase;letter-spacing:2px;margin-bottom:12px;}
-.pay-m{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #f1f5f9;}
+.pay-box{margin:0 16px 16px;background:#fff;border-radius:16px;padding:18px;}
+.pay-title{font-size:20px;font-weight:700;color:var(--ink);margin-bottom:14px;letter-spacing:-.01em;}
+.pay-m{padding-bottom:14px;margin-bottom:14px;border-bottom:.5px solid var(--sep);}
 .pay-m:last-child{padding-bottom:0;margin-bottom:0;border-bottom:none;}
-.pay-mname{font-size:13px;font-weight:700;color:#0f172a;margin-bottom:4px;}
-.pay-detail{font-size:13px;color:#64748b;line-height:1.8;}
-.pay-detail strong{color:#0f172a;}
+.pay-mname{font-size:15px;font-weight:600;color:var(--ink);margin-bottom:4px;}
+.pay-detail{font-size:15px;color:var(--sub);line-height:1.7;word-break:break-word;}
+.pay-detail strong{color:var(--ink);font-weight:600;}
 
 /* Policy box */
-.policy{margin:0 16px 16px;background:#f8fafc;border-radius:12px;padding:14px 16px;font-size:13px;color:#475569;line-height:1.7;border:1px solid #e2e8f0;}
-.policy strong{color:#0f172a;display:block;margin-bottom:6px;font-size:13px;}
+.policy{margin:0 16px 16px;background:transparent;padding:4px 4px 0;font-size:13px;color:var(--sub);line-height:1.55;}
+.policy strong{color:var(--ink-2);display:block;margin-bottom:4px;font-size:13px;font-weight:600;}
 
 /* Who list */
 .who{padding:0 16px 16px;}
-.who-hdr{font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#0d1b5e;margin:20px 0 14px;padding-top:18px;border-top:2px solid #f1f5f9;}
-.who-lbl{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#64748b;margin-bottom:8px;}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
-.chip{background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:6px 12px;font-size:13px;font-weight:500;color:#0f172a;display:flex;align-items:center;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.04);}
-.chip-n{font-size:11px;color:#94a3b8;font-weight:600;}
-.chip-del{background:none;border:none;color:#cbd5e1;font-size:13px;line-height:1;padding:0;transition:color .2s;}
-.chip-del:hover{color:#ef4444;}
-.chip-wait{border-color:#fecaca;background:#fef2f2;}
+.who-hdr{font-size:13px;font-weight:500;letter-spacing:.02em;text-transform:uppercase;color:var(--sub);margin:24px 4px 10px;}
+.who-lbl{font-size:13px;font-weight:600;color:var(--sub);margin:0 4px 8px;}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+.chip{background:#fff;border-radius:18px;min-height:36px;padding:7px 12px;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:7px;}
+.chip-n{font-size:13px;color:var(--faint);font-weight:600;}
+.chip-del{background:none;border:none;color:#c7c7cc;display:flex;align-items:center;padding:2px;margin:-2px -4px -2px 0;}
+.chip-del:hover{color:var(--red);}
+.chip-wait{background:var(--red-bg);}
 
 /* WhatsApp */
-.wa{display:flex;align-items:center;gap:12px;margin:0 16px 16px;background:#fff;border:1.5px solid #e2e8f0;border-radius:14px;padding:14px 16px;transition:all .2s;box-shadow:0 1px 4px rgba(0,0,0,.04);}
-.wa:hover{border-color:#25D366;box-shadow:0 2px 8px rgba(37,211,102,.1);}
-.wa-txt{flex:1;font-size:13px;color:#64748b;}
-.wa-txt strong{color:#0f172a;display:block;margin-bottom:1px;font-size:14px;}
-.wa-arr{color:#25D366;font-size:18px;font-weight:700;}
+.wa{display:flex;align-items:center;gap:14px;margin:0 16px 16px;background:#fff;border-radius:16px;padding:14px 16px;min-height:64px;transition:opacity .15s;}
+.wa:active{opacity:.6;}
+.wa-ico{width:40px;height:40px;border-radius:10px;background:#25D366;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.wa-txt{flex:1;font-size:14px;color:var(--sub);}
+.wa-txt strong{color:var(--ink);display:block;margin-bottom:1px;font-size:16px;font-weight:600;}
+.wa-arr{color:#c7c7cc;display:flex;}
 
 /* Session picker */
-.pick{background:#fff;border:1.5px solid #e2e8f0;border-radius:14px;padding:16px;margin-bottom:12px;transition:all .2s;box-shadow:0 1px 4px rgba(0,0,0,.05);}
-.pick:hover{border-color:#0d1b5e;box-shadow:0 4px 16px rgba(13,27,94,.1);cursor:pointer;}
-.pick-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px;}
-.pick-title{font-size:16px;font-weight:800;color:#0f172a;flex:1;}
-.pick-price{font-size:16px;font-weight:900;color:#0d1b5e;white-space:nowrap;}
-.pick-meta{font-size:13px;color:#64748b;margin-top:4px;}
-.pick-spots{display:flex;gap:8px;margin-top:12px;}
-.psn{flex:1;background:#f8fafc;border-radius:10px;padding:8px;text-align:center;}
-.psn-n{font-size:20px;font-weight:900;}
-.psn-l{font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;font-weight:600;}
+.pick{background:#fff;border-radius:18px;padding:18px;margin-bottom:12px;transition:transform .12s,box-shadow .15s;cursor:pointer;}
+.pick:hover{box-shadow:0 6px 20px rgba(13,27,94,.08);}
+.pick:active{transform:scale(.99);}
+.pick-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;}
+.pick-title{font-size:20px;font-weight:700;color:var(--ink);flex:1;letter-spacing:-.015em;line-height:1.2;}
+.pick-price{font-size:15px;font-weight:700;color:var(--navy);white-space:nowrap;background:var(--tint);padding:5px 10px;border-radius:9px;}
+.pick-meta{font-size:15px;color:var(--sub);margin-top:6px;display:flex;align-items:center;gap:9px;}
+.pick-meta svg{color:var(--faint);}
+.pick-spots{display:flex;gap:10px;margin-top:14px;}
+.psn{flex:1;background:var(--bg);border-radius:12px;padding:10px;text-align:center;}
+.psn-n{font-size:24px;font-weight:700;letter-spacing:-.02em;}
+.psn-l{font-size:13px;color:var(--sub);font-weight:500;}
 
 /* Back button */
-.back-btn{background:none;border:none;color:#64748b;font-size:13px;font-weight:600;padding:0;margin-bottom:16px;display:flex;align-items:center;gap:6px;transition:color .2s;}
-.back-btn:hover{color:#0d1b5e;}
+.back-btn{display:inline-flex;align-items:center;gap:4px;background:none;border:none;color:var(--navy);font-size:17px;font-weight:500;padding:8px 0;margin-bottom:8px;min-height:44px;}
+.back-btn:active{opacity:.5;}
 
-/* Admin */
-.atabs{display:flex;background:#0d1b5e;border-bottom:1px solid #1e3a8a;overflow-x:auto;scrollbar-width:none;}
-.atabs::-webkit-scrollbar{display:none;}
-.atb{flex:1 0 auto;padding:14px 10px;white-space:nowrap;text-align:center;border:none;background:none;font-size:10px;font-weight:700;color:#475569;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .2s;text-transform:uppercase;letter-spacing:.5px;}
-.atb.on{color:#00d4c8;border-bottom-color:#00d4c8;}
+/* Admin tabs (legacy, hidden) */
+.atabs{display:none;}
 
 /* Game night / history rows */
-.gn-row{background:#fff;border:1px solid #f1f5f9;border-radius:12px;margin-bottom:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.04);}
-.gn-top{display:flex;align-items:center;gap:8px;padding:12px 14px;}
+.gn-row{background:#fff;border-radius:14px;margin-bottom:10px;overflow:hidden;}
+.gn-top{display:flex;align-items:center;gap:10px;padding:14px 14px;min-height:64px;}
 .gn-info{flex:1;min-width:0;}
-.gn-name{font-size:14px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.gn-sub{font-size:11px;color:#94a3b8;margin-top:2px;}
-.tog-btn{font-size:11px;font-weight:700;padding:5px 10px;border-radius:20px;border:1.5px solid;background:none;white-space:nowrap;transition:all .2s;flex-shrink:0;}
-.tog-btn.yes{color:#16a34a;border-color:#bbf7d0;background:#f0fdf4;}
-.tog-btn.no{color:#dc2626;border-color:#fecaca;background:#fef2f2;}
-.tog-btn.cash{color:#d97706;border-color:#fde68a;background:#fffbeb;}
-.gn-expand{padding:12px 14px;border-top:1px solid #f1f5f9;background:#f8fafc;}
-.rate-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+.gn-name{font-size:17px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.gn-sub{font-size:13px;color:var(--sub);margin-top:2px;}
+.tog-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:76px;height:38px;font-size:14px;font-weight:600;padding:0 12px;border-radius:19px;border:none;white-space:nowrap;transition:all .15s;flex-shrink:0;}
+.tog-btn:active{transform:scale(.96);}
+.tog-btn.yes{color:var(--green);background:var(--green-bg);}
+.tog-btn.no{color:var(--red);background:var(--red-bg);}
+.tog-btn.cash{color:var(--amber);background:var(--amber-bg);}
+.gn-expand{padding:14px;border-top:.5px solid var(--sep);background:#fafafc;}
+.rate-row{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
 .rate-row:last-child{margin-bottom:0;}
-.rate-lbl{font-size:11px;font-weight:600;color:#64748b;width:52px;flex-shrink:0;}
-.rbtns{display:flex;gap:5px;}
-.rb{width:30px;height:30px;border-radius:8px;border:1.5px solid #e2e8f0;background:#fff;color:#94a3b8;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;transition:all .2s;cursor:pointer;}
-.rb:hover{border-color:#0d1b5e;color:#0d1b5e;}
-.rb.on{background:#0d1b5e;border-color:#0d1b5e;color:#fff;}
-.rb.setter-on{background:#f59e0b;border-color:#f59e0b;color:#fff;}
-.rb-wide{width:auto;padding:0 12px;font-size:12px;}
+.rate-lbl{font-size:13px;font-weight:600;color:var(--sub);width:60px;flex-shrink:0;}
+.rbtns{display:flex;gap:6px;flex-wrap:wrap;}
+.rb{width:40px;height:40px;border-radius:10px;border:none;background:var(--fill);color:var(--ink-2);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;transition:all .15s;cursor:pointer;}
+.rb.on{background:var(--navy);color:#fff;}
+.rb.setter-on{background:#f4c21b;color:#2a2000;}
+.rb-wide{width:auto;padding:0 14px;}
 
 /* Teams */
-.team-card{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);}
-.team-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:10px;border-bottom:2px solid #f1f5f9;}
-.team-nm{font-size:15px;font-weight:800;}
-.tstat{font-size:11px;color:#64748b;background:#f1f5f9;padding:4px 10px;border-radius:20px;font-weight:600;}
-.tp{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#f8fafc;border-radius:8px;margin-bottom:4px;cursor:grab;border:1px solid #f1f5f9;transition:all .2s;}
-.tp:hover{border-color:#e2e8f0;box-shadow:0 2px 6px rgba(0,0,0,.06);}
+.team-card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;}
+.team-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:10px;border-bottom:.5px solid var(--sep);}
+.team-nm{font-size:17px;font-weight:700;}
+.tstat{font-size:13px;color:var(--sub);background:var(--bg);padding:4px 10px;border-radius:8px;font-weight:500;}
+.tp{display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 12px;background:var(--bg);border-radius:10px;margin-bottom:6px;cursor:grab;transition:all .15s;}
 .tp:active{cursor:grabbing;opacity:.7;}
-.tp-name{font-size:13px;font-weight:600;color:#0f172a;flex:1;}
-.tp-r{font-size:11px;font-weight:800;width:24px;height:24px;border-radius:6px;background:#0d1b5e;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;}
-.tp-tag{font-size:10px;font-weight:600;padding:2px 7px;border-radius:8px;flex-shrink:0;}
-.tp-setter{color:#d97706;background:#fef3c7;}
-.tp-friend{color:#7c3aed;background:#ede9fe;}
-.drop{min-height:36px;border:2px dashed #e2e8f0;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#cbd5e1;margin-top:4px;transition:all .2s;}
-.drop.over{border-color:#0d1b5e;background:#eff6ff;color:#0d1b5e;}
-.pool{background:#f8fafc;border-radius:12px;padding:12px;margin-bottom:12px;border:1px solid #e2e8f0;}
-.pool-hdr{font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
-.n-sel{display:flex;gap:8px;margin-bottom:14px;}
-.n-btn{flex:1;padding:10px;border-radius:10px;border:1.5px solid #e2e8f0;background:#fff;color:#64748b;font-weight:800;font-size:15px;transition:all .2s;box-shadow:0 1px 3px rgba(0,0,0,.04);}
-.n-btn.on{border-color:#0d1b5e;background:#0d1b5e;color:#fff;}
+.tp-name{font-size:15px;font-weight:500;color:var(--ink);flex:1;}
+.tp-r{font-size:12px;font-weight:700;width:26px;height:26px;border-radius:7px;background:var(--navy);display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;}
+.tp-tag{font-size:11px;font-weight:600;padding:3px 7px;border-radius:6px;flex-shrink:0;}
+.tp-setter{color:#7a5a00;background:#fdf0c4;}
+.tp-friend{color:#5b3cc4;background:#ece7fd;}
+.drop{min-height:46px;border:1.5px dashed #c7c7cc;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--faint);margin-top:6px;transition:all .15s;}
+.drop.over{border-color:var(--navy);background:var(--tint);color:var(--navy);}
+.pool{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;}
+.pool-hdr{font-size:13px;font-weight:600;color:var(--sub);margin-bottom:10px;}
+.n-sel{display:flex;gap:4px;margin-bottom:16px;background:var(--fill);padding:3px;border-radius:12px;}
+.n-btn{flex:1;min-height:40px;border-radius:9px;border:none;background:none;color:var(--ink-2);font-weight:600;font-size:15px;transition:all .15s;}
+.n-btn.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04);}
 
 /* History */
-.hist-row{background:#fff;border:1px solid #f1f5f9;border-radius:12px;padding:14px 16px;margin-bottom:8px;transition:all .2s;box-shadow:0 1px 3px rgba(0,0,0,.04);}
-.hist-row:hover{border-color:#0d1b5e;box-shadow:0 2px 8px rgba(13,27,94,.08);cursor:pointer;}
-.hist-date{font-size:14px;font-weight:700;color:#0f172a;}
+.hist-row{background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:10px;transition:opacity .15s;cursor:pointer;}
+.hist-row:active{opacity:.6;}
+.hist-date{font-size:17px;font-weight:600;color:var(--ink);}
 .hist-pills{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
-.hpill{font-size:11px;color:#64748b;background:#f1f5f9;padding:3px 10px;border-radius:20px;font-weight:600;}
+.hpill{font-size:13px;color:var(--sub);background:var(--bg);padding:4px 10px;border-radius:8px;font-weight:500;}
 
 /* Total bar */
-.total-bar{padding:14px 16px;background:#0d1b5e;border-radius:12px;display:flex;justify-content:space-between;align-items:center;margin-top:16px;}
+.total-bar{padding:16px;background:var(--navy);border-radius:16px;display:flex;justify-content:space-between;align-items:center;margin-top:16px;}
 
 /* Copy button */
-.copy-btn{background:#f0fdfc;border:1.5px solid #99f6e4;color:#0d9488;font-size:13px;font-weight:600;padding:9px 14px;border-radius:10px;transition:all .2s;}
-.copy-btn:hover{background:#ccfbf1;}
+.copy-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:var(--tint);border:none;color:var(--navy);font-size:15px;font-weight:600;padding:10px 16px;border-radius:12px;transition:opacity .15s;}
+.copy-btn:active{opacity:.6;}
 
 /* Empty */
-.empty{text-align:center;padding:60px 20px;color:#94a3b8;}
-.empty-icon{font-size:48px;margin-bottom:14px;}
-.empty-title{font-size:16px;font-weight:700;color:#64748b;margin-bottom:6px;}
-.empty-sub{font-size:13px;}
+.empty{text-align:center;padding:60px 24px 30px;color:var(--sub);}
+.empty-icon{width:64px;height:64px;border-radius:18px;margin:0 auto 16px;background:#fff;color:var(--navy);display:flex;align-items:center;justify-content:center;}
+.empty-title{font-size:20px;font-weight:700;color:var(--ink);margin-bottom:6px;}
+.empty-sub{font-size:15px;line-height:1.5;}
 
-/* Lock */
-.lock{max-width:320px;margin:80px auto;padding:0 20px;text-align:center;}
-.lock-card{background:#fff;border-radius:20px;padding:32px 24px;box-shadow:0 4px 24px rgba(0,0,0,.08);}
-.lock-title{font-size:24px;font-weight:900;color:#0d1b5e;margin-bottom:6px;}
-.lock-sub{font-size:13px;color:#64748b;margin-bottom:24px;}
+/* Login */
+.lock{max-width:400px;margin:40px auto;padding:0 20px;text-align:center;}
+.lock-card{background:#fff;border-radius:22px;padding:30px 22px 24px;}
+.lock-logo{height:52px;width:auto;margin:0 auto 18px;display:block;}
+.lock-title{font-size:26px;font-weight:700;color:var(--ink);margin-bottom:6px;letter-spacing:-.02em;}
+.lock-sub{font-size:15px;color:var(--sub);margin-bottom:22px;}
+.lock .inp{margin-bottom:10px;}
+
+/* Signed-in bar */
+.ubar{max-width:520px;margin:0 auto;padding:0 20px 4px;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--sub);}
 `;
 
 export default function App() {
@@ -318,7 +368,7 @@ export default function App() {
   const [me, setMe]           = useState(undefined); // undefined = checking, null = logged out
   useEffect(()=>{ fetch('/api/auth').then(r=>r.json()).then(d=>setMe(d.me||null)).catch(()=>setMe(null)); },[]);
   const tabsFor = ROLE_TABS[me?.role] || [];
-  useEffect(()=>{ if(me&&!me.mustChange&&tabsFor.length&&!tabsFor.includes(av)) setAv(tabsFor[0]); },[me]);
+  useEffect(()=>{ if(me&&!me.mustChange&&tabsFor.length&&!tabsFor.includes(av)&&av!=='more') setAv(tabsFor[0]); },[me]);
   const [draft, setDraft]     = useState({...DEF, id:genId()});
   const [editId, setEditId]   = useState(null);
   const [saving, setSaving]   = useState(false);
@@ -538,7 +588,7 @@ export default function App() {
     const d = await res.json();
     await loadGn(gnSess);
     setGnBusy(p => { const n={...p}; delete n[`${name}_remove`]; return n; });
-    if (d.promoted) alert(`✓ ${name} removed. ${d.promoted} promoted from waitlist.`);
+    if (d.promoted) alert(`${name} removed. ${d.promoted} promoted from waitlist.`);
   };
 
   // ── Promote waitlist player (admin manual) ─────────────────
@@ -551,7 +601,7 @@ export default function App() {
     const d = await res.json();
     await loadGn(gnSess);
     setGnBusy(p => { const n={...p}; delete n[`${name}_promote`]; return n; });
-    if (d.success) alert(`✓ ${name} promoted to main list!`);
+    if (d.success) alert(`${name} moved to the main list.`);
     else alert('Failed: ' + (d.error || 'unknown error'));
   };
 
@@ -713,8 +763,8 @@ export default function App() {
     return(
       <div className="who">
         <div className="who-hdr">
-          Who's Joining · {main.length} player{main.length!==1?'s':''}
-          {wait.length>0&&<span style={{color:'#ef4444',marginLeft:6}}>· {wait.length} waitlist</span>}
+          Who's coming · {main.length} player{main.length!==1?'s':''}
+          {wait.length>0&&<span style={{color:'#e5383b',marginLeft:6}}>· {wait.length} waitlist</span>}
         </div>
         {['Games Only','Training + Games','Training Only'].map(type=>{
           const g=main.filter(s=>s.type===type);
@@ -728,8 +778,8 @@ export default function App() {
                     <span className="chip-n">{i+1}</span>
                     {s.name}
                     {(isAdmin||!locked)
-                      ? <button className="chip-del" onClick={()=>doRemove(s.name,session)}>✕</button>
-                      : <span style={{fontSize:11,color:'#cbd5e1',marginLeft:2}}>🔒</span>
+                      ? <button className="chip-del" aria-label={`Remove ${s.name}`} onClick={()=>doRemove(s.name,session)}><Icon n="x" size={16} stroke={2.2}/></button>
+                      : <span style={{color:'#c7c7cc',display:'flex'}}><Icon n="lock" size={14}/></span>
                     }
                   </div>
                 ))}
@@ -739,15 +789,15 @@ export default function App() {
         })}
         {wait.length>0&&(
           <div>
-            <div className="who-lbl" style={{color:'#ef4444'}}>Waitlist</div>
+            <div className="who-lbl" style={{color:'#e5383b'}}>Waitlist</div>
             <div className="chips">
               {wait.map((s,i)=>(
                 <div key={i} className="chip chip-wait">
                   <span className="chip-n">{i+1}</span>
                   {s.name}
                   {(isAdmin||!locked)
-                    ? <button className="chip-del" onClick={()=>doRemove(s.name,session)}>✕</button>
-                    : <span style={{fontSize:11,color:'#fca5a5',marginLeft:2}}>🔒</span>
+                    ? <button className="chip-del" aria-label={`Remove ${s.name}`} onClick={()=>doRemove(s.name,session)}><Icon n="x" size={16} stroke={2.2}/></button>
+                    : <span style={{color:'#f2a3a3',display:'flex'}}><Icon n="lock" size={14}/></span>
                   }
                 </div>
               ))}
@@ -775,7 +825,7 @@ export default function App() {
               </button>
             ))}
           </div>
-          <span style={{fontSize:11,color:'#94a3b8',marginLeft:4}}>{LEVEL_MAP[pl?.rating]||''}</span>
+          <span style={{fontSize:12,color:'#8e8e93',marginLeft:4}}>{LEVEL_MAP[pl?.rating]||''}</span>
         </div>
         <div className="rate-row">
           <span className="rate-lbl">Attack</span>
@@ -790,7 +840,7 @@ export default function App() {
           <div className="rbtns">
             <button className={`rb rb-wide${pl?.setter==='Setter'?' setter-on':''}`}
               onClick={()=>gnRate(s.name,'setter',pl?.setter==='Setter'?'':'Setter')}>
-              {pl?.setter==='Setter'?'✓ Setter':'Setter'}
+              {pl?.setter==='Setter'?<><Icon n="check" size={16} stroke={2.4}/>Setter</>:'Setter'}
             </button>
           </div>
         </div>
@@ -798,21 +848,16 @@ export default function App() {
           <div style={{marginTop:10,paddingTop:10,borderTop:'1px solid #f1f5f9'}}>
             <button
               onClick={()=>markHost(s.name, s.host!=='Yes')}
-              style={{
-                width:'100%', padding:'9px', borderRadius:10, border:'1.5px solid',
-                fontSize:13, fontWeight:700, cursor:'pointer', transition:'all .2s',
-                borderColor: s.host==='Yes' ? '#bbf7d0' : '#e2e8f0',
-                background:  s.host==='Yes' ? '#f0fdf4'  : '#fff',
-                color:       s.host==='Yes' ? '#16a34a'  : '#64748b',
-              }}>
-              {gnBusy[`${s.name}_host`] ? '…' : s.host==='Yes' ? '✓ Host (tap to remove)' : 'Mark as Host'}
+              className={s.host==='Yes'?'btn-outline':'btn-outline'} style={{width:'100%',marginBottom:8,
+                background: s.host==='Yes' ? '#e8f7ee' : undefined, color: s.host==='Yes' ? '#1f9d55' : undefined}}>
+              {gnBusy[`${s.name}_host`] ? '…' : s.host==='Yes' ? 'Host · tap to undo' : 'Mark as host'}
             </button>
             <button
               onClick={()=>removePlayer(s.name)}
-              style={{width:'100%',padding:'9px',borderRadius:10,border:'1.5px solid #fecaca',fontSize:13,fontWeight:700,cursor:'pointer',background:'#fef2f2',color:'#dc2626'}}>
-              {gnBusy[`${s.name}_remove`] ? 'Removing…' : '✕ Remove from list'}
+              className="btn-danger" style={{width:'100%',marginBottom:8}}>
+              {gnBusy[`${s.name}_remove`] ? 'Removing…' : 'Remove from list'}
             </button>
-            <div style={{fontSize:11,color:'#94a3b8',textAlign:'center'}}>Removing promotes the next waitlist player</div>
+            <div style={{fontSize:12,color:'#8e8e93',textAlign:'center'}}>Removing promotes the next waitlist player</div>
           </div>
         )}
       </div>
@@ -820,19 +865,20 @@ export default function App() {
   };
 
   return(
-    <div style={{minHeight:'100vh',background:'#f1f5f9',color:'#0f172a'}}>
+    <div style={{minHeight:'100vh',background:'#f2f2f7',color:'#1c1c1e'}} className={view==='admin'&&me&&!me.mustChange&&tabsFor.length>0?'has-tabbar':''}>
       <style>{CSS}</style>
 
-      {/* Nav */}
-      <div className="nav">
-        <button className={`nb${view==='signup'?' on':''}`} onClick={()=>setView('signup')}>
-          🏐 Sign Up
-          {sessions.length>0&&<span className="nav-badge">{sessions.length}</span>}
-        </button>
-        <button className={`nb${view==='admin'?' on':''}`} onClick={()=>setView('admin')}>
-          🔒 Admin
-        </button>
-      </div>
+      {/* Top bar */}
+      <header className="top">
+        <div className="top-in">
+          <button className="brand" style={{background:'none',border:'none'}} onClick={()=>{setView('signup');setSelId(null);}}>
+            <img src={LOGO} alt="Oasis Volleyball Club"/>
+          </button>
+          {view==='signup'
+            ? <button className="top-link" onClick={()=>setView('admin')}><Icon n="lock" size={17}/>Staff</button>
+            : <button className="top-link" onClick={()=>setView('signup')}>Sign-up page</button>}
+        </div>
+      </header>
 
       {/* ══ SIGN UP ══ */}
       {view==='signup'&&(
@@ -840,19 +886,19 @@ export default function App() {
           {sessions.length===0?(
             <>
               <div className="empty">
-                <div className="empty-icon">🏐</div>
+                <div className="empty-icon"><Icon n="ball" size={34}/></div>
                 <div className="empty-title">No sessions open yet</div>
                 <div className="empty-sub">Check back soon or join our WhatsApp group for updates.</div>
               </div>
               <a href={WA_GROUP} target="_blank" rel="noreferrer" className="wa">
-                <span style={{fontSize:24}}>💬</span>
+                <span className="wa-ico"><Icon n="chat" size={22} stroke={2}/></span>
                 <div className="wa-txt"><strong>Join our WhatsApp group</strong>Be the first to know about upcoming sessions</div>
-                <span className="wa-arr">→</span>
+                <span className="wa-arr"><Icon n="chevron" size={20}/></span>
               </a>
             </>
           ):!selId?(
             <div className="pad">
-              <div className="sec sec-line" style={{marginTop:4}}>Upcoming Sessions</div>
+              <div style={{padding:'6px 4px 14px'}}><div className="ltitle">Upcoming games</div><div className="lsub">Tap a session to sign up</div></div>
               {sessions.map(s=>{
                 const pl=s.offerTraining?`${s.prices.training}–${s.prices.both} AED`:`${s.prices.games||35} AED`;
                 const rem=Math.max(0,s.maxGames-(counts[s.id]||0));
@@ -862,12 +908,13 @@ export default function App() {
                       <div className="pick-title">{s.title}</div>
                       <div className="pick-price">{pl}</div>
                     </div>
-                    <div className="pick-meta">📅 {fmtLong(s.date)}</div>
-                    <div className="pick-meta">⏰ {s.time} · 📍 {s.location}</div>
-                    <div className="pick-meta" style={{marginTop:4}}>👋 Hosted by {s.hosts}</div>
+                    <div className="pick-meta"><Icon n="calendar" size={18}/>{fmtLong(s.date)}</div>
+                    <div className="pick-meta"><Icon n="clock" size={18}/>{s.time}</div>
+                    <div className="pick-meta"><Icon n="pin" size={18}/>{s.location}</div>
+                    <div className="pick-meta"><Icon n="person" size={18}/>Hosted by {s.hosts}</div>
                     <div className="pick-spots">
                       <div className="psn">
-                        <div className="psn-n" style={{color:rem===0?'#ef4444':rem<=5?'#f59e0b':'#16a34a'}}>{rem}</div>
+                        <div className="psn-n" style={{color:rem===0?'#e5383b':rem<=5?'#f59e0b':'#1f9d55'}}>{rem}</div>
                         <div className="psn-l">spots left</div>
                       </div>
                       <div className="psn">
@@ -879,40 +926,40 @@ export default function App() {
                 );
               })}
               <a href={WA_GROUP} target="_blank" rel="noreferrer" className="wa" style={{marginTop:4}}>
-                <span style={{fontSize:24}}>💬</span>
+                <span className="wa-ico"><Icon n="chat" size={22} stroke={2}/></span>
                 <div className="wa-txt"><strong>Join our WhatsApp group</strong>Stay updated on upcoming sessions</div>
-                <span className="wa-arr">→</span>
+                <span className="wa-arr"><Icon n="chevron" size={20}/></span>
               </a>
             </div>
           ):sess?(
             <>
               <div className="banner">
                 <div className="banner-glow"/>
-                <button className="back-btn" style={{color:'#94a3b8',marginBottom:14}} onClick={()=>{setSelId(null);setSubmitted(false);}}>
-                  ← Back to sessions
+                <button className="back-btn" style={{color:'#fff',marginBottom:6,marginLeft:-6}} onClick={()=>{setSelId(null);setSubmitted(false);}}>
+                  <Icon n="back" size={22}/>All sessions
                 </button>
-                <div className="banner-tag">Oasis Volleyball Club · Abu Dhabi</div>
+                <div className="banner-tag">Oasis Volleyball Club</div>
                 <div className="banner-title">{sess.title}</div>
-                <div className="banner-row">📅 {fmtLong(sess.date)}</div>
-                <div className="banner-row">⏰ {sess.time}</div>
+                <div className="banner-row"><Icon n="calendar" size={18}/>{fmtLong(sess.date)}</div>
+                <div className="banner-row"><Icon n="clock" size={18}/>{sess.time}</div>
                 <div className="banner-row">
-                  📍 {sess.mapUrl
+                  <Icon n="pin" size={18}/>{sess.mapUrl
                     ? <a href={sess.mapUrl} target="_blank" rel="noreferrer">{sess.location}</a>
                     : sess.location}
                 </div>
-                <div className="banner-row">👋 {sess.hosts}</div>
-                {sess.notes&&<div className="banner-row" style={{fontSize:12,color:'#64748b',marginTop:4}}>ℹ️ {sess.notes}</div>}
+                <div className="banner-row"><Icon n="person" size={18}/>Hosted by {sess.hosts}</div>
+                {sess.notes&&<div className="banner-row" style={{marginTop:4}}><Icon n="info" size={18}/>{sess.notes}</div>}
               </div>
 
               <div className="spots-bar">
                 {sess.offerTraining&&(
                   <div className="spot">
-                    <div className="spot-n" style={{color:trainLeft===0?'#ef4444':trainLeft<=3?'#f59e0b':'#16a34a'}}>{trainLeft}</div>
+                    <div className="spot-n" style={{color:trainLeft===0?'#e5383b':trainLeft<=3?'#f59e0b':'#1f9d55'}}>{trainLeft}</div>
                     <div className="spot-l">Training</div>
                   </div>
                 )}
                 <div className="spot">
-                  <div className="spot-n" style={{color:gamesLeft===0?'#ef4444':gamesLeft<=5?'#f59e0b':'#16a34a'}}>{gamesLeft}</div>
+                  <div className="spot-n" style={{color:gamesLeft===0?'#e5383b':gamesLeft<=5?'#f59e0b':'#1f9d55'}}>{gamesLeft}</div>
                   <div className="spot-l">Spots left</div>
                 </div>
                 <div className="spot">
@@ -921,7 +968,7 @@ export default function App() {
                 </div>
                 {waitlisted.length>0&&(
                   <div className="spot">
-                    <div className="spot-n" style={{color:'#ef4444'}}>{waitlisted.length}</div>
+                    <div className="spot-n" style={{color:'#e5383b'}}>{waitlisted.length}</div>
                     <div className="spot-l">Waitlist</div>
                   </div>
                 )}
@@ -936,7 +983,7 @@ export default function App() {
               {submitted?(
                 <>
                   <div className="succ">
-                    <div className="succ-icon">{form.type==='Waitlist'?'📋':'🎉'}</div>
+                    <div className="succ-icon" style={form.type==='Waitlist'?{background:'#fff4e0',color:'#b86e00'}:null}><Icon n={form.type==='Waitlist'?'clock':'check'} size={32} stroke={2.4}/></div>
                     <div className="succ-h">{form.type==='Waitlist'?"You're on the waitlist!":"You're in!"}</div>
                     <div className="succ-sub">
                       {form.type==='Waitlist'
@@ -944,19 +991,19 @@ export default function App() {
                         : `See you on the court, ${form.name}! Please pay within 24 hours to hold your spot.`}
                     </div>
                     {form.type!=='Waitlist'&&<div className="pill-navy">{form.type} · {getAmt(form.type)} AED</div>}
-                    {strikes>0&&<div className="alert-warn" style={{marginTop:12,textAlign:'left'}}>⚠️ You have {strikes} no-show{strikes>1?'s':''} in the last 3 months. Please attend or cancel in advance.</div>}
+                    {strikes>0&&<div className="alert-warn" style={{marginTop:12,textAlign:'left'}}><Icon n="alert" size={18} style={{marginTop:1}}/><span>You have {strikes} no-show{strikes>1?'s':''} in the last 3 months. Please attend or cancel in advance.</span></div>}
                     <button onClick={()=>{setSubmitted(false);setForm({name:'',type:'',friend:''}); }}
-                      style={{marginTop:16,background:'none',border:'1.5px solid #e2e8f0',color:'#64748b',borderRadius:10,padding:'8px 16px',fontSize:13,fontWeight:600}}>
+                      className="btn-outline" style={{marginTop:18}}>
                       Sign up another player
                     </button>
                   </div>
 
                   {form.type!=='Waitlist'&&(
                     <div className="pay-box">
-                      <div className="pay-title">💳 Payment — {getAmt(form.type)} AED</div>
+                      <div className="pay-title">Pay {getAmt(form.type)} AED</div>
                       <div className="pay-m">
                         <div className="pay-mname">Aani (instant · free)</div>
-                        <div className="pay-detail">Open your banking app → Payments → Aani<br/>Send to: <strong>{AANI_NUM}</strong></div>
+                        <div className="pay-detail">Open your banking app, go to Payments, then Aani<br/>Send to: <strong>{AANI_NUM}</strong></div>
                       </div>
                       <div className="pay-m">
                         <div className="pay-mname">Bank Transfer</div>
@@ -967,7 +1014,7 @@ export default function App() {
                           SWIFT: <strong>{BANK_SWIFT}</strong>
                         </div>
                       </div>
-                      <div style={{fontSize:12,color:'#94a3b8',marginTop:10,lineHeight:1.5}}>
+                      <div style={{fontSize:13,color:'#8e8e93',marginTop:10,lineHeight:1.5}}>
                         Payment must be received within 24 hours to hold your spot.
                       </div>
                     </div>
@@ -983,9 +1030,9 @@ export default function App() {
               ):(
                 <div className="pad">
                   <div className="fl">
-                    <label className="lbl">Your Name</label>
+                    <label className="lbl">Your name</label>
                     <div className="sugg-wrap">
-                      <input className="inp" placeholder="Enter your name…" value={form.name}
+                      <input className="inp" placeholder="First name and initial" value={form.name}
                         onChange={e=>{setForm(p=>({...p,name:e.target.value}));setFormErr('');setShowSuggs(true);}}
                         onFocus={()=>setShowSuggs(true)}
                         onBlur={()=>setTimeout(()=>setShowSuggs(false),300)}
@@ -1004,8 +1051,8 @@ export default function App() {
                       disabled={o.full} onClick={()=>setForm(p=>({...p,type:o.key}))}>
                       <div>
                         <div className="tbtn-l">
-                          {o.wait?'📋 Join Waitlist':o.key}
-                          {o.full&&<span style={{fontSize:11,color:'#ef4444',marginLeft:8,fontWeight:700}}>FULL</span>}
+                          {o.wait?'Join the waitlist':o.key}
+                          {o.full&&<span style={{fontSize:12,color:'#e5383b',marginLeft:8,fontWeight:700}}>FULL</span>}
                         </div>
                         {o.wait&&<div className="tbtn-sub">Only payable if your spot is confirmed</div>}
                       </div>
@@ -1018,21 +1065,21 @@ export default function App() {
 
                   <div style={{marginBottom:16}}>
                     <button className="btn-ghost" onClick={()=>setShowFriend(p=>!p)}>
-                      {showFriend?'▲ Hide':'+ Playing with someone?'}
+                      {showFriend?'Hide':<><Icon n="plus" size={18}/>Playing with someone?</>}
                     </button>
                     {showFriend&&(
                       <div style={{marginTop:8}}>
                         <input className="inp" placeholder="Who are you hoping to play with?" value={form.friend}
                           onChange={e=>setForm(p=>({...p,friend:e.target.value}))}/>
-                        <div style={{fontSize:12,color:'#94a3b8',marginTop:5}}>We'll do our best to put you on the same team.</div>
+                        <div style={{fontSize:13,color:'#8e8e93',marginTop:5}}>We'll do our best to put you on the same team.</div>
                       </div>
                     )}
                   </div>
 
                   <button className="btn-primary btn-teal" onClick={doSignup} disabled={loading}>
-                    {loading?'Signing up…':'Sign Me Up →'}
+                    {loading?'Signing up…':'Sign me up'}
                   </button>
-                  {formErr&&<div className="alert-err">⚠️ {formErr}</div>}
+                  {formErr&&<div className="alert-err"><Icon n="alert" size={18} style={{marginTop:1}}/><span>{formErr}</span></div>}
 
                   {signups.length>0&&(
                     <>
@@ -1046,9 +1093,9 @@ export default function App() {
                 </div>
               )}
               <a href={WA_GROUP} target="_blank" rel="noreferrer" className="wa" style={{margin:'0 16px 24px'}}>
-                <span style={{fontSize:24}}>💬</span>
+                <span className="wa-ico"><Icon n="chat" size={22} stroke={2}/></span>
                 <div className="wa-txt"><strong>Not in our WhatsApp group?</strong>Join to stay updated</div>
-                <span className="wa-arr">→</span>
+                <span className="wa-arr"><Icon n="chevron" size={20}/></span>
               </a>
             </>
           ):null}
@@ -1058,23 +1105,56 @@ export default function App() {
       {/* ══ ADMIN ══ */}
       {view==='admin'&&(
         me===undefined?(
-          <div className="pad" style={{textAlign:'center',color:'#64748b',paddingTop:60}}>Checking login…</div>
+          <div className="pad" style={{textAlign:'center',color:'#6e6e73',paddingTop:60}}>Checking login…</div>
         ):!me?(
           <LoginCard onLogin={setMe}/>
         ):me.mustChange?(
           <SetPasswordCard me={me} onDone={setMe}/>
         ):(
           <>
-            <div className="atabs">
-              {tabsFor.includes('setup')&&<button className={`atb${av==='setup'?' on':''}`}   onClick={()=>setAv('setup')}>⚙️ Setup</button>}
-              {tabsFor.includes('night')&&<button className={`atb${av==='night'?' on':''}`}   onClick={()=>setAv('night')}>🎮 On Night</button>}
-              {tabsFor.includes('teams')&&<button className={`atb${av==='teams'?' on':''}`}   onClick={()=>setAv('teams')}>👥 Teams</button>}
-              {tabsFor.includes('history')&&<button className={`atb${av==='history'?' on':''}`} onClick={()=>{setAv('history');if(!histSearched)loadHist();}}>📅 History</button>}
-              {tabsFor.includes('ladies')&&<button className={`atb${av==='ladies'?' on':''}`}  onClick={()=>setAv('ladies')}>🏐 Ladies</button>}
-              {tabsFor.includes('money')&&<button className={`atb${av==='money'?' on':''}`}  onClick={()=>setAv('money')}>💰 Money</button>}
-              {tabsFor.includes('team')&&<button className={`atb${av==='team'?' on':''}`}  onClick={()=>setAv('team')}>🔑 Logins</button>}
+            <div className="lhead page" style={{paddingBottom:2}}>
+              <div className="ltitle">{TITLES[av]||''}</div>
             </div>
-            <UserBar me={me} onChange={setMe}/>
+            {tabsFor.length>0&&(
+              <nav className="tabbar" aria-label="Admin">
+                <div className="tabbar-in">
+                  {TABS.filter(t=>tabsFor.includes(t.key)).map(t=>(
+                    <button key={t.key} className={`tab${av===t.key?' on':''}`} onClick={()=>{setAv(t.key);window.scrollTo(0,0);}}>
+                      <Icon n={t.icon} size={25} stroke={av===t.key?2:1.6}/><span>{t.label}</span>
+                    </button>
+                  ))}
+                  {(
+                    <button className={`tab${['more','history','team'].includes(av)?' on':''}`} onClick={()=>{setAv('more');window.scrollTo(0,0);}}>
+                      <Icon n="more" size={25} stroke={2}/><span>More</span>
+                    </button>
+                  )}
+                </div>
+              </nav>
+            )}
+            {av==='more'&&(
+              <div className="page pad">
+                {MORE.some(t=>tabsFor.includes(t.key))&&<div className="glist" style={{marginTop:8}}>
+                  {MORE.filter(t=>tabsFor.includes(t.key)).map(t=>(
+                    <button key={t.key} className="grow" onClick={()=>{setAv(t.key);if(t.key==='history'&&!histSearched)loadHist();window.scrollTo(0,0);}}>
+                      <span className="gi"><Icon n={t.icon} size={18} stroke={2}/></span>
+                      <span className="gt">{t.label}<span style={{display:'block',fontSize:14,color:'#6e6e73',marginTop:1}}>{t.sub}</span></span>
+                      <span className="gc"><Icon n="chevron" size={18}/></span>
+                    </button>
+                  ))}
+                </div>}
+                <div className="sec" style={{marginTop:MORE.some(t=>tabsFor.includes(t.key))?24:8}}>Your account</div>
+              </div>
+            )}
+            <div className="atabs">
+              {tabsFor.includes('setup')&&<button className={`atb${av==='setup'?' on':''}`}   onClick={()=>setAv('setup')}>Setup</button>}
+              {tabsFor.includes('night')&&<button className={`atb${av==='night'?' on':''}`}   onClick={()=>setAv('night')}>On Night</button>}
+              {tabsFor.includes('teams')&&<button className={`atb${av==='teams'?' on':''}`}   onClick={()=>setAv('teams')}>Teams</button>}
+              {tabsFor.includes('history')&&<button className={`atb${av==='history'?' on':''}`} onClick={()=>{setAv('history');if(!histSearched)loadHist();}}>History</button>}
+              {tabsFor.includes('ladies')&&<button className={`atb${av==='ladies'?' on':''}`}  onClick={()=>setAv('ladies')}>Ladies</button>}
+              {tabsFor.includes('money')&&<button className={`atb${av==='money'?' on':''}`}  onClick={()=>setAv('money')}>Money</button>}
+              {tabsFor.includes('team')&&<button className={`atb${av==='team'?' on':''}`}  onClick={()=>setAv('team')}>Logins</button>}
+            </div>
+            {av==='more'&&<div className="page" style={{padding:'0 16px'}}><UserBar me={me} onChange={setMe}/></div>}
 
             {/* ── LADIES TRAINING ── */}
             {av==='ladies'&&tabsFor.includes('ladies')&&<LadiesAdmin role={me.role}/>}
@@ -1090,12 +1170,12 @@ export default function App() {
               <div className="pad">
                 {sessions.length>0&&(
                   <>
-                    <div className="sec sec-line" style={{marginTop:4}}>Open Sessions</div>
+                    <div className="sec sec-line" style={{marginTop:4}}>Open sessions</div>
                     {sessions.map(s=>(
                       <div key={s.id} className="card">
-                        <div style={{fontSize:15,fontWeight:800,color:'#0f172a',marginBottom:3}}>{s.title}</div>
-                        <div style={{fontSize:13,color:'#64748b',marginBottom:10}}>{fmtLong(s.date)} · {s.location}</div>
-                        <div style={{fontSize:13,color:'#64748b',marginBottom:10}}>{s.maxGames} spots · {s.prices.games||35} AED · Hosts: {s.hosts}</div>
+                        <div style={{fontSize:15,fontWeight:700,color:'#1c1c1e',marginBottom:3}}>{s.title}</div>
+                        <div style={{fontSize:14,color:'#6e6e73',marginBottom:10}}>{fmtLong(s.date)} · {s.location}</div>
+                        <div style={{fontSize:14,color:'#6e6e73',marginBottom:10}}>{s.maxGames} spots · {s.prices.games||35} AED · Hosts: {s.hosts}</div>
                         <div style={{display:'flex',gap:8}}>
                           <button className="btn-outline" onClick={()=>{setDraft({...s});setEditId(s.id);}}>Edit</button>
                           <button className="btn-danger" onClick={()=>doClose(s.id)}>Close</button>
@@ -1105,8 +1185,8 @@ export default function App() {
                   </>
                 )}
 
-                <div className="sec sec-line" style={{marginTop:sessions.length>0?4:4}}>{editId?'Edit Session':'New Session'}</div>
-                <div className="fl"><label>Session Title</label>
+                <div className="sec sec-line" style={{marginTop:sessions.length>0?4:4}}>{editId?'Edit session':'New session'}</div>
+                <div className="fl"><label>Title</label>
                   <input className="inp" value={draft.title} onChange={e=>setDraft(p=>({...p,title:e.target.value}))}/>
                 </div>
                 <div className="row2">
@@ -1120,7 +1200,7 @@ export default function App() {
                 <div className="fl"><label>Location</label>
                   <input className="inp" value={draft.location} onChange={e=>setDraft(p=>({...p,location:e.target.value}))}/>
                 </div>
-                <div className="fl"><label>Google Maps Link (optional)</label>
+                <div className="fl"><label>Google Maps link (optional)</label>
                   <input className="inp" placeholder="https://maps.app.goo.gl/…" value={draft.mapUrl} onChange={e=>setDraft(p=>({...p,mapUrl:e.target.value}))}/>
                 </div>
                 <div className="fl"><label>Hosts</label>
@@ -1136,9 +1216,9 @@ export default function App() {
                     <span>Training + Games</span>
                   </label>
                 </div>
-                <p style={{fontSize:12,color:'#94a3b8',marginBottom:14}}>Games Only is always available.</p>
+                <p style={{fontSize:13,color:'#8e8e93',marginBottom:14}}>Games Only is always available.</p>
                 <div className="row2">
-                  <div className="fl"><label>Max Players</label>
+                  <div className="fl"><label>Max players</label>
                     <input className="inp" type="number" value={draft.maxGames} onChange={e=>setDraft(p=>({...p,maxGames:parseInt(e.target.value)||0}))}/>
                   </div>
                   <div className="fl"><label>Price (AED)</label>
@@ -1147,22 +1227,22 @@ export default function App() {
                 </div>
                 {draft.offerTraining&&(
                   <div className="row3">
-                    <div className="fl"><label>Training AED</label>
+                    <div className="fl"><label>Training (AED)</label>
                       <input className="inp" type="number" value={draft.prices.training} onChange={e=>setDraft(p=>({...p,prices:{...p.prices,training:parseInt(e.target.value)||0}}))}/>
                     </div>
-                    {draft.offerBoth&&<div className="fl"><label>Both AED</label>
+                    {draft.offerBoth&&<div className="fl"><label>Both (AED)</label>
                       <input className="inp" type="number" value={draft.prices.both} onChange={e=>setDraft(p=>({...p,prices:{...p.prices,both:parseInt(e.target.value)||0}}))}/>
                     </div>}
-                    <div className="fl"><label>Max Training</label>
+                    <div className="fl"><label>Max training</label>
                       <input className="inp" type="number" value={draft.maxTraining} onChange={e=>setDraft(p=>({...p,maxTraining:parseInt(e.target.value)||0}))}/>
                     </div>
                   </div>
                 )}
-                <div className="fl"><label>Notes (shown to players)</label>
+                <div className="fl"><label>Notes for players</label>
                   <textarea className="inp" rows={2} value={draft.notes} onChange={e=>setDraft(p=>({...p,notes:e.target.value}))}/>
                 </div>
                 <button className="btn-primary" onClick={doPublish} disabled={saving}>
-                  {saving?'Saving…':editId?'Update Session':'Publish Session'}
+                  {saving?'Saving…':editId?'Update session':'Publish session'}
                 </button>
                 {editId&&(
                   <button className="btn-outline" style={{width:'100%',marginTop:10}}
@@ -1178,32 +1258,32 @@ export default function App() {
               <div className="pad">
                 {!gnSess?(
                   <>
-                    <div className="sec sec-line" style={{marginTop:4}}>Select Session</div>
+                    <div className="sec sec-line" style={{marginTop:4}}>Choose a session</div>
                     {sessions.length===0&&(
                       <div className="alert-info">No open sessions. Go to History to edit past sessions.</div>
                     )}
                     {sessions.map(s=>(
                       <div key={s.id} className="card" style={{cursor:'pointer'}} onClick={()=>setGnSess(s)}>
-                        <div style={{fontSize:15,fontWeight:800,color:'#0f172a',marginBottom:3}}>{s.title}</div>
-                        <div style={{fontSize:13,color:'#64748b'}}>{fmtLong(s.date)} · {s.location}</div>
+                        <div style={{fontSize:15,fontWeight:700,color:'#1c1c1e',marginBottom:3}}>{s.title}</div>
+                        <div style={{fontSize:14,color:'#6e6e73'}}>{fmtLong(s.date)} · {s.location}</div>
                       </div>
                     ))}
                   </>
                 ):(
                   <>
-                    <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:14}}>
-                      <div>
-                        <div style={{fontSize:15,fontWeight:800,color:'#0f172a'}}>{gnSess.title}</div>
-                        <div style={{fontSize:13,color:'#64748b',marginBottom:4}}>{fmtLong(gnSess.date)}</div>
-                        <button className="back-btn" onClick={()=>setGnSess(null)}>← Change session</button>
-                      </div>
-                      <button className="btn-outline" onClick={()=>loadGn(gnSess)}>↻ Refresh</button>
+                    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:2}}>
+                      <button className="back-btn" style={{marginLeft:-6,marginBottom:0}} onClick={()=>setGnSess(null)}><Icon n="back" size={20}/>Sessions</button>
+                      <button className="btn-outline" onClick={()=>loadGn(gnSess)}><Icon n="refresh" size={17}/>Refresh</button>
+                    </div>
+                    <div className="card" style={{marginBottom:14}}>
+                      <div style={{fontSize:19,fontWeight:700,color:'#1c1c1e',letterSpacing:'-.01em'}}>{gnSess.title}</div>
+                      <div style={{fontSize:15,color:'#6e6e73',marginTop:3}}>{fmtLong(gnSess.date)} · {gnSess.location}</div>
                     </div>
 
                     {gnFriends.length>0&&(
                       <div className="card card-teal" style={{marginBottom:12}}>
-                        <div style={{fontSize:10,fontWeight:700,color:'#0d9488',textTransform:'uppercase',letterSpacing:1,marginBottom:6}}>Friend Requests</div>
-                        {gnFriends.map((f,i)=><div key={i} style={{fontSize:13,color:'#0f172a',marginBottom:3}}><strong>{f.name}</strong> → {f.with}</div>)}
+                        <div style={{fontSize:12,fontWeight:700,color:'#0d9488',textTransform:'uppercase',letterSpacing:1,marginBottom:6}}>Friend Requests</div>
+                        {gnFriends.map((f,i)=><div key={i} style={{fontSize:14,color:'#1c1c1e',marginBottom:3}}><strong>{f.name}</strong> → {f.with}</div>)}
                       </div>
                     )}
 
@@ -1261,27 +1341,27 @@ export default function App() {
 
                         navigator.clipboard.writeText(lines.join('\n'));
                         alert('Copied! (' + main.length + '/' + max + ' players)');
-                      }}>📋 Copy player list</button>
+                      }}><Icon n="copy" size={17}/>Copy player list</button>
                       <button className="copy-btn" onClick={()=>{
                         const unpaid=gnList.filter(s=>s.paid==='No'&&s.type!=='Waitlist'&&s.host!=='Yes');
                         const cash=gnList.filter(s=>s.paid==='Cash'&&s.type!=='Waitlist'&&s.host!=='Yes');
-                        if(!unpaid.length&&!cash.length){alert('Everyone has paid! ✓');return;}
+                        if(!unpaid.length&&!cash.length){alert('Everyone has paid.');return;}
                         const lines=[];
                         if(cash.length){lines.push('💵 Collect cash on the night:');cash.forEach((s,i)=>lines.push((i+1)+'. '+s.name));lines.push('');}
                         if(unpaid.length){lines.push('✗ Not yet paid:');unpaid.forEach((s,i)=>lines.push((i+1)+'. '+s.name));}
                         navigator.clipboard.writeText(lines.join('\n'));
                         alert('Copied!');
-                      }}>💸 Copy unpaid</button>
+                      }}><Icon n="copy" size={17}/>Copy unpaid</button>
                     </div>
 
-                    {gnList.length===0&&<p style={{color:'#94a3b8',fontSize:13,textAlign:'center',padding:'20px 0'}}>No signups yet.</p>}
+                    {gnList.length===0&&<p style={{color:'#8e8e93',fontSize:14,textAlign:'center',padding:'20px 0'}}>No signups yet.</p>}
 
                     {['Games Only','Training + Games','Training Only','Waitlist'].map(type=>{
                       const g=gnList.filter(s=>s.type===type);
                       if(!g.length) return null;
                       return(
                         <div key={type}>
-                          <div className="sec" style={{marginTop:type==='Games Only'?4:16}}>{type} <span style={{color:'#94a3b8',fontWeight:600}}>({g.length})</span></div>
+                          <div className="sec" style={{marginTop:type==='Games Only'?4:16}}>{type} <span style={{color:'#8e8e93',fontWeight:600}}>({g.length})</span></div>
                           {g.map(s=>{
                             const pl=players.find(p=>p.name.toLowerCase()===s.name.toLowerCase());
                             const isOpen=gnExp===s.name;
@@ -1295,22 +1375,22 @@ export default function App() {
                                   {s.type==='Waitlist'?(
                                     <button
                                       onClick={e=>{e.stopPropagation();promotePlayer(s.name);}}
-                                      style={{fontSize:11,fontWeight:700,padding:'5px 10px',borderRadius:20,border:'1.5px solid #bbf7d0',background:'#f0fdf4',color:'#16a34a',whiteSpace:'nowrap',flexShrink:0,cursor:'pointer'}}>
-                                      {gnBusy[`${s.name}_promote`]?'…':'↑ Promote'}
+                                      style={{fontSize:12,fontWeight:700,padding:'5px 10px',borderRadius:20,border:'1.5px solid #bbf7d0',background:'#f0fdf4',color:'#1f9d55',whiteSpace:'nowrap',flexShrink:0,cursor:'pointer'}}>
+                                      {gnBusy[`${s.name}_promote`]?'…':<><Icon n="arrowUp" size={16} stroke={2.2}/>Promote</>}
                                     </button>
                                   ):(
                                     <>
                                       <button className={`tog-btn ${s.paid==='Yes'?'yes':s.paid==='Cash'?'cash':'no'}`}
                                         onClick={e=>{e.stopPropagation();const next=s.paid==='No'?'Cash':s.paid==='Cash'?'Yes':'No';gnToggle(s.name,'paid',next);}}>
-                                        {gnBusy[`${s.name}_paid`]?'…':s.paid==='Yes'?'✓ Paid':s.paid==='Cash'?'💵 Cash':'✗ Unpaid'}
+                                        {gnBusy[`${s.name}_paid`]?'…':s.paid==='Yes'?'Paid':s.paid==='Cash'?'Cash':'Unpaid'}
                                       </button>
                                       <button className={`tog-btn ${s.attended==='Yes'?'yes':'no'}`}
                                         onClick={e=>{e.stopPropagation();gnToggle(s.name,'attended',s.attended==='Yes'?'No':'Yes');}}>
-                                        {gnBusy[`${s.name}_attended`]?'…':s.attended==='Yes'?'✓ Here':'✗ Absent'}
+                                        {gnBusy[`${s.name}_attended`]?'…':s.attended==='Yes'?'Here':'Absent'}
                                       </button>
                                     </>
                                   )}
-                                  <button onClick={e=>{e.stopPropagation();setGnExp(isOpen?null:s.name);}} style={{background:'none',border:'none',color:'#94a3b8',fontSize:14,marginLeft:4,padding:4}}>
+                                  <button onClick={e=>{e.stopPropagation();setGnExp(isOpen?null:s.name);}} style={{background:'none',border:'none',color:'#8e8e93',fontSize:14,marginLeft:4,padding:4}}>
                                     {isOpen?'▲':'▼'}
                                   </button>
                                 </div>
@@ -1323,8 +1403,8 @@ export default function App() {
                     })}
 
                     <div className="total-bar">
-                      <span style={{fontSize:13,color:'#94a3b8',fontWeight:600}}>Expected total</span>
-                      <span style={{fontSize:18,fontWeight:900,color:'#00d4c8'}}>
+                      <span style={{fontSize:14,color:'#8e8e93',fontWeight:600}}>Expected total</span>
+                      <span style={{fontSize:18,fontWeight:700,color:'#00d4c8'}}>
                         {gnList.filter(s=>s.type!=='Waitlist'&&s.host!=='Yes').reduce((a,s)=>a+(parseFloat(s.amount)||0),0)} AED
                       </span>
                     </div>
@@ -1342,29 +1422,30 @@ export default function App() {
               <div className="pad">
                 {!tmSess?(
                   <>
-                    <div className="sec sec-line" style={{marginTop:4}}>Select Session</div>
+                    <div className="sec sec-line" style={{marginTop:4}}>Choose a session</div>
                     {sessions.length===0&&<div className="alert-info">No open sessions.</div>}
                     {sessions.map(s=>(
                       <div key={s.id} className="card" style={{cursor:'pointer'}} onClick={()=>{setTmForcePool(false);setTmSess(s);}}>
-                        <div style={{fontSize:15,fontWeight:800,color:'#0f172a',marginBottom:3}}>{s.title}</div>
-                        <div style={{fontSize:13,color:'#64748b'}}>{fmtLong(s.date)} · {s.location}</div>
+                        <div style={{fontSize:15,fontWeight:700,color:'#1c1c1e',marginBottom:3}}>{s.title}</div>
+                        <div style={{fontSize:14,color:'#6e6e73'}}>{fmtLong(s.date)} · {s.location}</div>
                       </div>
                     ))}
                   </>
                 ):(
                   <>
-                    <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:12}}>
-                      <div>
-                        <div style={{fontSize:15,fontWeight:800,color:'#0f172a'}}>{tmSess.title}</div>
-                        <button className="back-btn" onClick={()=>{setTmForcePool(false);setTmSess(null);}}>← Change session</button>
-                      </div>
-                      <button className="btn-outline" onClick={()=>{setTmForcePool(false);loadTm(tmSess);}}>↻ Refresh</button>
+                    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:2}}>
+                      <button className="back-btn" style={{marginLeft:-6,marginBottom:0}} onClick={()=>{setTmForcePool(false);setTmSess(null);}}><Icon n="back" size={20}/>Sessions</button>
+                      <button className="btn-outline" onClick={()=>{setTmForcePool(false);loadTm(tmSess);}}><Icon n="refresh" size={17}/>Refresh</button>
+                    </div>
+                    <div className="card" style={{marginBottom:14}}>
+                      <div style={{fontSize:19,fontWeight:700,color:'#1c1c1e',letterSpacing:'-.01em'}}>{tmSess.title}</div>
+                      <div style={{fontSize:15,color:'#6e6e73',marginTop:3}}>{fmtLong(tmSess.date)} · {tmSess.location}</div>
                     </div>
 
                     {tmFriends.length>0&&(
                       <div className="card" style={{borderLeft:'4px solid #7c3aed',marginBottom:12}}>
-                        <div style={{fontSize:10,fontWeight:700,color:'#7c3aed',textTransform:'uppercase',letterSpacing:1,marginBottom:6}}>Friend Requests</div>
-                        {tmFriends.map((f,i)=><div key={i} style={{fontSize:13,color:'#0f172a',marginBottom:3}}><strong>{f.name}</strong> → {f.with}</div>)}
+                        <div style={{fontSize:12,fontWeight:700,color:'#7c3aed',textTransform:'uppercase',letterSpacing:1,marginBottom:6}}>Friend Requests</div>
+                        {tmFriends.map((f,i)=><div key={i} style={{fontSize:14,color:'#1c1c1e',marginBottom:3}}><strong>{f.name}</strong> → {f.with}</div>)}
                       </div>
                     )}
 
@@ -1379,7 +1460,7 @@ export default function App() {
                     </div>
 
                     <button className="btn-primary btn-teal" style={{marginBottom:14}} onClick={autoBalance}>
-                      ⚡ Auto-Balance Teams
+                      <Icon n="shuffle" size={19}/>Auto-balance teams
                     </button>
 
                     {tmPool.length>0&&(
@@ -1388,7 +1469,7 @@ export default function App() {
                         {tmPool.map(p=>(
                           <div key={p.name} className="tp" draggable onDragStart={()=>onDragStart(p,'pool')}>
                             <div className="tp-name">{p.name}</div>
-                            {tmFriends.find(f=>f.name===p.name||f.with===p.name)&&<span className="tp-tag tp-friend">🤝</span>}
+                            {tmFriends.find(f=>f.name===p.name||f.with===p.name)&&<span className="tp-tag tp-friend">Friend</span>}
                             {p.setter&&<span className="tp-tag tp-setter">Setter</span>}
                             <div className="tp-r">{p.rating||'?'}</div>
                           </div>
@@ -1399,7 +1480,7 @@ export default function App() {
                     {tmTeams.map(t=>(
                       <div key={t.color} className="team-card" onDragOver={e=>onDragOver(e,t.color)} onDrop={e=>onDrop(e,t.color)}>
                         <div className="team-hdr">
-                          <div className="team-nm" style={{color:TEAM_COLOR_HEX[t.color]||'#0f172a'}}>
+                          <div className="team-nm" style={{color:TEAM_COLOR_HEX[t.color]||'#1c1c1e'}}>
                             {t.color} Team
                           </div>
                           <div style={{display:'flex',gap:6,alignItems:'center'}}>
@@ -1410,7 +1491,7 @@ export default function App() {
                         {t.players.map(p=>(
                           <div key={p.name} className="tp" draggable onDragStart={()=>onDragStart(p,t.color)}>
                             <div className="tp-name">{p.name}</div>
-                            {tmFriends.find(f=>f.name===p.name||f.with===p.name)&&<span className="tp-tag tp-friend">🤝</span>}
+                            {tmFriends.find(f=>f.name===p.name||f.with===p.name)&&<span className="tp-tag tp-friend">Friend</span>}
                             {p.setter&&<span className="tp-tag tp-setter">Setter</span>}
                             <div className="tp-r">{p.rating||'?'}</div>
                           </div>
@@ -1427,11 +1508,11 @@ export default function App() {
                       <div style={{display:'flex',flexDirection:'column',gap:8,marginTop:10}}>
                         {tmSaved&&(
                           <button className="btn-outline" onClick={()=>{setTmForcePool(true);loadFreshPool(tmSess);}}>
-                            ↺ Re-balance / Edit Teams
+                            <Icon n="shuffle" size={18}/>Re-balance or edit teams
                           </button>
                         )}
                         <button className="btn-primary" onClick={saveTm}>
-                          {tmSaved?'✓ Teams Saved — Save Again':'💾 Confirm & Save Teams'}
+                          {tmSaved?'Teams saved · save again':'Confirm and save teams'}
                         </button>
                         <button className="copy-btn" style={{width:'100%',padding:'11px',textAlign:'center'}} onClick={()=>{
                           const d=new Date(tmSess.date+'T00:00:00');
@@ -1446,7 +1527,7 @@ export default function App() {
                           navigator.clipboard.writeText(lines.join('\n'));
                           alert('Teams copied!');
                         }}>
-                          📋 Copy Teams for WhatsApp
+                          <Icon n="copy" size={18}/>Copy teams for WhatsApp
                         </button>
                       </div>
                     )}
@@ -1467,15 +1548,15 @@ export default function App() {
                   <div className="fl">
                     <select className="inp" value={histF.paid} onChange={e=>setHistF(p=>({...p,paid:e.target.value}))}>
                       <option value="">Any payment status</option>
-                      <option value="Yes">Paid ✓</option>
-                      <option value="No">Unpaid ✗</option>
+                      <option value="Yes">Paid</option>
+                      <option value="No">Unpaid</option>
                     </select>
                   </div>
                   <div className="fl">
                     <select className="inp" value={histF.attended} onChange={e=>setHistF(p=>({...p,attended:e.target.value}))}>
                       <option value="">Any attendance</option>
-                      <option value="Yes">Attended ✓</option>
-                      <option value="No">No-show ✗</option>
+                      <option value="Yes">Attended</option>
+                      <option value="No">No-show</option>
                     </select>
                   </div>
                 </div>
@@ -1498,10 +1579,10 @@ export default function App() {
                   alert(d.archived>0?`Archived ${d.archived} rows to ${d.archiveName}.`:'Nothing to archive yet.');
                   if(d.archived>0) loadHist();
                 }}>
-                  📦 Archive Sessions Older Than 3 Months
+                  <Icon n="archive" size={18}/>Archive sessions older than 3 months
                 </button>
 
-                {histLoading&&<p style={{color:'#94a3b8',textAlign:'center',padding:'20px 0'}}>Loading…</p>}
+                {histLoading&&<p style={{color:'#8e8e93',textAlign:'center',padding:'20px 0'}}>Loading…</p>}
 
                 {!histSel?(
                   histGroups.length===0&&histSearched&&!histLoading
@@ -1521,8 +1602,8 @@ export default function App() {
                   <>
                     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}>
                       <div>
-                        <div style={{fontSize:16,fontWeight:800,color:'#0f172a'}}>{histSel}</div>
-                        <button className="back-btn" onClick={()=>setHistSel(null)}>← Back to list</button>
+                        <div style={{fontSize:16,fontWeight:700,color:'#1c1c1e'}}>{histSel}</div>
+                        <button className="back-btn" onClick={()=>setHistSel(null)}><Icon n="back" size={20}/>All dates</button>
                       </div>
                     </div>
                     {histRows.map((s,i)=>{
@@ -1541,7 +1622,7 @@ export default function App() {
                                 await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'update_signup',date:histSel,name:s.name,field:'paid',value:v})});
                                 setHistRows(prev=>prev.map(r=>r.name===s.name&&r.type===s.type?{...r,paid:v}:r));
                               }}>
-                              {s.paid==='Yes'?'✓ Paid':s.paid==='Cash'?'💵 Cash':'✗ Unpaid'}
+                              {s.paid==='Yes'?'Paid':s.paid==='Cash'?'Cash':'Unpaid'}
                             </button>
                             <button className={`tog-btn ${s.attended==='Yes'?'yes':'no'}`}
                               onClick={async()=>{
@@ -1549,9 +1630,9 @@ export default function App() {
                                 await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'update_signup',date:histSel,name:s.name,field:'attended',value:v})});
                                 setHistRows(prev=>prev.map(r=>r.name===s.name&&r.type===s.type?{...r,attended:v}:r));
                               }}>
-                              {s.attended==='Yes'?'✓ Here':'✗ NS'}
+                              {s.attended==='Yes'?'Here':'No-show'}
                             </button>
-                            <button onClick={()=>setGnExp(isOpen?null:`hist_${s.name}_${i}`)} style={{background:'none',border:'none',color:'#94a3b8',fontSize:14,marginLeft:4,padding:4}}>
+                            <button onClick={()=>setGnExp(isOpen?null:`hist_${s.name}_${i}`)} style={{background:'none',border:'none',color:'#8e8e93',fontSize:14,marginLeft:4,padding:4}}>
                               {isOpen?'▲':'▼'}
                             </button>
                           </div>
