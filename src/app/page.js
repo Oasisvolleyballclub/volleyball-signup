@@ -2,22 +2,27 @@
 import { useState, useEffect, useCallback } from 'react';
 import LadiesAdmin from './LadiesAdmin';
 import MoneyAdmin from './MoneyAdmin';
+import KidsAdmin from './KidsAdmin';
 import { LoginCard, SetPasswordCard, UserBar, TeamAdmin, ROLE_TABS } from './StaffAuth';
 import Icon from './Icons';
 
 const LOGO = '/logo.png';
-// Admin sections: shown as big buttons on Home; the first few also sit in the bottom tab bar.
-const SECTIONS = [
-  {key:'setup',   label:'Sessions', icon:'sessions', color:'#0d1b5e', sub:'Publish and edit games'},
-  {key:'night',   label:'Tonight',  icon:'tonight',  color:'#0a9e91', sub:'Payments, attendance, ratings'},
-  {key:'teams',   label:'Teams',    icon:'users',    color:'#5b3cc4', sub:'Balance and share teams'},
-  {key:'ladies',  label:'Ladies',   icon:'ball',     color:'#d4537e', sub:'Roll call, packages, payments'},
-  {key:'money',   label:'Money',    icon:'wallet',   color:'#1f9d55', sub:'Overview, games, expenses'},
-  {key:'history', label:'History',  icon:'history',  color:'#b86e00', sub:'Past games and no-shows'},
-  {key:'team',    label:'Logins',   icon:'key',      color:'#636366', sub:'Staff accounts and activity'},
+// Admin areas: big buttons on Home and in the bottom bar. Social games has its own page of sections.
+const SOCIAL = [
+  {key:'night',   label:'Tonight',          icon:'tonight',  color:'#0a9e91', sub:'Payments, attendance, ratings'},
+  {key:'setup',   label:'Sessions',         icon:'sessions', color:'#0d1b5e', sub:'Publish and edit games'},
+  {key:'teams',   label:'Teams',            icon:'users',    color:'#5b3cc4', sub:'Balance and share teams'},
+  {key:'players', label:'Players & levels', icon:'star',     color:'#b86e00', sub:'Ratings, attack, receive, setters'},
+  {key:'history', label:'History',          icon:'history',  color:'#636366', sub:'Past games and no-shows'},
 ];
-const TAB_KEYS = ['setup','night','ladies','money','teams']; // bottom bar after Home (max 4 shown)
-const TITLES = {setup:'Sessions', night:'Tonight', teams:'Teams', history:'History', ladies:'Ladies training', money:'Money', team:'Logins'};
+const SOCIAL_KEYS = SOCIAL.map(x=>x.key);
+const AREAS = [
+  {key:'social', label:'Social games', short:'Social', icon:'ball',   color:'#0d1b5e', sub:'Tonight, sessions, teams, players'},
+  {key:'ladies', label:'Ladies',       short:'Ladies', icon:'users',  color:'#d4537e', sub:'Attendance and packages'},
+  {key:'kids',   label:'Kids',         short:'Kids',   icon:'youth',  color:'#0a9e91', sub:'BISAD groups, attendance, parents'},
+  {key:'money',  label:'Money',        short:'Money',  icon:'wallet', color:'#1f9d55', sub:'Finances, admin only'},
+];
+const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', ladies:'Ladies training', kids:'Kids', money:'Money', team:'Logins'};
 
 const WA_GROUP    = 'https://chat.whatsapp.com/GD7I8r3fnTNLAEN6s6q2b7';
 const AANI_NUM    = '+971501986469';
@@ -377,7 +382,11 @@ export default function App() {
   const [me, setMe]           = useState(undefined); // undefined = checking, null = logged out
   useEffect(()=>{ fetch('/api/auth').then(r=>r.json()).then(d=>setMe(d.me||null)).catch(()=>setMe(null)); },[]);
   const tabsFor = ROLE_TABS[me?.role] || [];
-  useEffect(()=>{ if(me&&!me.mustChange&&tabsFor.length&&!tabsFor.includes(av)&&av!=='home') setAv('home'); },[me]);
+  const hasArea = k => k==='social' ? SOCIAL_KEYS.some(x=>tabsFor.includes(x)) : tabsFor.includes(k);
+  const areaOf = k => SOCIAL_KEYS.includes(k) ? 'social' : k;
+  const [plSearch, setPlSearch] = useState('');
+  const [plOpen, setPlOpen] = useState(null);
+  useEffect(()=>{ if(me&&!me.mustChange&&tabsFor.length&&!tabsFor.includes(av)&&!['home','social'].includes(av)) setAv('home'); },[me]);
   const [draft, setDraft]     = useState({...DEF, id:genId()});
   const [editId, setEditId]   = useState(null);
   const [saving, setSaving]   = useState(false);
@@ -1122,8 +1131,11 @@ export default function App() {
           <SetPasswordCard me={me} onDone={setMe}/>
         ):(
           <>
-            {av!=='home'&&(
+            {!['home','kids'].includes(av)&&(
               <div className="lhead page" style={{paddingBottom:2}}>
+                {SOCIAL_KEYS.includes(av)&&(
+                  <button className="back-btn" style={{marginLeft:-6,marginBottom:0,minHeight:36,padding:0}} onClick={()=>goSection('social')}><Icon n="back" size={20}/>Social games</button>
+                )}
                 <div className="ltitle">{TITLES[av]||''}</div>
               </div>
             )}
@@ -1133,22 +1145,18 @@ export default function App() {
                   <button className={`tab${av==='home'?' on':''}`} onClick={()=>goSection('home')}>
                     <Icon n="home" size={25} stroke={av==='home'?2:1.6}/><span>Home</span>
                   </button>
-                  {TAB_KEYS.filter(k=>tabsFor.includes(k)).slice(0,4).map(k=>{const t=SECTIONS.find(x=>x.key===k);return(
-                    <button key={k} className={`tab${av===k?' on':''}`} onClick={()=>goSection(k)}>
-                      <Icon n={t.icon} size={25} stroke={av===k?2:1.6}/><span>{t.label}</span>
+                  {AREAS.filter(a=>hasArea(a.key)).map(a=>{const on=areaOf(av)===a.key;return(
+                    <button key={a.key} className={`tab${on?' on':''}`} onClick={()=>goSection(a.key)}>
+                      <Icon n={a.icon} size={25} stroke={on?2:1.6}/><span>{a.short}</span>
                     </button>
                   );})}
                 </div>
               </nav>
             )}
             {av==='home'&&(()=>{
-              const next=[...sessions].sort((a,b)=>a.date.localeCompare(b.date))[0];
-              const info={
-                setup: sessions.length?`${sessions.length} open session${sessions.length!==1?'s':''}`:'No open sessions',
-                night: next?`${new Date(next.date+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${counts[next.id]||0} signed up`:'No game coming up',
-                teams: next?`For ${new Date(next.date+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}`:'No game coming up',
-              };
               const hour=new Date().getHours();
+              const next=[...sessions].sort((a,b)=>a.date.localeCompare(b.date))[0];
+              const nextTxt=next?`Next game ${new Date(next.date+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${counts[next.id]||0} signed up`:null;
               return(
                 <div className="page pad" style={{paddingTop:18}}>
                   <div style={{padding:'0 4px 18px'}}>
@@ -1156,19 +1164,68 @@ export default function App() {
                     <div className="ltitle">Good {hour<12?'morning':hour<18?'afternoon':'evening'}, {me.name}</div>
                   </div>
                   <div className="dash">
-                    {SECTIONS.filter(t=>tabsFor.includes(t.key)).map(t=>(
+                    {AREAS.filter(a=>hasArea(a.key)).map(a=>(
+                      <button key={a.key} className="dtile" onClick={()=>goSection(a.key)}>
+                        <span className="dico" style={{background:a.color}}><Icon n={a.icon} size={26} stroke={1.9}/></span>
+                        <span className="dlabel">{a.label}</span>
+                        <span className="dsub">{a.key==='social'&&nextTxt?nextTxt:a.sub}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="sec" style={{marginTop:28}}>Your account</div>
+                  {tabsFor.includes('team')&&(
+                    <div className="glist">
+                      <button className="grow" onClick={()=>goSection('team')}>
+                        <span className="gi" style={{background:'#636366'}}><Icon n="key" size={17} stroke={2}/></span>
+                        <span className="gt">Logins<span style={{display:'block',fontSize:13,color:'#6e6e73',marginTop:1}}>Staff accounts and activity</span></span>
+                        <span className="gc"><Icon n="chevron" size={18}/></span>
+                      </button>
+                    </div>
+                  )}
+                  <UserBar me={me} onChange={setMe}/>
+                </div>
+              );
+            })()}
+            {av==='social'&&(
+              <div className="page pad" style={{paddingTop:10}}>
+                <div className="dash">
+                  {SOCIAL.filter(t=>tabsFor.includes(t.key)).map(t=>{
+                    const next=[...sessions].sort((a,b)=>a.date.localeCompare(b.date))[0];
+                    const info={night:next?`${new Date(next.date+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${counts[next.id]||0} signed up`:'No game coming up',
+                      setup:sessions.length?`${sessions.length} open session${sessions.length!==1?'s':''}`:'No open sessions',
+                      players:`${players.length} players`};
+                    return(
                       <button key={t.key} className="dtile" onClick={()=>goSection(t.key)}>
                         <span className="dico" style={{background:t.color}}><Icon n={t.icon} size={26} stroke={1.9}/></span>
                         <span className="dlabel">{t.label}</span>
                         <span className="dsub">{info[t.key]||t.sub}</span>
                       </button>
-                    ))}
-                  </div>
-                  <div className="sec" style={{marginTop:28}}>Your account</div>
-                  <UserBar me={me} onChange={setMe}/>
+                    );
+                  })}
                 </div>
-              );
-            })()}
+              </div>
+            )}
+            {av==='kids'&&tabsFor.includes('kids')&&<KidsAdmin role={me.role}/>}
+            {av==='players'&&tabsFor.includes('players')&&(
+              <div className="page pad">
+                <input className="inp" placeholder="Search players" value={plSearch} onChange={e=>setPlSearch(e.target.value)} style={{marginBottom:12}}/>
+                {players.filter(p=>!plSearch.trim()||p.name.toLowerCase().includes(plSearch.trim().toLowerCase()))
+                  .sort((a,b)=>a.name.localeCompare(b.name)).map(p=>(
+                  <div key={p.name} className="gn-row">
+                    <button className="gn-top" style={{width:'100%',border:'none',background:'none',textAlign:'left'}} onClick={()=>setPlOpen(o=>o===p.name?null:p.name)}>
+                      <span className="tp-r" style={{width:34,height:34,fontSize:15,borderRadius:10,background:p.rating?'#0d1b5e':'#c7c7cc'}}>{p.rating||'–'}</span>
+                      <span className="gn-info">
+                        <span className="gn-name" style={{display:'block'}}>{p.name}</span>
+                        <span className="gn-sub" style={{display:'block'}}>{[LEVEL_MAP[p.rating]||'Not rated', p.attack?`Attack ${p.attack}`:'', p.receive?`Receive ${p.receive}`:'', p.setter==='Setter'?'Setter':''].filter(Boolean).join(' · ')}</span>
+                      </span>
+                      <span style={{color:'#c7c7cc',transform:plOpen===p.name?'rotate(90deg)':'none',transition:'transform .15s'}}><Icon n="chevron" size={18}/></span>
+                    </button>
+                    {plOpen===p.name&&<RatePanel s={{name:p.name,rating:p.rating}} histDate="players"/>}
+                  </div>
+                ))}
+                {players.length===0&&<div className="alert-info">No players yet. Players are added when they first sign up.</div>}
+              </div>
+            )}
             <div className="atabs">
               {tabsFor.includes('setup')&&<button className={`atb${av==='setup'?' on':''}`}   onClick={()=>setAv('setup')}>Setup</button>}
               {tabsFor.includes('night')&&<button className={`atb${av==='night'?' on':''}`}   onClick={()=>setAv('night')}>On Night</button>}

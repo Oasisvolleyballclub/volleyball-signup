@@ -1,0 +1,75 @@
+// Kids & youth programmes: groups, rosters, attendance and notes, stored in "Kids …" tabs.
+import { normDate } from '@/lib/dates';
+import { SHEET, rng, ensureTabs } from '@/lib/sheets';
+
+export const KTABS = {
+  groups:     { title: 'Kids Groups',     cols: ['id', 'name', 'school', 'days', 'time', 'years', 'coach', 'active', 'notes'],
+                head: ['ID', 'Group', 'School', 'Days (Mon,Wed…)', 'Time', 'Years / ages', 'Coach', 'Active (Y/N)', 'Notes'] },
+  players:    { title: 'Kids Players',    cols: ['id', 'groupId', 'name', 'year', 'dob', 'parentName', 'parentPhone', 'parentEmail', 'medical', 'photo', 'status', 'joined', 'notes'],
+                head: ['ID', 'Group ID', 'Player', 'Year', 'Date of birth', 'Parent', 'Parent WhatsApp', 'Parent email', 'Medical / allergies', 'Photo consent (Y/N)', 'Status (Active/Left)', 'Joined', 'Notes'] },
+  attendance: { title: 'Kids Attendance', cols: ['date', 'groupId', 'playerId', 'by', 'recordedAt'],
+                head: ['Date', 'Group ID', 'Player ID', 'Marked by', 'Recorded at'] },
+  sessions:   { title: 'Kids Sessions',   cols: ['date', 'groupId', 'status', 'plan'],
+                head: ['Date', 'Group ID', 'Status (blank or Cancelled)', 'Session plan / notes'] },
+  notes:      { title: 'Kids Notes',      cols: ['id', 'date', 'groupId', 'playerId', 'type', 'text', 'by'],
+                head: ['ID', 'Date', 'Group ID', 'Player ID', 'Type', 'Note', 'By'] },
+};
+const KEYS = Object.keys(KTABS);
+
+// First-time groups, created the first time the Kids tabs are set up.
+export const DEFAULT_GROUPS = [
+  { id: 'bisad-y13', name: 'BISAD Year 1–3', school: 'BISAD', days: 'Mon,Fri', time: 'After school', years: 'Year 1–3', coach: '', active: 'Y', notes: 'ECA via ISM' },
+  { id: 'bisad-y46', name: 'BISAD Year 4–6', school: 'BISAD', days: 'Wed', time: 'After school', years: 'Year 4–6', coach: '', active: 'Y', notes: 'ECA via ISM' },
+  { id: 'bisad-u15', name: 'BISAD U15', school: 'BISAD', days: 'Mon,Wed', time: '5:00–6:30 pm', years: 'Year 7–9', coach: '', active: 'Y', notes: 'Youth club' },
+  { id: 'bisad-u18', name: 'BISAD U18', school: 'BISAD', days: 'Mon,Wed', time: '6:30–8:00 pm', years: 'Year 10–13', coach: '', active: 'Y', notes: 'Youth club' },
+];
+
+export const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+function toObjects(tab, values) {
+  return (values || []).slice(1)
+    .filter(r => r.some(c => String(c ?? '').trim() !== ''))
+    .map(r => {
+      const o = {};
+      tab.cols.forEach((c, i) => { o[c] = r[i] === undefined ? '' : String(r[i]).trim(); });
+      if ('date' in o) o.date = normDate(o.date);
+      if ('joined' in o) o.joined = normDate(o.joined);
+      if ('dob' in o) o.dob = normDate(o.dob);
+      return o;
+    });
+}
+// Values are written RAW, so Sheets never treats them as formulas.
+const clean = v => (v === undefined || v === null ? '' : String(v));
+const toRow = (tab, o) => tab.cols.map(c => clean(o[c]));
+
+export async function readKids(s) {
+  const have = await ensureTabs(s, Object.values(KTABS));
+  const res = await s.spreadsheets.values.batchGet({ spreadsheetId: SHEET, ranges: KEYS.map(k => rng(KTABS[k].title, 'A1:Z')), valueRenderOption: 'FORMATTED_VALUE' });
+  const data = {};
+  KEYS.forEach((k, i) => { data[k] = toObjects(KTABS[k], res.data.valueRanges[i].values); });
+  if (!data.groups.length) {
+    data.groups = DEFAULT_GROUPS.map(g => ({ ...g }));
+    await writeKids(s, 'groups', data.groups);
+  }
+  return data;
+}
+
+export async function writeKids(s, key, rows) {
+  const tab = KTABS[key];
+  await s.spreadsheets.values.clear({ spreadsheetId: SHEET, range: rng(tab.title, 'A2:Z') });
+  if (rows.length) {
+    await s.spreadsheets.values.update({
+      spreadsheetId: SHEET, range: rng(tab.title, 'A2'), valueInputOption: 'RAW',
+      requestBody: { values: rows.map(o => toRow(tab, o)) },
+    });
+  }
+}
+
+export async function appendKids(s, key, rows) {
+  if (!rows.length) return;
+  const tab = KTABS[key];
+  await s.spreadsheets.values.append({
+    spreadsheetId: SHEET, range: rng(tab.title, 'A:A'), valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS',
+    requestBody: { values: rows.map(o => toRow(tab, o)) },
+  });
+}
