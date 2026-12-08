@@ -61,7 +61,10 @@ export function kidsMoney(data, today) {
   const payments = (data.payments || []).filter(p => p.date && p.date <= today).map(p => ({ date: p.date, amount: n(p.amount) }));
   const sessions = (data.groups || []).flatMap(g => heldSessions(data, g)).filter(s => s.date <= today && s.cost);
   let owed = 0;
+  // Only children still in a group count. Someone removed (marked Left, or deleted from the sheet) no longer owes.
+  const current = new Set((data.players || []).filter(p => p.status !== 'Left').map(p => p.id));
   for (const f of data.fees || []) {
+    if (!current.has(f.playerId)) continue;
     const st = feeStatus(f, (data.payments || []).filter(p => p.playerId === f.playerId && p.termId === f.termId));
     if (st.balance > 0) owed += st.balance;
   }
