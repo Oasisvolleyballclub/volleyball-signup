@@ -20,6 +20,11 @@ function cors(req) {
 }
 const reply = (req, body, status = 200) => NextResponse.json(body, { status, headers: cors(req) });
 const clip = (v, n = 300) => String(v ?? '').trim().slice(0, n);
+// Offers: early bird until this date, and 10% off for a brother or sister already registered
+const EARLY_BIRD_UNTIL = '2026-12-20';
+const EARLY_BIRD = { 'Twice a week': 150, 'Once a week': 100 };
+const SIBLING_PCT = 10;
+const digits = v => String(v || '').replace(/\D/g, '').slice(-9);
 const DAY = { monday: '1', tuesday: '2', wednesday: '3', thursday: '4', friday: '5', saturday: '6', sunday: '0' };
 
 export async function OPTIONS(req) {
@@ -66,8 +71,14 @@ export async function POST(req) {
     if (term && !data.fees.some(x => x.termId === term.id && x.playerId === player.id)) {
       const start = today > term.start ? today : term.start;
       const sg = suggestFee(term, g, plan, day, start);
+      const early = today <= EARLY_BIRD_UNTIL ? EARLY_BIRD[plan] || 0 : 0;
+      const youthIds = new Set(data.groups.filter(x => /u1[58]/i.test(x.name + ' ' + x.id)).map(x => x.id));
+      const sibling = digits(player.parentPhone) && data.players.some(p => p.id !== player.id && p.status !== 'Left'
+        && youthIds.has(p.groupId) && digits(p.parentPhone) === digits(player.parentPhone));
+      const sib = sibling ? Math.round((Number(sg.amount) - early) * SIBLING_PCT / 100) : 0;
+      const why = ['From website registration', early && `Early bird -${early}`, sib && `Sibling ${SIBLING_PCT}% -${sib}`].filter(Boolean).join(' · ');
       await appendKids(s, 'fees', [{ id: genId(), termId: term.id, groupId: g.id, playerId: player.id, plan, day, start,
-        sessions: sg.sessions, rate: sg.rate, amount: sg.amount, discount: 0, notes: 'From website registration' }]);
+        sessions: sg.sessions, rate: sg.rate, amount: sg.amount, discount: early + sib, notes: why }]);
     }
     await logActivity(s, { name: 'Website', role: 'public' }, 'youth registration', `${name} · ${g.name} · ${plan}`);
     return reply(req, { ok: true, group: g.name });
