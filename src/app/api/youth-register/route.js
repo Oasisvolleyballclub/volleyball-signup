@@ -40,8 +40,19 @@ export async function POST(req) {
     if (f.website) return reply(req, { ok: true }); // spam trap
     const name = `${clip(f.first_name, 60)} ${clip(f.last_name, 60)}`.trim();
     if (!name || !clip(f.parent_phone) || !clip(f.parent_name)) return reply(req, { ok: false, error: 'Missing name or parent details' }, 400);
-
     const s = getSheets();
+    // "Register your interest": just the basics, saved to the Youth Interest list (no group place, no fee)
+    if (clip(f.mode, 20) === 'interest') {
+      const age = parseInt(clip(f.age, 3), 10);
+      const group = Number.isFinite(age) ? (age < 15 ? 'U15' : 'U18') : '';
+      const data = await readKids(s);
+      const phone = String(f.parent_phone).replace(/\D/g, '').slice(-9);
+      const dupI = (data.interest || []).find(x => String(x.parentPhone).replace(/\D/g, '').slice(-9) === phone && x.child.toLowerCase() === name.toLowerCase());
+      if (!dupI) await appendKids(s, 'interest', [{ id: genId(), date: new Date().toISOString().slice(0, 10), child: name,
+        age: Number.isFinite(age) ? String(age) : '', group, parentName: clip(f.parent_name), parentPhone: clip(f.parent_phone, 30), status: '', notes: '' }]);
+      return reply(req, { ok: true, group });
+    }
+
     const data = await readKids(s);
     const want = clip(f.group, 10).toUpperCase(); // "U15" or "U18"
     const g = data.groups.find(x => x.active !== 'N' && x.name.toUpperCase().includes(want)) || data.groups.find(x => x.id === 'bisad-' + want.toLowerCase());

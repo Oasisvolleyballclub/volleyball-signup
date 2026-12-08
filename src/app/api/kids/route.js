@@ -8,10 +8,10 @@ import { PLANS, PAY_METHODS } from '@/lib/kids';
 export const dynamic = 'force-dynamic';
 
 const STAFF = ['admin', 'coach', 'kids'];
-const ADMIN_ONLY = new Set(['mark_sent', 'star_sent', 'save_group', 'save_term', 'save_fee', 'delete_fee', 'add_payment', 'delete_payment']);
+const ADMIN_ONLY = new Set(['mark_sent', 'star_sent', 'save_group', 'save_term', 'save_fee', 'delete_fee', 'add_payment', 'delete_payment', 'set_interest']);
 
 // Coaches never see money: fees and payments are only sent to admins.
-const forRole = (data, me) => (me.role === 'admin' ? data : { ...data, fees: [], payments: [] });
+const forRole = (data, me) => (me.role === 'admin' ? data : { ...data, fees: [], payments: [], interest: [] });
 const bad = msg => NextResponse.json({ error: msg }, { status: 400 });
 const isISO = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
 const NOTE_TYPES = ['Comment', 'Parent message', 'Progress', 'Injury'];
@@ -170,6 +170,17 @@ export async function POST(req) {
       }
       case 'delete_payment': {
         await writeKids(s, 'payments', data.payments.filter(x => x.id !== body.id));
+        break;
+      }
+      case 'set_interest': {
+        const list = data.interest || [];
+        const x = list.find(i => i.id === body.id);
+        if (!x) return bad('Not found');
+        const STAT = ['', 'Contacted', 'Registered', 'Not interested'];
+        if (body.status !== undefined) x.status = STAT.includes(body.status) ? body.status : '';
+        if (body.notes !== undefined) x.notes = String(body.notes).slice(0, 300);
+        await writeKids(s, 'interest', list);
+        detail = x.child + ' ' + x.status;
         break;
       }
       case 'delete_note': {

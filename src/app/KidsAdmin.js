@@ -106,6 +106,7 @@ export default function KidsAdmin({ role }) {
   const [pay, setPay] = useState({ amount: '', method: 'Aani', date: '', notes: '' });
   const [tForm, setTForm] = useState(null);     // term being edited (admin)
   const [inbox, setInbox] = useState(false);    // admin: coach notes waiting to be sent
+  const [leads, setLeads] = useState(false);    // admin: families who registered interest on the website
   const isAdmin = role === 'admin';
 
   const load = useCallback(async () => {
@@ -264,6 +265,38 @@ export default function KidsAdmin({ role }) {
     );
   }
 
+  // ── Interested families (admin) ──────────────────────────────
+  if (leads && isAdmin && !g) {
+    const list = [...(data.interest || [])].sort((a, b) => (a.status === '' ? 0 : 1) - (b.status === '' ? 0 : 1) || b.date.localeCompare(a.date));
+    const msg = x => `Hi ${String(x.parentName || '').split(' ')[0] || 'there'}, it's Keri from Oasis Volleyball Club. Thank you for your interest in our youth volleyball club${x.child ? ' for ' + x.child.split(' ')[0] : ''}! ${x.group || 'Our'} group trains on Monday and Wednesday at BISAD from 4 January, and the first session is free. Would ${x.child ? x.child.split(' ')[0] : 'your child'} like to come to a free trial? Just reply here and I'll save a spot 😊`;
+    return (
+      <div className="page pad" style={{ paddingTop: 14 }}>
+        <style>{CSS}</style>
+        <button className="back-btn" style={{ marginLeft: -6 }} onClick={() => setLeads(false)}><Icon n="back" size={20} />Kids</button>
+        <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">Interested families</div><div className="lsub">From the website. Message them, then update the status.</div></div>
+        {errBox}
+        {!list.length && <div className="lsub" style={{ padding: '0 4px' }}>No one yet.</div>}
+        {list.map(x => {
+          const link = waLink(x.parentPhone, msg(x));
+          return (
+            <div key={x.id} className="card" style={{ padding: 14, marginBottom: 10, opacity: x.status === 'Not interested' ? .55 : 1 }}>
+              <div style={{ fontWeight: 600, fontSize: 17 }}>{x.child}{x.age ? `, ${x.age}` : ''}{x.group ? ` · ${x.group}` : ''}</div>
+              <div className="lsub" style={{ marginTop: 2 }}>{x.parentName} · {x.parentPhone} · {x.date}</div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
+                {link && <a className="btn-primary" style={{ flex: 1, background: '#1f9d55', minHeight: 44 }} href={link} target="_blank" rel="noreferrer"
+                  onClick={() => { if (!x.status) act('lead' + x.id, { action: 'set_interest', id: x.id, status: 'Contacted' }); }}><Icon n="chat" size={18} />WhatsApp</a>}
+                <select className="inp" style={{ flex: 1, minHeight: 44 }} value={x.status} disabled={!!busy['lead' + x.id]}
+                  onChange={e => act('lead' + x.id, { action: 'set_interest', id: x.id, status: e.target.value })}>
+                  <option value="">New</option><option>Contacted</option><option>Registered</option><option>Not interested</option>
+                </select>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
   // ── Groups list ──────────────────────────────
   if (!g) {
     return (
@@ -279,6 +312,17 @@ export default function KidsAdmin({ role }) {
             <Icon n="chevron" size={20} />
           </button>
         )}
+        {isAdmin && (data.interest || []).length > 0 && (() => {
+          const fresh = data.interest.filter(x => !x.status).length;
+          return (
+            <button className="kd-group" style={{ marginBottom: 12 }} onClick={() => { setLeads(true); window.scrollTo(0, 0); }}>
+              <span className="kd-gico" style={{ background: '#0d1b5e' }}><Icon n="chat" size={22} stroke={2} /></span>
+              <span style={{ flex: 1 }}><span className="kd-gname" style={{ display: 'block' }}>Interested families</span>
+                <span className="kd-gsub" style={{ display: 'block' }}>{data.interest.length} from the website{fresh ? ` · ${fresh} new` : ''}</span></span>
+              <Icon n="chevron" size={20} />
+            </button>
+          );
+        })()}
         <div className="kd-groups">
           {groups.map((x, i) => {
             const n = data.players.filter(p => p.groupId === x.id && p.status !== 'Left').length;
