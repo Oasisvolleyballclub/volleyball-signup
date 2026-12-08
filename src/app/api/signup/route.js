@@ -438,35 +438,40 @@ export async function POST(req) {
 
     // ── update paid/attended ─────────────────────────────────
     if (body.action === 'update_signup') {
-      const { date, name, field, value } = body;
-      const fd = toSheetDate(date);
+      const { date, name, field, value, type } = body;
+      // History sends dates like "05 Dec 2026"; the session screens send "2026-12-05". Accept both.
+      const iso = normDate(date);
       const colMap = { paid: 'D', attended: 'I' };
       const col = colMap[field];
       if (!col) return NextResponse.json({ error: 'bad field' }, { status: 400 });
-      const sr = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Sessions!A:K' });
-      const rows = sr.data.values || [];
-      const ri = rows.findIndex(r => sameDate(r[1], fd) && r[4]?.trim() === name);
-      if (ri >= 0) {
-        // Update the field
-        await s.spreadsheets.values.update({
-          spreadsheetId: SHEET, range: `Sessions!${col}${ri + 1}`,
-          valueInputOption: 'RAW', requestBody: { values: [[value]] },
-        });
-        // Recalculate and write Status (col H) based on current + new values
-        const row = rows[ri];
-        const isHost    = (row[9] || '').trim() === 'Yes';
-        const attended  = field === 'attended' ? value : (row[8] || 'Yes').trim();
-        const paid      = field === 'paid'     ? value : (row[3] || 'No').trim();
-        let status = 'Pending';
-        if (isHost)                          status = 'Host';
-        else if (attended === 'No')          status = 'No-Show';
-        else if (paid === 'Yes')             status = 'Confirmed';
-        else if (paid === 'Cash')            status = 'Cash - collect';
-        await s.spreadsheets.values.update({
-          spreadsheetId: SHEET, range: `Sessions!H${ri + 1}`,
-          valueInputOption: 'RAW', requestBody: { values: [[status]] },
-        });
+      if (!iso) return NextResponse.json({ error: 'Unknown date' }, { status: 400 });
+      // Past sessions may have been moved to an Archive_ tab, so look there too.
+      const meta = await s.spreadsheets.get({ spreadsheetId: SHEET, fields: 'sheets.properties.title' });
+      const tabs = ['Sessions', ...meta.data.sheets.map(x => x.properties.title).filter(t => t.startsWith('Archive_'))];
+      const who = String(name || '').trim().toLowerCase();
+      let hit = null;
+      for (const tab of tabs) {
+        const sr = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: `'${tab}'!A:K` });
+        const rows = sr.data.values || [];
+        const match = r => sameDate(r[1], iso) && String(r[4] || '').trim().toLowerCase() === who;
+        let ri = type ? rows.findIndex(r => match(r) && String(r[5] || '').trim() === type) : -1;
+        if (ri < 0) ri = rows.findIndex(match);
+        if (ri >= 0) { hit = { tab, ri, row: rows[ri] }; break; }
       }
+      if (!hit) return NextResponse.json({ error: `Couldn't find ${name} on ${date}` }, { status: 404 });
+      const { tab, ri, row } = hit;
+      const isHost    = (row[9] || '').trim() === 'Yes';
+      const attended  = field === 'attended' ? value : (row[8] || 'Yes').trim();
+      const paid      = field === 'paid'     ? value : (row[3] || 'No').trim();
+      let status = 'Pending';
+      if (isHost)                          status = 'Host';
+      else if (attended === 'No')          status = 'No-Show';
+      else if (paid === 'Yes')             status = 'Confirmed';
+      else if (paid === 'Cash')            status = 'Cash - collect';
+      await s.spreadsheets.values.batchUpdate({ spreadsheetId: SHEET, requestBody: { valueInputOption: 'RAW', data: [
+        { range: `'${tab}'!${col}${ri + 1}`, values: [[value]] },
+        { range: `'${tab}'!H${ri + 1}`, values: [[status]] },
+      ] } });
       return NextResponse.json({ success: true });
     }
 

@@ -1760,16 +1760,22 @@ export default function App() {
                             <button className={`tog-btn ${s.paid==='Yes'?'yes':s.paid==='Cash'?'cash':'no'}`}
                               onClick={async()=>{
                                 const v=s.paid==='No'?'Cash':s.paid==='Cash'?'Yes':'No';
-                                await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'update_signup',date:histSel,name:s.name,field:'paid',value:v})});
+                                const r=await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'update_signup',date:histSel,name:s.name,type:s.type,field:'paid',value:v})});
+                                const d=await r.json().catch(()=>({}));
+                                if(!r.ok||d.error){alert(d.error||'That didn\'t save. Please try again.');return;}
                                 setHistRows(prev=>prev.map(r=>r.name===s.name&&r.type===s.type?{...r,paid:v}:r));
+                                setHistGroups(prev=>prev.map(([dt,rows])=>dt===histSel?[dt,rows.map(r=>r.name===s.name&&r.type===s.type?{...r,paid:v}:r)]:[dt,rows]));
                               }}>
                               {s.paid==='Yes'?'Paid':s.paid==='Cash'?'Cash':'Unpaid'}
                             </button>
                             <button className={`tog-btn ${s.attended==='Yes'?'yes':'no'}`}
                               onClick={async()=>{
                                 const v=s.attended==='Yes'?'No':'Yes';
-                                await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'update_signup',date:histSel,name:s.name,field:'attended',value:v})});
+                                const r=await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'update_signup',date:histSel,name:s.name,type:s.type,field:'attended',value:v})});
+                                const d=await r.json().catch(()=>({}));
+                                if(!r.ok||d.error){alert(d.error||'That didn\'t save. Please try again.');return;}
                                 setHistRows(prev=>prev.map(r=>r.name===s.name&&r.type===s.type?{...r,attended:v}:r));
+                                setHistGroups(prev=>prev.map(([dt,rows])=>dt===histSel?[dt,rows.map(r=>r.name===s.name&&r.type===s.type?{...r,attended:v}:r)]:[dt,rows]));
                               }}>
                               {s.attended==='Yes'?'Here':'No-show'}
                             </button>
