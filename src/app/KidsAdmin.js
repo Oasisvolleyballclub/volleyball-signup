@@ -290,6 +290,8 @@ export default function KidsAdmin({ role }) {
                   <option value="">New</option><option>Contacted</option><option>Registered</option><option>Not interested</option>
                 </select>
               </div>
+              <button className="kd-link" style={{ marginTop: 10, color: '#e5383b', background: 'none', border: 0, padding: 0, fontSize: 14, fontWeight: 600 }} disabled={!!busy['lead' + x.id]}
+                onClick={() => { if (confirm(`Remove ${x.child} from the list?`)) act('lead' + x.id, { action: 'delete_interest', id: x.id }); }}>Remove</button>
             </div>
           );
         })}

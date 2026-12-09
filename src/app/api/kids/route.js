@@ -8,7 +8,7 @@ import { PLANS, PAY_METHODS } from '@/lib/kids';
 export const dynamic = 'force-dynamic';
 
 const STAFF = ['admin', 'coach', 'kids'];
-const ADMIN_ONLY = new Set(['mark_sent', 'star_sent', 'save_group', 'save_term', 'save_fee', 'delete_fee', 'add_payment', 'delete_payment', 'set_interest']);
+const ADMIN_ONLY = new Set(['mark_sent', 'star_sent', 'save_group', 'save_term', 'save_fee', 'delete_fee', 'add_payment', 'delete_payment', 'set_interest', 'delete_interest']);
 
 // Coaches never see money: fees and payments are only sent to admins.
 const forRole = (data, me) => (me.role === 'admin' ? data : { ...data, fees: [], payments: [], interest: [] });
@@ -181,6 +181,14 @@ export async function POST(req) {
         if (body.notes !== undefined) x.notes = String(body.notes).slice(0, 300);
         await writeKids(s, 'interest', list);
         detail = x.child + ' ' + x.status;
+        break;
+      }
+      case 'delete_interest': {
+        const list = data.interest || [];
+        const x = list.find(i => i.id === body.id);
+        if (!x) return bad('Not found');
+        await writeKids(s, 'interest', list.filter(i => i.id !== body.id));
+        detail = 'removed ' + x.child;
         break;
       }
       case 'delete_note': {
