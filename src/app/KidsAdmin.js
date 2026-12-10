@@ -107,6 +107,7 @@ export default function KidsAdmin({ role }) {
   const [tForm, setTForm] = useState(null);     // term being edited (admin)
   const [inbox, setInbox] = useState(false);    // admin: coach notes waiting to be sent
   const [leads, setLeads] = useState(false);    // admin: families who registered interest on the website
+  const [enrol, setEnrol] = useState(null);     // interested family being added to a group: { id, group, plan, day }
   const isAdmin = role === 'admin';
 
   const load = useCallback(async () => {
@@ -268,6 +269,7 @@ export default function KidsAdmin({ role }) {
   // ── Interested families (admin) ──────────────────────────────
   if (leads && isAdmin && !g) {
     const list = [...(data.interest || [])].sort((a, b) => (a.status === '' ? 0 : 1) - (b.status === '' ? 0 : 1) || b.date.localeCompare(a.date));
+    const groupOf = x => x.group || (Number(x.age) ? (Number(x.age) < 15 ? 'U15' : 'U18') : 'U18');
     const msg = x => `Hi ${String(x.parentName || '').split(' ')[0] || 'there'}, it's Keri from Oasis Volleyball Club. Thank you for your interest in our youth volleyball club${x.child ? ' for ' + x.child.split(' ')[0] : ''}! ${x.group || 'Our'} group trains on Monday and Wednesday at BISAD from 4 January, and the first session is free. Would ${x.child ? x.child.split(' ')[0] : 'your child'} like to come to a free trial? Just reply here and I'll save a spot 😊`;
     return (
       <div className="page pad" style={{ paddingTop: 14 }}>
@@ -285,11 +287,41 @@ export default function KidsAdmin({ role }) {
               <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
                 {link && <a className="btn-primary" style={{ flex: 1, background: '#1f9d55', minHeight: 44 }} href={link} target="_blank" rel="noreferrer"
                   onClick={() => { if (!x.status) act('lead' + x.id, { action: 'set_interest', id: x.id, status: 'Contacted' }); }}><Icon n="chat" size={18} />WhatsApp</a>}
-                <select className="inp" style={{ flex: 1, minHeight: 44 }} value={x.status} disabled={!!busy['lead' + x.id]}
-                  onChange={e => act('lead' + x.id, { action: 'set_interest', id: x.id, status: e.target.value })}>
+                <select className="inp" style={{ flex: 1, minHeight: 44 }} value={enrol?.id === x.id ? 'Registered' : x.status} disabled={!!busy['lead' + x.id]}
+                  onChange={e => {
+                    const v = e.target.value;
+                    if (v === 'Registered' && !x.playerId) { setEnrol({ id: x.id, group: groupOf(x), plan: 'Twice a week', day: '1' }); return; }
+                    if (enrol?.id === x.id) setEnrol(null);
+                    act('lead' + x.id, { action: 'set_interest', id: x.id, status: v });
+                  }}>
                   <option value="">New</option><option>Contacted</option><option>Registered</option><option>Not interested</option>
                 </select>
               </div>
+              {x.playerId && (() => { const p = data.players.find(q => q.id === x.playerId); const gg = p && data.groups.find(q => q.id === p.groupId);
+                return <div className="lsub" style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 6, color: '#1f9d55', fontWeight: 600 }}><Icon n="check" size={16} />{gg && p.status !== 'Left' ? `In ${gg.name}` : 'Added to a group'}</div>; })()}
+              {!x.playerId && x.status === 'Registered' && enrol?.id !== x.id && (
+                <button className="btn-outline" style={{ marginTop: 10, width: '100%' }} onClick={() => setEnrol({ id: x.id, group: groupOf(x), plan: 'Twice a week', day: '1' })}>Add {x.child.split(' ')[0]} to a group</button>)}
+              {enrol?.id === x.id && (
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #ececf0' }}>
+                  <div style={{ fontWeight: 600, marginBottom: 8 }}>Add {x.child.split(' ')[0]} to a group</div>
+                  <div className="n-sel" style={{ marginBottom: 8 }}>
+                    {['U15', 'U18'].map(k => <button key={k} className={`n-btn${enrol.group === k ? ' on' : ''}`} onClick={() => setEnrol({ ...enrol, group: k })}>{k}</button>)}
+                  </div>
+                  <div className="n-sel" style={{ marginBottom: 8 }}>
+                    {['Twice a week', 'Once a week'].map(pl => <button key={pl} className={`n-btn${enrol.plan === pl ? ' on' : ''}`} onClick={() => setEnrol({ ...enrol, plan: pl })}>{pl}</button>)}
+                  </div>
+                  {enrol.plan === 'Once a week' && (
+                    <div className="n-sel" style={{ marginBottom: 8 }}>
+                      {[['1', 'Monday'], ['3', 'Wednesday']].map(([d, n]) => <button key={d} className={`n-btn${enrol.day === d ? ' on' : ''}`} onClick={() => setEnrol({ ...enrol, day: d })}>{n}</button>)}
+                    </div>)}
+                  <div className="lsub" style={{ marginBottom: 10 }}>Adds {x.child.split(' ')[0]} to the {enrol.group} roster with the term fee (early bird and sibling discounts included).</div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button className="btn-outline" style={{ flex: 1 }} onClick={() => setEnrol(null)}>Cancel</button>
+                    <button className="btn-primary" style={{ flex: 2 }} disabled={!!busy['lead' + x.id]}
+                      onClick={async () => { if (await act('lead' + x.id, { action: 'enrol_interest', id: x.id, group: enrol.group, plan: enrol.plan, day: enrol.day })) setEnrol(null); }}>
+                      {busy['lead' + x.id] ? 'Adding…' : `Add to ${enrol.group}`}</button>
+                  </div>
+                </div>)}
               <button className="kd-link" style={{ marginTop: 10, color: '#e5383b', background: 'none', border: 0, padding: 0, fontSize: 14, fontWeight: 600 }} disabled={!!busy['lead' + x.id]}
                 onClick={() => { if (confirm(`Remove ${x.child} from the list?`)) act('lead' + x.id, { action: 'delete_interest', id: x.id }); }}>Remove</button>
             </div>

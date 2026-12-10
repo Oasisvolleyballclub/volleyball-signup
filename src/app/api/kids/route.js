@@ -4,11 +4,12 @@ import { getMe, can } from '@/lib/auth';
 import { readKids, writeKids, appendKids, genId } from '@/lib/kidsData';
 import { isoToday } from '@/lib/training';
 import { PLANS, PAY_METHODS } from '@/lib/kids';
+import { enrolYouth, findYouthGroup } from '@/lib/youthEnrol';
 
 export const dynamic = 'force-dynamic';
 
 const STAFF = ['admin', 'coach', 'kids'];
-const ADMIN_ONLY = new Set(['mark_sent', 'star_sent', 'save_group', 'save_term', 'save_fee', 'delete_fee', 'add_payment', 'delete_payment', 'set_interest', 'delete_interest']);
+const ADMIN_ONLY = new Set(['mark_sent', 'star_sent', 'save_group', 'save_term', 'save_fee', 'delete_fee', 'add_payment', 'delete_payment', 'set_interest', 'delete_interest', 'enrol_interest']);
 
 // Coaches never see money: fees and payments are only sent to admins.
 const forRole = (data, me) => (me.role === 'admin' ? data : { ...data, fees: [], payments: [], interest: [] });
@@ -181,6 +182,26 @@ export async function POST(req) {
         if (body.notes !== undefined) x.notes = String(body.notes).slice(0, 300);
         await writeKids(s, 'interest', list);
         detail = x.child + ' ' + x.status;
+        break;
+      }
+      case 'enrol_interest': {
+        // Parent said yes: add the child to their group with a term fee, and mark the family Registered
+        const list = data.interest || [];
+        const x = list.find(i => i.id === body.id);
+        if (!x) return bad('Not found');
+        const age = parseInt(x.age, 10);
+        const key = body.group || x.group || (Number.isFinite(age) ? (age < 15 ? 'U15' : 'U18') : '');
+        const g = findYouthGroup(data, key);
+        if (!g) return bad('Choose U15 or U18');
+        const plan = body.plan === 'Once a week' ? 'Once a week' : 'Twice a week';
+        const day = plan === 'Once a week' ? (['1', '3'].includes(String(body.day)) ? String(body.day) : '1') : '';
+        const player = await enrolYouth(s, data, g, {
+          name: x.child, parentName: x.parentName, parentPhone: x.parentPhone,
+          notes: ['From Interested families', x.age && `Age ${x.age}`, `Plan: ${plan}${day ? (day === '1' ? ' (Monday)' : ' (Wednesday)') : ''}`].filter(Boolean).join(' · '),
+        }, plan, day, 'Registered by ' + me.name);
+        x.status = 'Registered'; x.playerId = player.id; x.group = key.toUpperCase();
+        await writeKids(s, 'interest', list);
+        detail = `${x.child} added to ${g.name} · ${plan}`;
         break;
       }
       case 'delete_interest': {
