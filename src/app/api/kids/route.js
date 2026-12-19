@@ -3,7 +3,7 @@ import { getSheets, logActivity, uaeNow } from '@/lib/sheets';
 import { getMe, can } from '@/lib/auth';
 import { readKids, writeKids, appendKids, genId } from '@/lib/kidsData';
 import { isoToday } from '@/lib/training';
-import { PLANS, PAY_METHODS } from '@/lib/kids';
+import { PLANS, PAY_METHODS, groupDays } from '@/lib/kids';
 import { enrolYouth, findYouthGroup } from '@/lib/youthEnrol';
 
 export const dynamic = 'force-dynamic';
@@ -194,10 +194,12 @@ export async function POST(req) {
         const g = findYouthGroup(data, key);
         if (!g) return bad('Choose U15 or U18');
         const plan = body.plan === 'Once a week' ? 'Once a week' : 'Twice a week';
-        const day = plan === 'Once a week' ? (['1', '3'].includes(String(body.day)) ? String(body.day) : '1') : '';
+        const gd = groupDays(g).map(String);
+        const day = plan === 'Once a week' ? (gd.includes(String(body.day)) ? String(body.day) : (gd[0] || '')) : '';
+        const DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
         const player = await enrolYouth(s, data, g, {
           name: x.child, parentName: x.parentName, parentPhone: x.parentPhone,
-          notes: ['From Interested families', x.age && `Age ${x.age}`, `Plan: ${plan}${day ? (day === '1' ? ' (Monday)' : ' (Wednesday)') : ''}`].filter(Boolean).join(' · '),
+          notes: ['From Interested families', x.age && `Age ${x.age}`, `Plan: ${plan}${day ? ` (${DAYN[Number(day)]})` : ''}`].filter(Boolean).join(' · '),
         }, plan, day, 'Registered by ' + me.name);
         x.status = 'Registered'; x.playerId = player.id; x.group = key.toUpperCase();
         await writeKids(s, 'interest', list);
