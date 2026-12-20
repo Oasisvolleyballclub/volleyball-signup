@@ -5,6 +5,7 @@ import MoneyAdmin from './MoneyAdmin';
 import KidsAdmin from './KidsAdmin';
 import { LoginCard, SetPasswordCard, UserBar, TeamAdmin, ROLE_TABS } from './StaffAuth';
 import Icon from './Icons';
+import { buildTeams, friendPairs } from '@/lib/teams';
 
 const LOGO = '/logo.png';
 // Admin areas: big buttons on Home and in the bottom bar. Social games has its own page of sections.
@@ -371,6 +372,7 @@ export default function App() {
 
   // Sign up
   const [form, setForm]         = useState({name:'',type:'',friend:''});
+  const [tmNote, setTmNote]     = useState('');   // after auto-balance: how many friend requests were kept
   const [showFriend, setShowFriend] = useState(false);
   const [showSuggs, setShowSuggs]   = useState(false);
   const [submitted, setSubmitted]   = useState(false);
@@ -704,35 +706,20 @@ export default function App() {
 
   useEffect(()=>{if(tmSess){if(tmForcePool) loadFreshPool(tmSess); else loadTm(tmSess);}},[tmSess,loadTm,loadFreshPool,tmForcePool]);
 
+  // Even teams (level, setters, men/women) that keep friend requests together where possible — see lib/teams.js
   const autoBalance=()=>{
-    const n=tmCount;
-    const colors=TEAM_COLORS.slice(0,n);
-    const sorted=[...tmPool].sort((a,b)=>{
-      if(a.setter&&!b.setter) return -1;
-      if(!a.setter&&b.setter) return 1;
-      return(parseInt(a.rating)||99)-(parseInt(b.rating)||99);
-    });
-    const processed=new Set();
-    const ordered=[];
-    for(const p of sorted){
-      if(processed.has(p.name)) continue;
-      processed.add(p.name); ordered.push(p);
-      const fr=tmFriends.find(f=>f.name===p.name);
-      if(fr){
-        const buddy=sorted.find(pp=>pp.name===fr.with&&!processed.has(pp.name));
-        if(buddy){processed.add(buddy.name);ordered.push(buddy);}
-      }
-    }
-    const teams=colors.map(c=>({color:c,players:[]}));
-    let dir=1,ti=0;
-    for(const p of ordered){
-      teams[ti].players.push(p);
-      ti+=dir;
-      if(ti>=n){ti=n-1;dir=-1;}
-      else if(ti<0){ti=0;dir=1;}
-    }
-    setTmTeams(teams); setTmPool([]);
+    const pool=tmPool.length?tmPool:tmTeams.flatMap(t=>t.players);
+    if(!pool.length) return;
+    const n=Math.min(tmCount,pool.length);
+    const r=buildTeams(pool,n,tmFriends);
+    setTmTeams(TEAM_COLORS.slice(0,n).map((c,i)=>({color:c,players:r.teams[i]||[]})));
+    setTmPool([]);
+    setTmNote(r.pairs?`Friend requests kept together: ${r.kept} of ${r.pairs}`:'');
   };
+
+  // Friend requests matched to players in this game (names are typed freely, so they are matched loosely)
+  const tmPairsNow=friendPairs([...tmPool,...tmTeams.flatMap(t=>t.players)],tmFriends);
+  const tmPartners=name=>tmPairsNow.filter(pr=>pr.includes(name)).map(pr=>pr[0]===name?pr[1]:pr[0]);
 
   const teamAvg=t=>{
     const rs=t.players.map(p=>parseInt(p.rating)).filter(r=>!isNaN(r));
@@ -1617,9 +1604,10 @@ export default function App() {
                       ))}
                     </div>
 
-                    <button className="btn-primary btn-teal" style={{marginBottom:14}} onClick={autoBalance}>
+                    <button className="btn-primary btn-teal" style={{marginBottom:tmNote&&tmTeams.length?6:14}} onClick={autoBalance}>
                       <Icon n="shuffle" size={19}/>Auto-balance teams
                     </button>
+                    {tmNote&&tmTeams.length>0&&<div className="lsub" style={{textAlign:'center',marginBottom:14}}>{tmNote}</div>}
 
                     {tmPool.length>0&&(
                       <div className="pool" onDragOver={e=>onDragOver(e,'pool')} onDrop={e=>onDrop(e,'pool')}>
@@ -1627,7 +1615,7 @@ export default function App() {
                         {tmPool.map(p=>(
                           <div key={p.name} className="tp" draggable onDragStart={()=>onDragStart(p,'pool')}>
                             <div className="tp-name">{p.name}</div>
-                            {tmFriends.find(f=>f.name===p.name||f.with===p.name)&&<span className="tp-tag tp-friend">Friend</span>}
+                            {tmPartners(p.name).length>0&&<span className="tp-tag tp-friend">Friend</span>}
                             {p.setter&&<span className="tp-tag tp-setter">Setter</span>}
                             <div className="tp-r">{p.rating||'?'}</div>
                           </div>
@@ -1649,7 +1637,7 @@ export default function App() {
                         {t.players.map(p=>(
                           <div key={p.name} className="tp" draggable onDragStart={()=>onDragStart(p,t.color)}>
                             <div className="tp-name">{p.name}</div>
-                            {tmFriends.find(f=>f.name===p.name||f.with===p.name)&&<span className="tp-tag tp-friend">Friend</span>}
+                            {tmPartners(p.name).map(b=>{const same=t.players.some(x=>x.name===b);return <span key={b} className="tp-tag tp-friend" style={same?{color:'#1f9d55',background:'#e8f7ee'}:null}>{same?'With':'Wants'} {b.split(' ')[0]}</span>;})}
                             {p.setter&&<span className="tp-tag tp-setter">Setter</span>}
                             <div className="tp-r">{p.rating||'?'}</div>
                           </div>
