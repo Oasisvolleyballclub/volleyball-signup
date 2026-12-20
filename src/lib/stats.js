@@ -1,0 +1,171 @@
+// Ladies team stats (5-1). Everything is worked out by replaying the taps of a session in order:
+// the court, rotations (named by the setter's zone, S1–S6), libero swaps, score, and every player's numbers.
+
+// Skills and results. The third value says who wins the point when that result happens.
+export const SKILLS = [
+  { key: 'serve',  label: 'Serve',  results: [['ace', 'Ace', 'us'], ['in', 'In'], ['error', 'Error', 'them']] },
+  { key: 'pass',   label: 'Pass',   results: [['3', '3  Perfect'], ['2', '2  Good'], ['1', '1  Poor'], ['0', '0  Aced', 'them']] },
+  { key: 'attack', label: 'Attack', results: [['kill', 'Kill', 'us'], ['play', 'In play'], ['blocked', 'Blocked', 'them'], ['error', 'Error', 'them']] },
+  { key: 'set',    label: 'Set',    results: [['assist', 'Assist'], ['play', 'Good set'], ['error', 'Error', 'them']] },
+  { key: 'block',  label: 'Block',  results: [['stuff', 'Stuff', 'us'], ['touch', 'Touch'], ['error', 'Error', 'them']] },
+  { key: 'dig',    label: 'Dig',    results: [['dig', 'Dig'], ['error', 'Error', 'them']] },
+  { key: 'free',   label: 'Free',   results: [['good', 'Good'], ['error', 'Error', 'them']] },
+];
+export const SKILL = Object.fromEntries(SKILLS.map(s => [s.key, s]));
+export const DRILLS = ['Serving', 'Passing', 'Attacking', 'Setting', 'Blocking', 'Digging'];
+export const POSITIONS = ['Setter', 'Outside', 'Middle', 'Opposite', 'Libero', 'Defensive specialist'];
+export const pointFor = (skill, result) => (SKILL[skill]?.results.find(r => r[0] === result) || [])[2] || null;
+
+// Court zones 1–6 (1 = right back, the server; 2 right front; 3 middle front; 4 left front; 5 left back; 6 middle back)
+export const BACK_ROW = new Set([1, 5, 6]);
+// Next rotation: everyone moves one zone clockwise (2→1, 3→2 … 1→6)
+export const rotate = lu => [lu[1], lu[2], lu[3], lu[4], lu[5], lu[0]];
+export const rotateBack = lu => [lu[5], lu[0], lu[1], lu[2], lu[3], lu[4]];
+const parse = d => { try { return d ? JSON.parse(d) : {}; } catch { return {}; } };
+
+// Taps that were undone are ignored everywhere.
+export function liveEvents(events) {
+  const undone = new Set(events.filter(e => e.skill === 'undo').map(e => e.result));
+  return events.filter(e => e.skill !== 'undo' && !undone.has(e.id));
+}
+
+// Who is actually on the court: the libero takes the back-row spot of the players she replaces,
+// except the server in zone 1 when we are serving (the libero does not serve).
+export function onCourt(st) {
+  return st.lineup.map((p, i) => {
+    const zone = i + 1;
+    if (st.libero && st.liberoFor.includes(p) && BACK_ROW.has(zone) && !(zone === 1 && st.serving === 'us')) return st.libero;
+    return p;
+  });
+}
+export const setterZone = st => { const i = st.lineup.indexOf(st.setter); return i >= 0 ? i + 1 : null; };
+
+// What the next touch probably is, so only the player and the result need tapping.
+export function guessSkill(st) {
+  const last = st.rallyLast;
+  if (!last) return st.serving === 'us' ? 'serve' : 'pass';
+  if (last.skill === 'serve') return 'dig';
+  if (['pass', 'set', 'dig', 'free'].includes(last.skill)) return 'attack';
+  return 'dig';
+}
+
+// Replay a session. Returns the live state (for the court screen), every rally (for rotation and lineup numbers)
+// and the taps with the context they happened in.
+export function replay(events) {
+  const st = { set: 0, us: 0, them: 0, serving: 'us', lineup: [], setter: '', libero: '', liberoFor: [], sets: [], rallyLast: null, started: false };
+  const rallies = [], taps = [];
+  const ctx = () => ({ set: st.set, S: setterZone(st), serving: st.serving, us: st.us, them: st.them, court: onCourt(st), lineupKey: [...st.lineup].sort().join(' · ') + (st.libero ? ` (L: ${st.libero})` : '') });
+  const point = (who, e) => {
+    if (!st.started) return;
+    rallies.push({ ...ctx(), won: who, by: e?.player || '', skill: e?.skill || 'point', result: e?.result || who });
+    if (who === 'us') { st.us++; if (st.serving === 'them') { st.lineup = rotate(st.lineup); st.serving = 'us'; } }
+    else { st.them++; st.serving = 'them'; }
+    st.rallyLast = null;
+  };
+  for (const e of liveEvents(events)) {
+    const d = parse(e.data);
+    if (e.skill === 'setstart') {
+      if (st.started) st.sets.push({ set: st.set, us: st.us, them: st.them });
+      st.set++; st.us = 0; st.them = 0; st.started = true; st.rallyLast = null;
+      st.serving = d.serve === 'them' ? 'them' : 'us';
+      st.lineup = (d.lineup || []).slice(0, 6); while (st.lineup.length < 6) st.lineup.push('');
+      st.setter = d.setter || ''; st.libero = d.libero || ''; st.liberoFor = d.liberoFor || [];
+      continue;
+    }
+    if (e.skill === 'sub') {
+      const i = st.lineup.indexOf(d.out);
+      if (i >= 0) st.lineup[i] = d.in;
+      if (st.setter === d.out) st.setter = d.in;
+      st.liberoFor = st.liberoFor.map(n => (n === d.out ? d.in : n));
+      continue;
+    }
+    if (e.skill === 'libero') { st.libero = d.libero || ''; st.liberoFor = d.liberoFor || []; continue; }
+    if (e.skill === 'rot') { st.lineup = Number(e.result) < 0 ? rotateBack(st.lineup) : rotate(st.lineup); continue; }
+    if (e.skill === 'serving') { st.serving = e.result === 'them' ? 'them' : 'us'; continue; }
+    if (e.skill === 'endset') { if (st.started) { st.sets.push({ set: st.set, us: st.us, them: st.them }); st.started = false; } continue; }
+    if (e.skill === 'point') { point(e.result === 'them' ? 'them' : 'us', null); continue; }
+    // A player's touch (match or scrimmage court, or a drill)
+    taps.push({ ...e, ...ctx(), won: pointFor(e.skill, e.result) });
+    if (SKILL[e.skill] && st.started) {
+      const p = pointFor(e.skill, e.result);
+      if (p) point(p, e); else if (!(e.skill === 'set' && e.result === 'assist')) st.rallyLast = e;
+    }
+  }
+  return { state: { ...st, court: onCourt(st), S: setterZone(st), next: guessSkill(st) }, rallies, taps };
+}
+
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
+const r3 = n => (n === null || n === undefined ? null : Math.round(n * 1000) / 1000);
+// Hitting percentage the volleyball way: .267, 1.000, -.100
+export const hitPct = v => (v === null || v === undefined ? '–' : (v < 0 ? '-' : '') + Math.abs(v).toFixed(3).replace(/^0(?=\.)/, ''));
+
+// Numbers for one player. taps/rallies come from replay() of one or more sessions.
+export function playerStats(taps, rallies, name) {
+  const mine = taps.filter(e => e.player === name);
+  const n = (skill, result) => mine.filter(e => e.skill === skill && (!result || e.result === result)).length;
+  const passes = mine.filter(e => e.skill === 'pass');
+  const att = n('attack'), kills = n('attack', 'kill'), aErr = n('attack', 'error') + n('attack', 'blocked');
+  const drills = {};
+  for (const e of mine.filter(e => e.skill.startsWith('drill:'))) {
+    const d = e.skill.slice(6); drills[d] = drills[d] || { made: 0, tries: 0 };
+    drills[d].tries++; if (e.result === 'made') drills[d].made++;
+  }
+  const onFor = rallies.filter(r => r.court.includes(name));
+  const won = onFor.filter(r => r.won === 'us').length;
+  return {
+    name,
+    serve: { tries: n('serve'), aces: n('serve', 'ace'), errors: n('serve', 'error'), inPct: pct(n('serve') - n('serve', 'error'), n('serve')) },
+    pass: { tries: passes.length, avg: passes.length ? Math.round(passes.reduce((s, e) => s + Number(e.result), 0) / passes.length * 100) / 100 : null, perfect: n('pass', '3'), aced: n('pass', '0') },
+    attack: { tries: att, kills, errors: aErr, pct: att ? r3((kills - aErr) / att) : null },
+    set: { tries: n('set'), assists: n('set', 'assist'), errors: n('set', 'error') },
+    block: { stuffs: n('block', 'stuff'), touches: n('block', 'touch'), errors: n('block', 'error') },
+    dig: { digs: n('dig', 'dig'), errors: n('dig', 'error') },
+    free: { good: n('free', 'good'), errors: n('free', 'error') },
+    points: n('serve', 'ace') + kills + n('block', 'stuff'),
+    errors: mine.filter(e => pointFor(e.skill, e.result) === 'them').length,
+    rallies: onFor.length, plusMinus: won - (onFor.length - won),
+    drills, total: mine.length,
+  };
+}
+
+// Side-out % (winning the point when they serve) and break-point % (winning when we serve), per setter rotation.
+export function rotationStats(rallies, taps = []) {
+  return [1, 2, 3, 4, 5, 6].map(S => {
+    const rs = rallies.filter(r => r.S === S);
+    const rec = rs.filter(r => r.serving === 'them'), srv = rs.filter(r => r.serving === 'us');
+    const so = rec.filter(r => r.won === 'us').length, bp = srv.filter(r => r.won === 'us').length;
+    const at = taps.filter(t => t.S === S && t.skill === 'attack');
+    const k = at.filter(t => t.result === 'kill').length, e = at.filter(t => t.result === 'error' || t.result === 'blocked').length;
+    return { S, rallies: rs.length, won: rs.filter(r => r.won === 'us').length, lost: rs.filter(r => r.won === 'them').length,
+      receive: rec.length, sideout: pct(so, rec.length), serve: srv.length, breakPct: pct(bp, srv.length), hit: at.length ? r3((k - e) / at.length) : null };
+  });
+}
+
+// How each group of six (plus libero) did together.
+export function lineupStats(rallies) {
+  const m = new Map();
+  for (const r of rallies) {
+    const x = m.get(r.lineupKey) || { key: r.lineupKey, rallies: 0, won: 0, rec: 0, so: 0, srv: 0, bp: 0 };
+    x.rallies++; if (r.won === 'us') x.won++;
+    if (r.serving === 'them') { x.rec++; if (r.won === 'us') x.so++; } else { x.srv++; if (r.won === 'us') x.bp++; }
+    m.set(r.lineupKey, x);
+  }
+  return [...m.values()].map(x => ({ ...x, lost: x.rallies - x.won, plusMinus: 2 * x.won - x.rallies, sideout: pct(x.so, x.rec), breakPct: pct(x.bp, x.srv) }))
+    .sort((a, b) => b.rallies - a.rallies);
+}
+
+// Short WhatsApp summary for one player.
+export function playerReport(st, session) {
+  const first = String(st.name).split(' ')[0];
+  const what = session.kind === 'Match' ? `the match${session.title ? ` against ${session.title}` : ''}` : `training${session.title ? ` (${session.title})` : ''}`;
+  const lines = [];
+  if (st.serve.tries) lines.push(`Serving: ${st.serve.tries - st.serve.errors} of ${st.serve.tries} in${st.serve.aces ? `, ${st.serve.aces} ace${st.serve.aces > 1 ? 's' : ''}` : ''}`);
+  if (st.pass.tries) lines.push(`Passing: ${st.pass.avg.toFixed(2)} average from ${st.pass.tries} pass${st.pass.tries > 1 ? 'es' : ''}${st.pass.perfect ? ` (${st.pass.perfect} perfect)` : ''}`);
+  if (st.attack.tries) lines.push(`Attacking: ${st.attack.kills} kill${st.attack.kills !== 1 ? 's' : ''}, ${st.attack.errors} error${st.attack.errors !== 1 ? 's' : ''} from ${st.attack.tries} attacks (${hitPct(st.attack.pct)})`);
+  if (st.set.assists || st.set.errors) lines.push(`Setting: ${st.set.assists} assist${st.set.assists !== 1 ? 's' : ''}${st.set.errors ? `, ${st.set.errors} error${st.set.errors > 1 ? 's' : ''}` : ''}`);
+  if (st.block.stuffs || st.block.touches) lines.push(`Blocking: ${st.block.stuffs} stuff block${st.block.stuffs !== 1 ? 's' : ''}, ${st.block.touches} touch${st.block.touches !== 1 ? 'es' : ''}`);
+  if (st.dig.digs) lines.push(`Digs: ${st.dig.digs}`);
+  for (const [d, v] of Object.entries(st.drills)) lines.push(`${d} drill: ${v.made} of ${v.tries} (${pct(v.made, v.tries)}%)`);
+  if (!lines.length) return '';
+  return `Hi ${first}! Here are your stats from ${what} on ${session.dateLabel || session.date} 🏐\n\n${lines.join('\n')}${st.points ? `\n\nPoints scored: ${st.points}` : ''}\n\nWell done, keep it up!`;
+}

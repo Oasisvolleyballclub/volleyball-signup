@@ -1,5 +1,6 @@
 'use client';
 import Icon from './Icons';
+import StatsAdmin from './StatsAdmin';
 import { useState, useEffect, useMemo } from 'react';
 import {
   PACKAGES, DEFAULT_RATE, packageValidUntil, packageType, addDays, weekday,
@@ -119,17 +120,19 @@ export default function LadiesAdmin({ role }) {
   if (!state) return <div className="pad"><div className="alert-err">{err || 'Could not load'}</div><button className="btn-outline" style={{ marginTop: 12 }} onClick={load}>Try again</button></div>;
 
   const needsImport = state.raw.players.length === 0;
-  const view = isCoach ? 'roll' : sub;
+  const view = isCoach && sub !== 'stats' ? 'roll' : sub;
 
   return (
     <div>
       <style>{CSS}</style>
-      {!isCoach && <div className="lt-sub">
+      <div className="lt-sub">
         <button className={`lt-sb${sub==='roll'?' on':''}`} onClick={() => setSub('roll')}>Roll call</button>
-        <button className={`lt-sb${sub==='players'?' on':''}`} onClick={() => { setSub('players'); setSelPlayer(null); }}>Players</button>
-        <button className={`lt-sb${sub==='pay'?' on':''}`} onClick={() => setSub('pay')}>Payments</button>
-      </div>}
-      <div className="pad">
+        {!isCoach && <button className={`lt-sb${sub==='players'?' on':''}`} onClick={() => { setSub('players'); setSelPlayer(null); }}>Players</button>}
+        {!isCoach && <button className={`lt-sb${sub==='pay'?' on':''}`} onClick={() => setSub('pay')}>Payments</button>}
+        <button className={`lt-sb${sub==='stats'?' on':''}`} onClick={() => setSub('stats')}>Stats</button>
+      </div>
+      {sub === 'stats' && <StatsAdmin role={role} />}
+      {sub !== 'stats' && <div className="pad">
         {err && <div className="alert-err" style={{ marginTop: 0, marginBottom: 12 }}>{err}</div>}
 
         {needsImport && isCoach && <div className="alert-info">The ladies' list hasn't been set up yet — ask Keri.</div>}
@@ -425,7 +428,7 @@ export default function LadiesAdmin({ role }) {
         })()}
 
         <button className="btn-ghost" style={{ marginTop: 16 }} onClick={load}>{loading ? 'Refreshing…' : <><Icon n="refresh" size={17} />Refresh</>}</button>
-      </div>
+      </div>}
     </div>
   );
 }
