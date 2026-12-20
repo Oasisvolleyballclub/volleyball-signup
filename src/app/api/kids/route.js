@@ -177,7 +177,7 @@ export async function POST(req) {
         const list = data.interest || [];
         const x = list.find(i => i.id === body.id);
         if (!x) return bad('Not found');
-        const STAT = ['', 'Contacted', 'Registered', 'Not interested'];
+        const STAT = ['', 'Contacted', 'Registered', 'Not now', 'Archived', 'Not interested'];
         if (body.status !== undefined) x.status = STAT.includes(body.status) ? body.status : '';
         if (body.notes !== undefined) x.notes = String(body.notes).slice(0, 300);
         await writeKids(s, 'interest', list);

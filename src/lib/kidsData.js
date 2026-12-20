@@ -20,7 +20,7 @@ export const KTABS = {
   payments:   { title: 'Kids Payments',   cols: ['id', 'date', 'termId', 'groupId', 'playerId', 'amount', 'method', 'notes', 'by'],
                 head: ['ID', 'Date', 'Term ID', 'Group ID', 'Player ID (blank = ISM payout)', 'Amount (AED)', 'Method', 'Notes', 'Recorded by'] },
   interest:   { title: 'Youth Interest',  cols: ['id', 'date', 'child', 'age', 'group', 'parentName', 'parentPhone', 'status', 'notes', 'playerId'],
-                head: ['ID', 'Date', 'Child', 'Age', 'Group', 'Parent', 'Parent WhatsApp', 'Status (blank / Contacted / Registered / Not interested)', 'Notes', 'Added as player ID'] },
+                head: ['ID', 'Date', 'Child', 'Age', 'Group', 'Parent', 'Parent WhatsApp', 'Status (blank / Contacted / Registered / Not now / Archived)', 'Notes', 'Added as player ID'] },
   stars:      { title: 'Kids Stars',      cols: ['week', 'groupId', 'playerId', 'reason', 'by', 'sentAt', 'sentBy'],
                 head: ['Week starting (Mon)', 'Group ID', 'Player ID', 'Why', 'Chosen by', 'Sent to parent at', 'Sent by'] },
 };

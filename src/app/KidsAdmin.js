@@ -320,7 +320,9 @@ export default function KidsAdmin({ role }) {
   // ── Interested families (admin) ──────────────────────────────
   if (leads && isAdmin && !g) {
     const all = [...(data.interest || [])].sort((a, b) => (a.status === '' ? 0 : 1) - (b.status === '' ? 0 : 1) || b.date.localeCompare(a.date));
-    const VIEWS = [['open', 'Not joined', x => x.status !== 'Registered' && x.status !== 'Not interested'], ['registered', 'Joined', x => x.status === 'Registered'], ['no', 'Said no', x => x.status === 'Not interested'], ['all', 'All', () => true]];
+    // "Not now" = keep them posted about new places and days. "Archived" = no longer interested: kept, but never messaged.
+    const notNow = x => x.status === 'Not now' || x.status === 'Not interested';
+    const VIEWS = [['open', 'Active', x => !x.status || x.status === 'Contacted'], ['later', 'Not now', notNow], ['registered', 'Joined', x => x.status === 'Registered'], ['archived', 'Archived', x => x.status === 'Archived']];
     const view = VIEWS.find(v => v[0] === leadView) || VIEWS[0];
     const list = all.filter(view[2]);
     const groupOf = x => x.group || (Number(x.age) ? (Number(x.age) < 15 ? 'U15' : 'U18') : 'U18');
@@ -338,7 +340,7 @@ export default function KidsAdmin({ role }) {
           {VIEWS.map(v => <button key={v[0]} className={`n-btn${leadView === v[0] ? ' on' : ''}`} onClick={() => setLeadView(v[0])}>{v[1]} {all.filter(v[2]).length}</button>)}
         </div>
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          {list.length > 0 && <button className="btn-primary" style={{ flex: 1, background: '#1f9d55' }} onClick={() => { setSent({}); setBulk({ title: 'families', sub: view[1], list: recipients(list),
+          {list.length > 0 && (leadView === 'open' || leadView === 'later') && <button className="btn-primary" style={{ flex: 1, background: '#1f9d55' }} onClick={() => { setSent({}); setBulk({ title: 'families', sub: view[1], list: recipients(list),
             text: "Hi {name}, it's Keri from Oasis Volleyball Club. You asked about volleyball for {child} earlier, so I wanted to let you know: " }); window.scrollTo(0, 0); }}><Icon n="chat" size={18} />Message all</button>}
           <button className="btn-outline" style={{ flex: 1 }} onClick={() => setAddFam(addFam ? null : { child: '', age: '', parentName: '', parentPhone: '', notes: '' })}>Add a family</button>
         </div>
@@ -355,20 +357,20 @@ export default function KidsAdmin({ role }) {
         {list.map(x => {
           const link = waLink(x.parentPhone, msg(x));
           return (
-            <div key={x.id} className="card" style={{ padding: 14, marginBottom: 10, opacity: x.status === 'Not interested' ? .55 : 1 }}>
+            <div key={x.id} className="card" style={{ padding: 14, marginBottom: 10, opacity: x.status === 'Archived' ? .55 : 1 }}>
               <div style={{ fontWeight: 600, fontSize: 17 }}>{x.child}{x.age ? `, ${x.age}` : ''}{x.group ? ` · ${x.group}` : ''}</div>
               <div className="lsub" style={{ marginTop: 2 }}>{x.parentName} · {x.parentPhone} · {x.date}</div>
               <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
                 {link && <a className="btn-primary" style={{ flex: 1, background: '#1f9d55', minHeight: 44 }} href={link} target="_blank" rel="noreferrer"
                   onClick={() => { if (!x.status) act('lead' + x.id, { action: 'set_interest', id: x.id, status: 'Contacted' }); }}><Icon n="chat" size={18} />WhatsApp</a>}
-                <select className="inp" style={{ flex: 1, minHeight: 44 }} value={enrol?.id === x.id ? 'Registered' : x.status} disabled={!!busy['lead' + x.id]}
+                <select className="inp" style={{ flex: 1, minHeight: 44 }} value={enrol?.id === x.id ? 'Registered' : x.status === 'Not interested' ? 'Not now' : x.status} disabled={!!busy['lead' + x.id]}
                   onChange={e => {
                     const v = e.target.value;
                     if (v === 'Registered' && !x.playerId) { setEnrol({ id: x.id, group: groupOf(x), plan: 'Twice a week', day: '' }); return; }
                     if (enrol?.id === x.id) setEnrol(null);
                     act('lead' + x.id, { action: 'set_interest', id: x.id, status: v });
                   }}>
-                  <option value="">New</option><option>Contacted</option><option>Registered</option><option>Not interested</option>
+                  <option value="">New</option><option>Contacted</option><option>Registered</option><option>Not now</option><option>Archived</option>
                 </select>
               </div>
               <button className="kd-link" style={{ display: 'block', marginTop: 12, color: '#0d1b5e', background: 'none', border: 0, padding: 0, fontSize: 15, fontWeight: 600 }} onClick={async () => { try { await navigator.clipboard.writeText(msg(x)); setCopied(x.id); setTimeout(() => setCopied(c => (c === x.id ? null : c)), 2000); } catch { alert('Could not copy on this phone. Use the WhatsApp button instead.'); } }}>{copied === x.id ? 'Message copied' : 'Copy message'}</button>
@@ -399,7 +401,7 @@ export default function KidsAdmin({ role }) {
                   </div>
                 </div>)}
               <button className="kd-link" style={{ marginTop: 10, color: '#e5383b', background: 'none', border: 0, padding: 0, fontSize: 14, fontWeight: 600 }} disabled={!!busy['lead' + x.id]}
-                onClick={() => { if (confirm(`Remove ${x.child} from the list?`)) act('lead' + x.id, { action: 'delete_interest', id: x.id }); }}>Remove</button>
+                onClick={() => { if (x.status === 'Archived') { if (confirm(`Delete ${x.child} for good?`)) act('lead' + x.id, { action: 'delete_interest', id: x.id }); } else act('lead' + x.id, { action: 'set_interest', id: x.id, status: 'Archived' }); }}>{x.status === 'Archived' ? 'Delete for good' : 'No longer interested · archive'}</button>
             </div>
           );
         })}
@@ -428,7 +430,7 @@ export default function KidsAdmin({ role }) {
             <button className="kd-group" style={{ marginBottom: 12 }} onClick={() => { setLeads(true); window.scrollTo(0, 0); }}>
               <span className="kd-gico" style={{ background: '#0d1b5e' }}><Icon n="chat" size={22} stroke={2} /></span>
               <span style={{ flex: 1 }}><span className="kd-gname" style={{ display: 'block' }}>Interested families</span>
-                <span className="kd-gsub" style={{ display: 'block' }}>{(data.interest || []).filter(x => x.status !== 'Registered').length} not joined yet{fresh ? ` · ${fresh} new` : ''}</span></span>
+                <span className="kd-gsub" style={{ display: 'block' }}>{(data.interest || []).filter(x => x.status !== 'Registered' && x.status !== 'Archived').length} not joined yet{fresh ? ` · ${fresh} new` : ''}</span></span>
               <Icon n="chevron" size={20} />
             </button>
           );
