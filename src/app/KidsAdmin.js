@@ -38,17 +38,6 @@ const recipients = rows => {
   }
   return [...m.values()];
 };
-// Quick messages for interested families (Interested families → each family). {name} = parent's first name, {child} = child's first name.
-const YOUTH_TIMES = { U15: 'U15 trains 5:00 to 6:30 pm', U18: 'U18 trains 6:30 to 8:00 pm' };
-const QUICK = [
-  ['Welcome', x => `Hi {name}, it's Keri from Oasis Volleyball Club. Thank you for your interest in our youth volleyball club for {child}! Our ${x.group || ''} group trains on Tuesday and Thursday at BISAD from 5 January, and the first session is free. Would {child} like to come to a free trial? Just reply here and I will save a spot 😊`.replace('Our  group', 'The group')],
-  ['Prices', () => `Here are the prices for Term 2 (5 January to 1 April, Tuesdays and Thursdays at BISAD):\n\n• Twice a week (24 sessions): 1,800 AED\n• Once a week (12 sessions): 1,200 AED\n\nBrothers and sisters get 10% off. The first session is free, so {child} can try it before you pay.`],
-  ['Times & place', x => `${x.group && YOUTH_TIMES[x.group] ? YOUTH_TIMES[x.group] : 'U15 trains 5:00 to 6:30 pm and U18 trains 6:30 to 8:00 pm'} on Tuesdays and Thursdays, starting 5 January.\n\n📍 British International School Abu Dhabi (BISAD), behind Abu Dhabi University, off Al Ain Road, Mohammed Bin Zayed City\nhttps://www.google.com/maps/search/?api=1&query=British+International+School+Abu+Dhabi`],
-  ['Sign-up link', () => `You can register {child} here, it only takes a minute:\nhttps://oasisvolleyballclub.com/youth-volleyball-abu-dhabi#register`],
-  ['Payment', () => `Thank you for registering {child}! 🏐 You can pay by Aani to ${AANI}, or reply here and I will send the bank transfer details.`],
-  ['Follow-up', () => `Hi {name}, just checking in. Would {child} like to come for the free first session? We train on Tuesdays and Thursdays at BISAD from 5 January. Let me know and I will save a spot 😊`],
-];
-
 const fill = (text, r) => text.replace(/\{name\}/g, first(r.name) || 'there').replace(/\{child\}/g, r.kids.join(' and ') || 'your child');
 const parentMessage = (n, pl) => `Hi ${first(pl.parentName) || 'there'}, a quick update on ${first(pl.name)} from Oasis Volleyball:\n\n${n.text}\n\nCoach ${n.by}`;
 const SENDABLE = t => t !== 'Parent message';
@@ -137,7 +126,7 @@ export default function KidsAdmin({ role }) {
   const [sent, setSent] = useState({});         // bulk: keys already opened in WhatsApp
   const [leadView, setLeadView] = useState('open'); // interested families filter: open | registered | no | all
   const [addFam, setAddFam] = useState(null);   // add a family by hand: { child, age, parentName, parentPhone, notes }
-  const [quick, setQuick] = useState(null);     // quick message open on a family: { id, i, text }
+  const [copied, setCopied] = useState(null);   // interested family whose message was just copied
   const isAdmin = role === 'admin';
 
   const load = useCallback(async () => {
@@ -335,7 +324,10 @@ export default function KidsAdmin({ role }) {
     const view = VIEWS.find(v => v[0] === leadView) || VIEWS[0];
     const list = all.filter(view[2]);
     const groupOf = x => x.group || (Number(x.age) ? (Number(x.age) < 15 ? 'U15' : 'U18') : 'U18');
-    const msg = x => `Hi ${String(x.parentName || '').split(' ')[0] || 'there'}, it's Keri from Oasis Volleyball Club. Thank you for your interest in our youth volleyball club${x.child ? ' for ' + x.child.split(' ')[0] : ''}! ${x.group || 'Our'} group trains on Tuesday and Thursday at BISAD from 5 January, and the first session is free. Would ${x.child ? x.child.split(' ')[0] : 'your child'} like to come to a free trial? Just reply here and I'll save a spot 😊`;
+    // One short message for a new family (WhatsApp button and Copy)
+    const TIMES = { U15: '5:00–6:30 pm', U18: '6:30–8:00 pm' };
+    const msg = x => { const kid = first(x.child) || 'your child';
+      return `Hi ${first(x.parentName) || 'there'}! Thank you for your interest in Oasis Volleyball for ${kid} 🏐 Our ${x.group || 'youth'} group trains on Tuesdays and Thursdays at BISAD${TIMES[x.group] ? `, ${TIMES[x.group]}` : ''}, starting 5 January. The first session is free. Would ${kid} like to come and try it? Just reply here and I will save a spot.`; };
     return (
       <div className="page pad" style={{ paddingTop: 14 }}>
         <style>{CSS}</style>
@@ -379,24 +371,7 @@ export default function KidsAdmin({ role }) {
                   <option value="">New</option><option>Contacted</option><option>Registered</option><option>Not interested</option>
                 </select>
               </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
-                {QUICK.map(([label, make], i) => {
-                  const on = quick?.id === x.id && quick.i === i;
-                  return <button key={label} className="kd-chip" style={{ padding: '6px 12px', borderRadius: 20, fontSize: 14, fontWeight: 600, border: '1px solid ' + (on ? '#0d1b5e' : '#d8d8de'),
-                    background: on ? '#0d1b5e' : '#fff', color: on ? '#fff' : '#1c1c1e' }}
-                    onClick={() => setQuick(on ? null : { id: x.id, i, text: fill(make(x), recipients([x])[0] || { name: x.parentName, kids: [first(x.child)] }) })}>{label}</button>;
-                })}
-              </div>
-              {quick?.id === x.id && (
-                <div style={{ marginTop: 10 }}>
-                  <textarea className="inp" rows={5} value={quick.text} onChange={e => setQuick({ ...quick, text: e.target.value })} />
-                  <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                    <button className="btn-outline" style={{ flex: 1 }} onClick={async () => { try { await navigator.clipboard.writeText(quick.text); setQuick({ ...quick, copied: true }); } catch { alert('Could not copy. Press and hold the text to copy it.'); } }}>{quick.copied ? 'Copied' : 'Copy'}</button>
-                    {x.parentPhone && <a className="btn-primary" style={{ flex: 1, background: '#1f9d55' }} href={waLink(x.parentPhone, quick.text)} target="_blank" rel="noreferrer"
-                      onClick={() => { if (!x.status) act('lead' + x.id, { action: 'set_interest', id: x.id, status: 'Contacted' }); }}><Icon n="chat" size={18} />WhatsApp</a>}
-                  </div>
-                </div>
-              )}
+              <button className="kd-link" style={{ display: 'block', marginTop: 12, color: '#0d1b5e', background: 'none', border: 0, padding: 0, fontSize: 15, fontWeight: 600 }} onClick={async () => { try { await navigator.clipboard.writeText(msg(x)); setCopied(x.id); setTimeout(() => setCopied(c => (c === x.id ? null : c)), 2000); } catch { alert('Could not copy on this phone. Use the WhatsApp button instead.'); } }}>{copied === x.id ? 'Message copied' : 'Copy message'}</button>
               {x.playerId && (() => { const p = data.players.find(q => q.id === x.playerId); const gg = p && data.groups.find(q => q.id === p.groupId);
                 return <div className="lsub" style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 6, color: '#1f9d55', fontWeight: 600 }}><Icon n="check" size={16} />{gg && p.status !== 'Left' ? `In ${gg.name}` : 'Added to a group'}</div>; })()}
               {!x.playerId && x.status === 'Registered' && enrol?.id !== x.id && (
