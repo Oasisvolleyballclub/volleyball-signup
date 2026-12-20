@@ -82,6 +82,30 @@ button.card{border:none;font:inherit;color:inherit;}
 .st-sync{font-size:12px;font-weight:600;color:#8e8e93;text-align:right;}
 .st-drill{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:8px;}
 .st-dbtn{width:58px;height:50px;border-radius:12px;border:none;font-size:22px;font-weight:800;color:#fff;}
+/* Tablet, and phones turned sideways: court on the left, buttons on the right */
+@media (min-width: 700px), (orientation: landscape) and (min-width: 560px) {
+  .st-full .st-in{max-width:1180px;}
+  .st-live{display:grid;grid-template-columns:minmax(300px,1fr) minmax(320px,1fr);gap:18px;align-items:start;}
+  .st-left{position:sticky;top:6px;}
+  .st-pts{margin:0 0 10px;padding:8px 0 calc(8px + env(safe-area-inset-bottom));}
+}
+/* Short screens (a phone on its side): make the court smaller so it fits */
+@media (orientation: landscape) and (max-height: 520px) {
+  .st-in{padding-top:max(2px,env(safe-area-inset-top));}
+  .st-score{margin:0 0 4px;gap:10px;}
+  .st-sc{font-size:30px;}
+  .st-court{padding:18px 6px 2px;margin-bottom:6px;}
+  .st-spot{min-height:58px;gap:1px;}
+  .st-dot{width:42px;height:42px;font-size:16px;border-width:2.5px;}
+  .st-nm{font-size:12px;}
+  .st-rotbar{margin-bottom:4px;}
+  .st-rotbar .st-mb{min-height:32px;font-size:13px;}
+  .st-ab{min-height:36px;font-size:13px;}
+  .st-act{padding:2px;}
+  .st-acts{padding:6px 8px;}
+  .st-acth{font-size:14px;padding-bottom:2px;}
+  .st-pb{min-height:42px;}
+}
 `;
 
 export default function StatsAdmin({ role }) {
@@ -349,6 +373,7 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart }) {
   return wrap(<>
     <Back to={sess.kind === 'Practice' ? 'practice' : 'home'} extra={{ id: sess.id }} text={sess.kind === 'Practice' ? 'Practice' : 'Stats'} />
     <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">{sess.kind === 'Match' ? `Set ${setNo}` : `Scrimmage game ${setNo}`}</div><div className="lsub">Drag players onto the court, or tap a spot and then a name. This is the order at the serve: zone 1 serves.</div></div>
+    <div className="st-live"><div className="st-left">
     <div className="st-court">
       <div className="st-net" />
       <div className="st-grid">
@@ -363,6 +388,7 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart }) {
         })}
       </div>
     </div>
+    </div><div className="st-right">
     <div className="st-h">{zone !== null ? `Who goes in zone ${zone + 1}?` : 'Bench'}</div>
     <div className="st-chips" data-bench="">
       {bench.map(n => <button key={n} className="st-chip" style={{ touchAction: 'none' }} onPointerDown={e => startDrag(e, n, null)} onClick={() => put(n)}>{n}</button>)}
@@ -388,6 +414,7 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart }) {
     </div>
     <button className="btn-primary" disabled={!ready} style={{ marginTop: 4 }} onClick={() => onStart({ lineup: lu, setter: setterNow, libero, liberoFor: libero ? libTargets : [], serve })}>
       {ready ? `Start ${sess.kind === 'Match' ? 'set' : 'game'} ${setNo}` : !lu.every(Boolean) ? 'Place all 6 players' : 'Choose the setter'}</button>
+    </div></div>
   </>);
 }
 
@@ -424,6 +451,7 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
       <Back to={sess.kind === 'Practice' ? 'practice' : 'home'} extra={{ id: sess.id }} text={sess.kind === 'Practice' ? 'Practice' : 'Stats'} />
       <div className="st-sync" style={{ flex: 1 }}>{sync}</div>
     </div>
+    <div className="st-live"><div className="st-left">
     <div className="st-score">
       <div style={{ textAlign: 'center' }}><div className="st-scl">Us{state.serving === 'us' && <span className="st-srv" />}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><button className="st-minus" aria-label="Take a point off us" onClick={() => state.us && add([{ skill: 'adj', result: 'us' }])}>−</button><div className="st-sc">{state.us}</div></div></div>
@@ -452,6 +480,7 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
       <button className="st-mb on" onClick={() => add([{ skill: 'rot', result: '1' }])}>Rotate ↻</button>
     </div>
 
+    </div><div className="st-right">
     {panel === 'sub' && (
       <div className="card" style={{ padding: 14 }}>
         <div style={{ fontWeight: 700, marginBottom: 8 }}>{subOut ? `${first(subOut)} out. Who comes in?` : 'Tap the player coming off on the court'}</div>
@@ -489,6 +518,7 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
         {recent.map(t => <div key={t.id}><b style={{ color: '#1c1c1e' }}>{first(t.player)}</b> · {SKILL[t.skill]?.label || t.skill} · {(SKILL[t.skill]?.results.find(r => r[0] === t.result) || [])[1] || t.result}{t.won ? ` → point ${t.won === 'us' ? 'us' : 'them'}` : ''}</div>)}
       </div>
     </>}
+    </div></div>
   </>);
 }
 
@@ -566,6 +596,43 @@ function RotationChart({ rows }) {
   );
 }
 
+// Where our points came from, and how we gave points away
+const WON = [['Their errors', r => r.skill === 'point', '#6366f1'], ['Attack', r => r.skill === 'attack', '#1f9d55'], ['Block', r => r.skill === 'block', '#a855f7'], ['Ace', r => r.skill === 'serve', '#f5b700']];
+const LOST = [['Their good play', r => r.skill === 'point', '#e5383b'], ['Attack errors', r => r.skill === 'attack', '#f97316'], ['Serve errors', r => r.skill === 'serve', '#f5b700'], ['Aced on serve receive', r => r.skill === 'pass', '#a855f7'], ['Other errors', r => !['point', 'attack', 'serve', 'pass'].includes(r.skill), '#8e8e93']];
+function PointsCard({ rallies }) {
+  const block = (title, list, defs) => {
+    const total = list.length;
+    const rows = defs.map(([l, f, c]) => ({ l, c, n: list.filter(f).length })).filter(r => r.n);
+    return (
+      <div style={{ marginBottom: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 8 }}>
+          <div style={{ fontWeight: 700 }}>{title}</div><div style={{ fontSize: 22, fontWeight: 800 }}>{total}</div>
+        </div>
+        {total > 0 && <div style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', marginBottom: 8, gap: 2 }}>
+          {rows.map(r => <i key={r.l} style={{ flex: r.n, background: r.c }} />)}
+        </div>}
+        {rows.map(r => (
+          <div key={r.l} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 15 }}>
+            <i style={{ width: 10, height: 10, borderRadius: 5, background: r.c, flexShrink: 0 }} />
+            <span style={{ flex: 1 }}>{r.l}</span>
+            <b>{r.n}</b><span className="lsub" style={{ width: 42, textAlign: 'right', marginTop: 0 }}>{Math.round(r.n / total * 100)}%</span>
+          </div>))}
+        {!total && <div className="lsub">None yet.</div>}
+      </div>
+    );
+  };
+  if (!rallies.length) return <div className="lsub" style={{ padding: '0 4px' }}>No points recorded yet.</div>;
+  const won = rallies.filter(r => r.won === 'us'), lost = rallies.filter(r => r.won === 'them');
+  const ours = won.filter(r => r.skill !== 'point').length;
+  return (
+    <div className="card" style={{ padding: 14 }}>
+      {block('Points we won', won, WON)}
+      {block('Points we gave away', lost, LOST)}
+      <div className="lsub" style={{ marginTop: 0 }}>{won.length ? `${Math.round(ours / won.length * 100)}% of our points we earned ourselves; the rest were the other team's mistakes.` : ''}</div>
+    </div>
+  );
+}
+
 function PlayerTable({ rows, onPick }) {
   return (
     <div className="card" style={{ padding: '6px 10px', overflowX: 'auto' }}>
@@ -627,6 +694,7 @@ function Report({ sess, events, players, pos, isAdmin, wrap, Back, go, reopen, r
       </>
     ) : (<>
       {stats.length > 0 && <button className="btn-primary" style={{ background: '#1f9d55', marginBottom: 4 }} onClick={() => setSending(true)}><Icon n="chat" size={18} />Send players their stats</button>}
+      {rallies.length > 0 && <><div className="st-h">Where the points came from</div><PointsCard rallies={rallies} /></>}
       {(sess.kind === 'Match' || rallies.length > 0) && <><div className="st-h">Rotations</div><RotationChart rows={rotationStats(rallies, taps)} /></>}
       <div className="st-h">Players</div>
       {stats.length ? <PlayerTable rows={stats} onPick={n => go('player', { player: n })} /> : <div className="lsub" style={{ padding: '0 4px' }}>No stats yet.</div>}
@@ -665,7 +733,7 @@ function useAll(data, events, onlyMatches) {
 
 function Analysis({ data, events, pos, wrap, Back, go }) {
   const [only, setOnly] = useState(false);
-  const [tab, setTab] = useState('rot');
+  const [tab, setTab] = useState('pts');
   const { rallies, taps } = useAll(data, events, only);
   const names = [...new Set([...data.players.map(p => p.name), ...taps.map(t => t.player).filter(Boolean)])];
   const stats = names.map(n => playerStats(taps, rallies, n)).filter(s => s.total || s.rallies);
@@ -689,8 +757,9 @@ function Analysis({ data, events, pos, wrap, Back, go }) {
       <button className={`n-btn${only ? ' on' : ''}`} onClick={() => setOnly(true)}>Matches only</button>
     </div>
     <div className="n-sel">
-      {[['rot', 'Rotations'], ['line', 'Lineups'], ['pos', 'Positions']].map(([k, l]) => <button key={k} className={`n-btn${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}
+      {[['pts', 'Points'], ['rot', 'Rotations'], ['line', 'Lineups'], ['pos', 'Positions']].map(([k, l]) => <button key={k} className={`n-btn${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}
     </div>
+    {tab === 'pts' && <PointsCard rallies={rallies} />}
     {tab === 'rot' && <RotationChart rows={rotationStats(rallies, taps)} />}
     {tab === 'line' && (lineups.length ? lineups.map((l, i) => (
       <div key={l.key} className="card" style={{ padding: 14, marginBottom: 8 }}>
