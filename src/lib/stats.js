@@ -4,7 +4,7 @@
 // Skills and results. The third value says who wins the point when that result happens.
 export const SKILLS = [
   { key: 'serve',  label: 'Serve',  results: [['ace', 'Ace', 'us'], ['in', 'In'], ['error', 'Error', 'them']] },
-  { key: 'pass',   label: 'Pass',   results: [['3', '3  Perfect'], ['2', '2  Good'], ['1', '1  Poor'], ['0', '0  Aced', 'them']] },
+  { key: 'pass',   label: 'Pass',   results: [['3', '3 Perfect'], ['2', '2 Good'], ['1', '1 Poor'], ['0', '0 Aced', 'them']] },
   { key: 'attack', label: 'Attack', results: [['kill', 'Kill', 'us'], ['play', 'In play'], ['blocked', 'Blocked', 'them'], ['error', 'Error', 'them']] },
   { key: 'set',    label: 'Set',    results: [['assist', 'Assist'], ['play', 'Good set'], ['error', 'Error', 'them']] },
   { key: 'block',  label: 'Block',  results: [['stuff', 'Stuff', 'us'], ['touch', 'Touch'], ['error', 'Error', 'them']] },
@@ -84,6 +84,8 @@ export function replay(events) {
     if (e.skill === 'serving') { st.serving = e.result === 'them' ? 'them' : 'us'; continue; }
     if (e.skill === 'endset') { if (st.started) { st.sets.push({ set: st.set, us: st.us, them: st.them }); st.started = false; } continue; }
     if (e.skill === 'point') { point(e.result === 'them' ? 'them' : 'us', null); continue; }
+    // Score fix (the − buttons): takes a point off without changing the rotation
+    if (e.skill === 'adj') { if (e.result === 'them') st.them = Math.max(0, st.them - 1); else st.us = Math.max(0, st.us - 1); continue; }
     // A player's touch (match or scrimmage court, or a drill)
     taps.push({ ...e, ...ctx(), won: pointFor(e.skill, e.result) });
     if (SKILL[e.skill] && st.started) {
@@ -168,4 +170,30 @@ export function playerReport(st, session) {
   for (const [d, v] of Object.entries(st.drills)) lines.push(`${d} drill: ${v.made} of ${v.tries} (${pct(v.made, v.tries)}%)`);
   if (!lines.length) return '';
   return `Hi ${first}! Here are your stats from ${what} on ${session.dateLabel || session.date} 🏐\n\n${lines.join('\n')}${st.points ? `\n\nPoints scored: ${st.points}` : ''}\n\nWell done, keep it up!`;
+}
+
+// Where each player actually plays once the rally starts (5-1 base positions), keeping her rotation spot.
+// Front row: setter or opposite right (2), middle in the middle (3), outside left (4).
+// Back row: setter or opposite right back (1), libero or defensive specialist left back (5), outside middle back (6).
+// Returns 6 slots by court zone: { name, rot } where rot is her rotation spot (1–6).
+const FRONT_PREF = { Setter: [2], Opposite: [2], Middle: [3], Outside: [4, 3], 'Defensive specialist': [4] };
+const BACK_PREF = { Setter: [1], Opposite: [1], Libero: [5, 6], 'Defensive specialist': [5, 6], Outside: [6, 5], Middle: [6, 5] };
+const ORDER = ['Setter', 'Libero', 'Middle', 'Opposite', 'Outside', 'Defensive specialist'];
+export function playPositions(court, roleOf) {
+  const slots = {};
+  const place = (zones, pref) => {
+    const people = zones.map(z => ({ name: court[z - 1], rot: z, role: roleOf(court[z - 1]) })).filter(p => p.name);
+    people.sort((a, b) => (ORDER.indexOf(a.role) + 1 || 9) - (ORDER.indexOf(b.role) + 1 || 9));
+    const free = new Set(zones);
+    const left = [];
+    for (const p of people) {
+      const z = (pref[p.role] || []).find(z => free.has(z));
+      if (z) { slots[z] = p; free.delete(z); } else left.push(p);
+    }
+    // Anyone without a matching spot keeps her rotation spot if it is free, otherwise takes what is left
+    for (const p of left) { const z = free.has(p.rot) ? p.rot : [...free][0]; slots[z] = p; free.delete(z); }
+  };
+  place([2, 3, 4], FRONT_PREF);
+  place([1, 5, 6], BACK_PREF);
+  return [1, 2, 3, 4, 5, 6].map(z => slots[z] || { name: '', rot: z });
 }

@@ -43,7 +43,7 @@ export async function POST(req) {
     switch (body.action) {
       case 'events': {
         // Taps sent in small batches from the live screen. Ids come from the phone so a retry never doubles a tap.
-        const valid = k => SKILL[k] || ['setstart', 'sub', 'libero', 'rot', 'serving', 'endset', 'point', 'undo'].includes(k) || (k.startsWith('drill:') && k.length < 60);
+        const valid = k => SKILL[k] || ['setstart', 'sub', 'libero', 'rot', 'serving', 'endset', 'point', 'adj', 'undo'].includes(k) || (k.startsWith('drill:') && k.length < 60);
         const rows = (Array.isArray(body.events) ? body.events : []).slice(0, 200)
           .filter(e => e && e.id && e.sessionId && valid(String(e.skill || '')))
           .map(e => ({ id: clip(e.id, 40), sessionId: clip(e.sessionId, 40), at: clip(e.at, 30), player: clip(e.player), skill: clip(e.skill, 60), result: clip(e.result, 40), data: typeof e.data === 'string' ? e.data.slice(0, 800) : e.data ? JSON.stringify(e.data).slice(0, 800) : '', by: me.name }));

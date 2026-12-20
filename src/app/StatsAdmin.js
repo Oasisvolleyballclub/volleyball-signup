@@ -2,7 +2,7 @@
 // Ladies team stats: live court screen (5-1, setter rotations S1–S6), drills, session reports and team analysis.
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Icon from './Icons';
-import { SKILLS, SKILL, DRILLS, POSITIONS, replay, playerStats, rotationStats, lineupStats, playerReport, hitPct, BACK_ROW } from '@/lib/stats';
+import { SKILLS, SKILL, DRILLS, POSITIONS, replay, playerStats, rotationStats, lineupStats, playerReport, hitPct, playPositions } from '@/lib/stats';
 
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -32,6 +32,24 @@ button.card{border:none;font:inherit;color:inherit;}
 .st-nm{font-size:14px;font-weight:600;color:#1c1c1e;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .st-badge{position:absolute;top:-6px;right:-8px;background:#f5b700;color:#0d1b5e;font-size:10px;font-weight:800;border-radius:9px;padding:2px 6px;}
 .st-badge.s{background:#0d1b5e;color:#fff;left:-8px;right:auto;}
+.st-minus{width:30px;height:30px;border-radius:15px;border:none;background:rgba(118,118,128,.14);color:#3a3a3c;font-size:20px;font-weight:700;line-height:1;}
+.st-ab{position:relative;}
+.st-cnt{position:absolute;top:-6px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#0d1b5e;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+.st-rot{position:absolute;bottom:-4px;left:-6px;min-width:20px;height:20px;border-radius:10px;background:#fff;border:1.5px solid #9aa4c7;color:#6e6e73;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+.st-spot.sel .st-rot{border-color:#fff;}
+.st-spot.dragging{opacity:.35;}
+.st-ghost{position:fixed;z-index:80;transform:translate(-50%,-60%);pointer-events:none;}
+.st-ghost .st-dot{background:#0d1b5e;color:#fff;box-shadow:0 8px 24px rgba(13,27,94,.35);}
+.st-rotbar{display:flex;gap:6px;margin-bottom:10px;}
+.st-mb.on{background:#0d1b5e;color:#fff;}
+.st-acts{background:#fff;border-radius:16px;padding:10px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+.st-acth{display:flex;align-items:center;justify-content:space-between;font-size:16px;padding:0 2px 6px;}
+.st-act{display:flex;align-items:center;gap:5px;padding:4px 2px;border-radius:10px;}
+.st-act.guess{background:#eef1fb;}
+.st-actl{width:52px;flex-shrink:0;font-size:12px;font-weight:700;color:#6e6e73;text-transform:uppercase;letter-spacing:.03em;}
+.st-ab{flex:1;min-height:42px;border-radius:10px;border:1px solid #e5e5ea;background:#fff;font-size:14px;font-weight:700;color:#1c1c1e;padding:0 4px;}
+.st-ab.us{background:#1f9d55;border-color:#1f9d55;color:#fff;}
+.st-ab.them{background:#e5383b;border-color:#e5383b;color:#fff;}
 .st-score{display:flex;align-items:center;justify-content:center;gap:14px;margin:2px 0 10px;}
 .st-sc{font-size:40px;font-weight:800;letter-spacing:-.03em;color:#1c1c1e;min-width:64px;text-align:center;line-height:1;}
 .st-scl{font-size:12px;font-weight:700;color:#6e6e73;text-transform:uppercase;letter-spacing:.06em;text-align:center;}
@@ -44,7 +62,7 @@ button.card{border:none;font:inherit;color:inherit;}
 .st-rb{min-height:56px;border-radius:14px;border:none;font-size:18px;font-weight:700;background:#fff;color:#1c1c1e;box-shadow:0 1px 2px rgba(0,0,0,.06);}
 .st-rb.us{background:#1f9d55;color:#fff;}
 .st-rb.them{background:#e5383b;color:#fff;}
-.st-pts{display:grid;grid-template-columns:1fr 1fr 74px;gap:8px;margin-bottom:10px;}
+.st-pts{display:grid;grid-template-columns:1fr 1fr 74px;gap:8px;margin:0 -14px 10px;padding:8px 14px calc(8px + env(safe-area-inset-bottom));position:sticky;bottom:0;z-index:5;background:rgba(242,242,247,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
 .st-pb{min-height:52px;border-radius:14px;border:none;font-size:15px;font-weight:700;}
 .st-more{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
 .st-mb{min-height:36px;padding:0 12px;border-radius:18px;border:none;background:rgba(118,118,128,.12);font-size:14px;font-weight:600;color:#3a3a3c;}
@@ -264,47 +282,94 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart }) {
   // Start from the previous set's starting lineup
   const prev = useMemo(() => { const s = [...events].reverse().find(e => e.skill === 'setstart'); try { return s ? JSON.parse(s.data) : null; } catch { return null; } }, [events]);
   const { state } = replay(events);
-  const [lu, setLu] = useState(prev?.lineup?.length === 6 ? prev.lineup.filter(n => players.includes(n)).length === 6 ? prev.lineup : ['', '', '', '', '', ''] : ['', '', '', '', '', '']);
+  const [lu, setLu] = useState(prev?.lineup?.length === 6 && prev.lineup.every(n => players.includes(n)) ? prev.lineup : ['', '', '', '', '', '']);
   const [zone, setZone] = useState(null);
   const [setter, setSetter] = useState(prev?.setter || '');
   const [libero, setLibero] = useState(prev?.libero || players.find(n => pos.get(n)?.position === 'Libero') || '');
   const [libFor, setLibFor] = useState(prev?.liberoFor || null);
   const [serve, setServe] = useState(prev ? (prev.serve === 'us' ? 'them' : 'us') : 'us');
+  const [drag, setDrag] = useState(null);       // { name, from, x, y } while a player is being dragged
   const placed = new Set(lu.filter(Boolean));
   const bench = players.filter(n => !placed.has(n) && n !== libero);
   const setterNow = setter && lu.includes(setter) ? setter : lu.find(n => pos.get(n)?.position === 'Setter') || '';
   const libTargets = libFor ? libFor.filter(n => lu.includes(n)) : lu.filter(n => pos.get(n)?.position === 'Middle');
   const S = setterNow ? lu.indexOf(setterNow) + 1 : null;
+
+  // Put a player in a spot (index 0–5). Whoever was there swaps to where the player came from, or back to the bench.
+  const placeAt = (n, z, from = null) => {
+    setLu(l => {
+      const c = [...l];
+      const there = c[z];
+      const was = c.indexOf(n);
+      if (was >= 0) c[was] = '';
+      c[z] = n;
+      if (there && there !== n && from !== null && from !== z) c[from] = there;
+      return c;
+    });
+    if (libero === n) setLibero('');
+  };
   const put = n => {
     const z = zone ?? lu.findIndex(x => !x);
     if (z < 0) return;
-    setLu(l => { const c = l.map(x => (x === n ? '' : x)); c[z] = n; return c; });
+    placeAt(n, z);
     const nextEmpty = lu.findIndex((x, i) => !x && i !== z);
     setZone(nextEmpty >= 0 ? nextEmpty : null);
   };
+
+  // Drag and drop (works with a finger or a mouse). A short tap still works as before.
+  const startDrag = (e, name, from) => {
+    if (!name) return;
+    const x0 = e.clientX, y0 = e.clientY;
+    let moved = false;
+    const move = ev => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+      moved = true;
+      ev.preventDefault();
+      setDrag({ name, from, x: ev.clientX, y: ev.clientY });
+    };
+    const up = ev => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      setDrag(null);
+      if (!moved) return;   // a tap: handled by onClick
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-zone],[data-bench]');
+      if (!el) return;
+      if (el.dataset.bench !== undefined) { if (from !== null) setLu(l => { const c = [...l]; c[from] = ''; return c; }); return; }
+      placeAt(name, Number(el.dataset.zone), from);
+      setZone(null);
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+
   const ready = lu.every(Boolean) && setterNow;
   const setNo = (state.started ? state.set : state.set + 1) || 1;
   return wrap(<>
     <Back to={sess.kind === 'Practice' ? 'practice' : 'home'} extra={{ id: sess.id }} text={sess.kind === 'Practice' ? 'Practice' : 'Stats'} />
-    <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">{sess.kind === 'Match' ? `Set ${setNo}` : `Scrimmage game ${setNo}`}</div><div className="lsub">Tap a spot, then a player. Zone 1 is the server.</div></div>
+    <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">{sess.kind === 'Match' ? `Set ${setNo}` : `Scrimmage game ${setNo}`}</div><div className="lsub">Drag players onto the court, or tap a spot and then a name. This is the order at the serve: zone 1 serves.</div></div>
     <div className="st-court">
       <div className="st-net" />
       <div className="st-grid">
         {SPOTS.map(([z, c, r]) => {
           const n = lu[z - 1];
-          return <button key={z} className={`st-spot${!n ? ' empty' : ''}${zone === z - 1 ? ' sel' : ''}`} style={{ gridColumn: c + 1, gridRow: r + 1 }} onClick={() => setZone(zone === z - 1 ? null : z - 1)}>
+          return <button key={z} data-zone={z - 1} className={`st-spot${!n ? ' empty' : ''}${zone === z - 1 ? ' sel' : ''}${drag && drag.from === z - 1 ? ' dragging' : ''}`} style={{ gridColumn: c + 1, gridRow: r + 1, touchAction: n ? 'none' : 'auto' }}
+            onPointerDown={e => startDrag(e, n, z - 1)}
+            onClick={() => setZone(zone === z - 1 ? null : z - 1)}>
             <span className="st-dot">{n ? label(n) : z}{n && n === setterNow && <span className="st-badge s">S</span>}</span>
             <span className="st-nm">{n ? first(n) : `Zone ${z}`}</span>
           </button>;
         })}
       </div>
     </div>
-    <div className="st-h">{zone !== null ? `Who goes in zone ${zone + 1}?` : 'Players'}</div>
-    <div className="st-chips">
-      {bench.map(n => <button key={n} className="st-chip" onClick={() => put(n)}>{n}</button>)}
+    <div className="st-h">{zone !== null ? `Who goes in zone ${zone + 1}?` : 'Bench'}</div>
+    <div className="st-chips" data-bench="">
+      {bench.map(n => <button key={n} className="st-chip" style={{ touchAction: 'none' }} onPointerDown={e => startDrag(e, n, null)} onClick={() => put(n)}>{n}</button>)}
       {zone !== null && lu[zone] && <button className="st-chip" style={{ color: '#e5383b' }} onClick={() => setLu(l => { const c = [...l]; c[zone] = ''; return c; })}>Clear spot</button>}
-      {!bench.length && <span className="lsub">Everyone is placed.</span>}
+      {!bench.length && <span className="lsub">Everyone is on the court.</span>}
     </div>
+    {drag && <div className="st-ghost" style={{ left: drag.x, top: drag.y }}><span className="st-dot">{label(drag.name)}</span></div>}
     <div className="st-h">Setter {S ? `· this is S${S}` : ''}</div>
     <div className="st-chips">{lu.filter(Boolean).map(n => <button key={n} className={`st-chip${setterNow === n ? ' on' : ''}`} onClick={() => setSetter(n)}>{first(n)}</button>)}</div>
     <div className="st-h">Libero</div>
@@ -326,18 +391,14 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart }) {
   </>);
 }
 
-
 // ═══════════════════════════════════════════════════════════════
 function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, finish, sync }) {
   const { state, taps } = useMemo(() => replay(events), [events]);
-  const [skill, setSkill] = useState(null);       // chosen by hand; otherwise the guess
   const [sel, setSel] = useState(null);           // player picked on the court
   const [panel, setPanel] = useState(null);       // 'sub' | 'libero'
   const [subOut, setSubOut] = useState(null);
-  const cur = skill || state.next;
-  const serverPick = cur === 'serve' && state.serving === 'us' ? state.court[0] : null;
-  const who = sel || serverPick;
-  useEffect(() => { setSkill(null); setSel(null); }, [events.length]);
+  const [order, setOrder] = useState(false);      // false = playing positions, true = rotation order
+  useEffect(() => { setSel(null); }, [events.length]);
   if (!state.started) return wrap(<>
     <Back />
     <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">{sess.kind === 'Match' ? `vs ${sess.title || 'opponent'}` : 'Scrimmage'}</div>
@@ -346,15 +407,17 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
     <button className="btn-outline" style={{ width: '100%' }} onClick={finish}>{sess.kind === 'Match' ? 'Finish match' : 'Done with scrimmage'}</button>
   </>);
 
-  const tap = (res) => {
-    const list = [{ player: who, skill: cur, result: res }];
-    // A kill also gives the setter an assist, unless the setter made the first touch of this attack
-    if (cur === 'attack' && res === 'kill' && state.setter && who !== state.setter && state.court.includes(state.setter) && state.rallyLast?.player !== state.setter)
+  const roleOf = n => (n === state.libero ? 'Libero' : n === state.setter ? 'Setter' : pos.get(n)?.position || '');
+  // Spots on the picture: playing positions (with the rotation spot shown small) or the order at the serve
+  const slots = order ? state.court.map((n, i) => ({ name: n, rot: i + 1 })) : playPositions(state.court, roleOf);
+  const tap = (skill, res) => {
+    const list = [{ player: sel, skill, result: res }];
+    // A kill also gives the setter an assist, unless the setter made the touch before it
+    if (skill === 'attack' && res === 'kill' && state.setter && sel !== state.setter && state.court.includes(state.setter) && state.rallyLast?.player !== state.setter)
       list.unshift({ player: state.setter, skill: 'set', result: 'assist' });
     add(list);
   };
   const recent = [...taps].reverse().slice(0, 3);
-  const backRow = new Set(state.lineup.map((n, i) => (BACK_ROW.has(i + 1) ? n : null)).filter(Boolean));
 
   return wrap(<>
     <div style={{ display: 'flex', alignItems: 'center' }}>
@@ -362,23 +425,31 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
       <div className="st-sync" style={{ flex: 1 }}>{sync}</div>
     </div>
     <div className="st-score">
-      <div><div className="st-scl">Us{state.serving === 'us' && <span className="st-srv" />}</div><div className="st-sc">{state.us}</div></div>
+      <div style={{ textAlign: 'center' }}><div className="st-scl">Us{state.serving === 'us' && <span className="st-srv" />}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><button className="st-minus" aria-label="Take a point off us" onClick={() => state.us && add([{ skill: 'adj', result: 'us' }])}>−</button><div className="st-sc">{state.us}</div></div></div>
       <div style={{ textAlign: 'center' }}><div className="st-scl">Set {state.set}</div><div style={{ fontSize: 20, fontWeight: 800, color: '#0d1b5e', marginTop: 6 }}>S{state.S || '?'}</div></div>
-      <div><div className="st-scl">{(sess.title || 'Them').slice(0, 10)}{state.serving === 'them' && <span className="st-srv" />}</div><div className="st-sc">{state.them}</div></div>
+      <div style={{ textAlign: 'center' }}><div className="st-scl">{(sess.title || 'Them').slice(0, 10)}{state.serving === 'them' && <span className="st-srv" />}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><div className="st-sc">{state.them}</div><button className="st-minus" aria-label="Take a point off them" onClick={() => state.them && add([{ skill: 'adj', result: 'them' }])}>−</button></div></div>
     </div>
     <div className="st-court">
       <div className="st-net" />
       <div className="st-grid">
         {SPOTS.map(([z, c, r]) => {
-          const n = state.court[z - 1];
+          const { name: n, rot } = slots[z - 1];
           const lib = n && n === state.libero;
-          return <button key={z} className={`st-spot${lib ? ' lib' : ''}${who === n ? ' sel' : ''}`} style={{ gridColumn: c + 1, gridRow: r + 1 }}
-            onClick={() => { if (panel === 'sub') { setSubOut(state.lineup[z - 1]); return; } setSel(sel === n ? null : n); }}>
-            <span className="st-dot">{label(n)}{n === state.setter && <span className="st-badge s">S</span>}{z === 1 && state.serving === 'us' && <span className="st-badge">SERVE</span>}</span>
+          return <button key={z} className={`st-spot${lib ? ' lib' : ''}${sel === n ? ' sel' : ''}`} style={{ gridColumn: c + 1, gridRow: r + 1 }}
+            onClick={() => { if (panel === 'sub') { setSubOut(state.lineup[rot - 1]); return; } setSel(sel === n ? null : n); }}>
+            <span className="st-dot">{label(n)}{n === state.setter && <span className="st-badge s">S</span>}{rot === 1 && state.serving === 'us' && <span className="st-badge">SERVE</span>}
+              {!order && <span className="st-rot">{rot}</span>}</span>
             <span className="st-nm">{first(n)}{lib ? ' (L)' : ''}</span>
           </button>;
         })}
       </div>
+    </div>
+    <div className="st-rotbar">
+      <button className="st-mb" onClick={() => add([{ skill: 'rot', result: '-1' }])}>↺ Back</button>
+      <button className="st-mb" style={{ flex: 1 }} onClick={() => setOrder(o => !o)}>{order ? 'Show playing positions' : 'Show rotation order'}</button>
+      <button className="st-mb on" onClick={() => add([{ skill: 'rot', result: '1' }])}>Rotate ↻</button>
     </div>
 
     {panel === 'sub' && (
@@ -391,17 +462,18 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
     {panel === 'libero' && <LiberoPanel state={state} players={players} done={d => { if (d) add([{ skill: 'libero', data: d }]); setPanel(null); }} />}
 
     {!panel && <>
-      <div className="st-skills">
-        {SKILLS.map(s => <button key={s.key} className={`st-sk${cur === s.key ? ' on' : ''}`} onClick={() => setSkill(s.key)}>{s.label}</button>)}
-      </div>
-      {who ? (
-        <>
-          <div className="lsub" style={{ margin: '-2px 4px 8px' }}><b style={{ color: '#1c1c1e' }}>{who}</b> · {SKILL[cur].label}</div>
-          <div className="st-res">
-            {SKILL[cur].results.map(([k, l, p]) => <button key={k} className={`st-rb${p ? ` ${p}` : ''}`} onClick={() => tap(k)}>{l}</button>)}
-          </div>
-        </>
-      ) : <div className="lsub" style={{ textAlign: 'center', margin: '4px 0 12px' }}>Tap the player who touched the ball</div>}
+      {sel ? (
+        <div className="st-acts">
+          <div className="st-acth"><b>{sel}</b><button className="st-mb" onClick={() => setSel(null)}>Cancel</button></div>
+          {SKILLS.filter(s => s.key !== 'serve' || (state.serving === 'us' && sel === state.court[0])).map(s => (
+            <div key={s.key} className={`st-act${state.next === s.key ? ' guess' : ''}`}>
+              <span className="st-actl">{s.label}</span>
+              {s.results.map(([k, l, p]) => { const n = taps.filter(x => x.player === sel && x.skill === s.key && x.result === k).length;
+                return <button key={k} className={`st-ab${p ? ` ${p}` : ''}`} onClick={() => tap(s.key, k)}>{s.key === 'pass' ? (k === '0' ? '0 Aced' : k) : l}{n > 0 && <span className="st-cnt">{n}</span>}</button>; })}
+            </div>
+          ))}
+        </div>
+      ) : <div className="lsub" style={{ textAlign: 'center', margin: '2px 0 10px' }}>Tap the player, then what she did</div>}
       <div className="st-pts">
         <button className="st-pb" style={{ background: '#e8f7ee', color: '#1f9d55' }} onClick={() => add([{ skill: 'point', result: 'us' }])}>+1 Us<div style={{ fontSize: 11, fontWeight: 600 }}>their error</div></button>
         <button className="st-pb" style={{ background: '#fdecec', color: '#e5383b' }} onClick={() => add([{ skill: 'point', result: 'them' }])}>+1 Them<div style={{ fontSize: 11, fontWeight: 600 }}>their point</div></button>
@@ -410,15 +482,12 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
       <div className="st-more">
         <button className="st-mb" onClick={() => setPanel('sub')}>Sub</button>
         <button className="st-mb" onClick={() => setPanel('libero')}>Libero</button>
-        <button className="st-mb" onClick={() => add([{ skill: 'rot', result: '1' }])}>Rotate ↻</button>
-        <button className="st-mb" onClick={() => add([{ skill: 'rot', result: '-1' }])}>Rotate back</button>
-        <button className="st-mb" onClick={() => add([{ skill: 'serving', result: state.serving === 'us' ? 'them' : 'us' }])}>Fix serve</button>
+        <button className="st-mb" onClick={() => add([{ skill: 'serving', result: state.serving === 'us' ? 'them' : 'us' }])}>Fix who serves</button>
         <button className="st-mb" style={{ color: '#0d1b5e' }} onClick={() => { if (confirm(`End set ${state.set} at ${state.us}–${state.them}?`)) add([{ skill: 'endset' }]); }}>End set</button>
       </div>
       <div className="st-feed">
         {recent.map(t => <div key={t.id}><b style={{ color: '#1c1c1e' }}>{first(t.player)}</b> · {SKILL[t.skill]?.label || t.skill} · {(SKILL[t.skill]?.results.find(r => r[0] === t.result) || [])[1] || t.result}{t.won ? ` → point ${t.won === 'us' ? 'us' : 'them'}` : ''}</div>)}
       </div>
-      <div className="lsub" style={{ marginTop: 10 }}>Front row: {state.court.filter((n, i) => !BACK_ROW.has(i + 1)).map(first).join(', ')}</div>
     </>}
   </>);
 }
