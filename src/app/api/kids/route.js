@@ -9,7 +9,7 @@ import { enrolYouth, findYouthGroup } from '@/lib/youthEnrol';
 export const dynamic = 'force-dynamic';
 
 const STAFF = ['admin', 'coach', 'kids'];
-const ADMIN_ONLY = new Set(['mark_sent', 'star_sent', 'save_group', 'save_term', 'save_fee', 'delete_fee', 'add_payment', 'delete_payment', 'set_interest', 'delete_interest', 'enrol_interest']);
+const ADMIN_ONLY = new Set(['mark_sent', 'star_sent', 'save_group', 'save_term', 'save_fee', 'delete_fee', 'add_payment', 'delete_payment', 'set_interest', 'delete_interest', 'enrol_interest', 'add_interest']);
 
 // Coaches never see money: fees and payments are only sent to admins.
 const forRole = (data, me) => (me.role === 'admin' ? data : { ...data, fees: [], payments: [], interest: [] });
@@ -204,6 +204,18 @@ export async function POST(req) {
         x.status = 'Registered'; x.playerId = player.id; x.group = key.toUpperCase();
         await writeKids(s, 'interest', list);
         detail = `${x.child} added to ${g.name} · ${plan}`;
+        break;
+      }
+      case 'add_interest': {
+        // A family added by hand (e.g. from an event or a WhatsApp chat), kept to contact about new sessions
+        const child = String(body.child || '').trim().slice(0, 80);
+        const parentPhone = String(body.parentPhone || '').trim().slice(0, 30);
+        if (!child || !parentPhone.replace(/\D/g, '')) return bad('Add the child\'s name and a parent phone number');
+        const age = String(body.age || '').replace(/\D/g, '').slice(0, 2);
+        const n = Number(age);
+        await appendKids(s, 'interest', [{ id: genId(), date: isoToday(), child, age, group: n ? (n < 15 ? 'U15' : 'U18') : '',
+          parentName: String(body.parentName || '').trim().slice(0, 80), parentPhone, status: '', notes: String(body.notes || '').trim().slice(0, 300), playerId: '' }]);
+        detail = 'added ' + child;
         break;
       }
       case 'delete_interest': {

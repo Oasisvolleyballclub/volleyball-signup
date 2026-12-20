@@ -58,11 +58,34 @@ function nowTs() {
   });
 }
 
+// When a game ends (UAE time, UTC+4). Uses the end of the time range ("8:00 PM – 10:00 PM");
+// an end at or before the start (e.g. "9:00 PM – 12:00 AM") is the next day.
+function toMins(str) {
+  const m = String(str || '').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+  if (!m) return null;
+  let h = Number(m[1]) % 12; if ((m[3] || '').toUpperCase() === 'PM') h += 12;
+  if (!m[3] && Number(m[1]) === 12) h = 12;
+  return h * 60 + Number(m[2] || 0);
+}
+function sessionEndUtc(sess) {
+  const [y, mo, d] = String(sess.date || '').split('-').map(Number);
+  if (!y || !mo || !d) return null;
+  const parts = String(sess.time || '').split(/\s*[–—-]\s*/);
+  const start = toMins(parts[0]);
+  let end = toMins(parts[1]);
+  if (end === null) end = start === null ? 23 * 60 + 59 : start + 120;   // no end time: 2 hours after the start
+  if (start !== null && end <= start) end += 24 * 60;
+  return Date.UTC(y, mo - 1, d, 0, end) - 4 * 3600 * 1000;
+}
+const hasEnded = sess => { const e = sessionEndUtc(sess); return e !== null && Date.now() >= e; };
+
+// Open games. A game closes by itself once its end time has passed.
 async function getSessions(s) {
   try {
     const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B500' });
     const row = (r.data.values || []).find(r => r[0] === 'sessions');
-    return row?.[1] ? JSON.parse(row[1]) : [];
+    const all = row?.[1] ? JSON.parse(row[1]) : [];
+    return all.filter(x => !hasEnded(x));
   } catch { return []; }
 }
 
@@ -92,6 +115,22 @@ async function findNextRow(s) {
     if (v && v !== 'Name' && v !== '—') last = i;
   }
   return last + 2; // 1-indexed sheet row
+}
+
+// Missed games in the last 3 months (not as host, not from the waitlist), before the given date.
+// Anyone with one goes on the waitlist when signing up, until they pay by bank transfer.
+async function getRecentNoShows(s, name, beforeSheetDate) {
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - 3);
+  const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Sessions!B:J' });
+  let n = 0;
+  for (const row of (r.data.values || []).slice(2)) {
+    if ((row[3] || '').trim().toLowerCase() !== name.trim().toLowerCase()) continue;
+    if ((row[8] || '').trim() === 'Yes' || (row[4] || '').trim() === 'Waitlist' || (row[7] || '').trim() !== 'No') continue;
+    if (sameDate(row[0], beforeSheetDate)) continue;
+    const d = new Date(normDate(row[0]) + 'T00:00:00'); if (!isNaN(d) && d >= cutoff) n++;
+  }
+  return n;
 }
 
 async function getStrikeCount(s, name) {
@@ -295,7 +334,9 @@ export async function POST(req) {
       const finalAmount = isHost ? 0 : amount;
       const finalPaid = isHost ? 'Yes' : 'No';
       const finalHost = isHost ? 'Yes' : 'No';
-      const finalType = isHost ? (type === 'Waitlist' ? 'Games Only' : type) : type;
+      // Missed a game recently → waitlist until they pay by bank transfer (staff then promote them)
+      const payFirst = !isHost && type !== 'Waitlist' && !can(me, 'admin', 'host') && (await getRecentNoShows(s, name, fd)) > 0;
+      const finalType = isHost ? (type === 'Waitlist' ? 'Games Only' : type) : payFirst ? 'Waitlist' : type;
 
       const row = await findNextRow(s);
       await s.spreadsheets.values.update({
@@ -329,7 +370,7 @@ export async function POST(req) {
         });
       }
 
-      return NextResponse.json({ success: true, strikes, isHost });
+      return NextResponse.json({ success: true, strikes, isHost, payFirst, wanted: payFirst ? type : undefined });
     }
 
     // ── remove ───────────────────────────────────────────────

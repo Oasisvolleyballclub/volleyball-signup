@@ -79,6 +79,9 @@ export async function GET(request) {
     const toScan = ['Sessions', ...allSheets.filter(n => n.startsWith('Archive_'))];
 
     const results = [];
+    // No-shows in the last 3 months (not hosts, not waitlist), by name — shown to staff next to sign-ups
+    const noShows = {};
+    const cutoff = new Date(); cutoff.setMonth(cutoff.getMonth() - 3);
 
     for (const sheetName of toScan) {
       let res;
@@ -94,6 +97,11 @@ export async function GET(request) {
         const rowDate = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? toSheetDate(iso) : rawDate;
         const rowName = (row[4] || '').trim();
         if (!rowDate || !rowName || rowDate === 'Date' || rowName === 'Name' || rowName === '—') continue;
+
+        if (date && (row[8] || '').trim() === 'No' && (row[9] || '').trim() !== 'Yes' && (row[5] || '').trim() !== 'Waitlist' && !sameDate(rowDate, date)) {
+          const d = parseSheetDate(rowDate);
+          if (d && d >= cutoff) { const k = rowName.toLowerCase(); noShows[k] = noShows[k] || []; noShows[k].push(normDate(rowDate)); }
+        }
 
         // Filter by specific date
         if (date && !sameDate(rowDate, date)) continue;
@@ -143,7 +151,17 @@ export async function GET(request) {
       } catch {}
     }
 
-    return NextResponse.json({ signups: results.slice(0, limit), total: results.length, friendRequests });
+    // Staff see who has missed a game recently (they must pay by bank transfer before getting a spot)
+    let ns;
+    if (date) {
+      const me = await getMe(s, request);
+      if (can(me, 'admin', 'host')) {
+        ns = {};
+        for (const r of results) { const k = r.name.toLowerCase(); if (noShows[k]) ns[k] = noShows[k].sort().reverse(); }
+      }
+    }
+
+    return NextResponse.json({ signups: results.slice(0, limit), total: results.length, friendRequests, ...(ns ? { noShows: ns } : {}) });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }

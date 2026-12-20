@@ -375,6 +375,8 @@ export default function App() {
   const [showSuggs, setShowSuggs]   = useState(false);
   const [submitted, setSubmitted]   = useState(false);
   const [strikes, setStrikes]       = useState(0);
+  const [payFirst, setPayFirst]     = useState(false);   // missed a game recently: on the waitlist until they pay by bank transfer
+  const [gnNoShows, setGnNoShows]   = useState({});      // staff: recent no-shows by name for the game being run
   const [formErr, setFormErr]       = useState('');
   const [loading, setLoading]       = useState(false);
 
@@ -504,6 +506,7 @@ export default function App() {
       if(d.error==='strike_block'){setFormErr(`You have ${d.strikes} no-shows in the last 3 months and can only join the waitlist.`);return;}
       if(!res.ok){setFormErr('Something went wrong. Please try again.');return;}
       setStrikes(d.strikes||0);
+      setPayFirst(!!d.payFirst);
       setSubmitted(true);
       fetchSignups(); loadAll();
     }finally{setLoading(false);}
@@ -533,8 +536,10 @@ export default function App() {
 
   const doClose=async(id)=>{
     if(!confirm('Close this session?')) return;
-    await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action:'close',sessionId:id})});
+    const res=await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'close',sessionId:id})}).catch(()=>null);
+    if(!res||!res.ok){ const d=res?await res.json().catch(()=>({})):{}; alert(d.error||'Could not close the session. Please try again.'); return; }
+    if(game?.id===id){ setGame(null); setAv('social'); }
     loadAll();
     if(selId===id) setSelId(null);
     if(gnSess?.id===id) setGnSess(null);
@@ -548,6 +553,7 @@ export default function App() {
     const d=await res.json();
     setGnList(d.signups||[]);
     setGnFriends(d.friendRequests||[]);
+    setGnNoShows(d.noShows||{});
   },[]);
 
   useEffect(()=>{if(gnSess) loadGn(gnSess);},[gnSess,loadGn]);
@@ -1007,14 +1013,19 @@ export default function App() {
                 <>
                   <div className="succ">
                     <div className="succ-icon" style={form.type==='Waitlist'?{background:'#fff4e0',color:'#b86e00'}:null}><Icon n={form.type==='Waitlist'?'clock':'check'} size={32} stroke={2.4}/></div>
-                    <div className="succ-h">{form.type==='Waitlist'?"You're on the waitlist!":"You're in!"}</div>
+                    <div className="succ-h">{payFirst||form.type==='Waitlist'?"You're on the waitlist!":"You're in!"}</div>
+                    {payFirst?(
+                      <div className="succ-sub">
+                        Because you missed a recent game, please pay <b>{getAmt(form.type)} AED by bank transfer</b> and send us the receipt on WhatsApp. We will move you onto the list as soon as we receive it.
+                      </div>
+                    ):(
                     <div className="succ-sub">
                       {form.type==='Waitlist'
                         ? `We'll let you know if a spot opens, ${form.name}!`
                         : `See you on the court, ${form.name}! Please pay within 24 hours to hold your spot.`}
-                    </div>
+                    </div>)}
                     {form.type!=='Waitlist'&&<div className="pill-navy">{form.type} · {getAmt(form.type)} AED</div>}
-                    {strikes>0&&<div className="alert-warn" style={{marginTop:12,textAlign:'left'}}><Icon n="alert" size={18} style={{marginTop:1}}/><span>You have {strikes} no-show{strikes>1?'s':''} in the last 3 months. Please attend or cancel in advance.</span></div>}
+                    {strikes>0&&!payFirst&&<div className="alert-warn" style={{marginTop:12,textAlign:'left'}}><Icon n="alert" size={18} style={{marginTop:1}}/><span>You have {strikes} no-show{strikes>1?'s':''} in the last 3 months. Please attend or cancel in advance.</span></div>}
                     <button onClick={()=>{setSubmitted(false);setForm({name:'',type:'',friend:''}); }}
                       className="btn-outline" style={{marginTop:18}}>
                       Sign up another player
@@ -1507,6 +1518,12 @@ export default function App() {
                                   <div className="gn-info" onClick={()=>setGnExp(isOpen?null:s.name)} style={{cursor:'pointer'}}>
                                     <div className="gn-name">{s.name}</div>
                                     <div className="gn-sub">R:{pl?.rating||'—'} · {LEVEL_MAP[pl?.rating]||'Unrated'}{pl?.setter==='Setter'?' · Setter':''}</div>
+                                    {(()=>{const ns=gnNoShows[s.name.toLowerCase()];if(!ns||!ns.length||s.host==='Yes')return null;
+                                      const ok=s.paid==='Yes';
+                                      return <div style={{marginTop:6}}><span style={{display:'inline-block',fontSize:12,fontWeight:700,padding:'3px 10px',borderRadius:20,
+                                        background:ok?'#f0fdf4':'#fff1f2',color:ok?'#1f9d55':'#e5383b',border:`1px solid ${ok?'#bbf7d0':'#fecdd3'}`}}>
+                                        {ok?'Missed a game · paid':'Missed a game · pay first'}</span>
+                                        <div className="gn-sub" style={{marginTop:3}}>No-show {ns.map(d=>{const [y,m,dd]=d.split('-');return `${Number(dd)} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m)-1]}`;}).join(', ')}</div></div>;})()}
                                   </div>
                                   {s.type==='Waitlist'?(
                                     <button

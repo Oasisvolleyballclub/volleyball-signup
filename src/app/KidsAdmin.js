@@ -25,6 +25,20 @@ const waLink = (phone, text) => {
   return `https://wa.me/${d}` + (text ? `?text=${encodeURIComponent(text)}` : '');
 };
 const first = s => String(s || '').trim().split(/\s+/)[0] || '';
+// One entry per parent phone (brothers and sisters share one message)
+const recipients = rows => {
+  const m = new Map();
+  for (const r of rows) {
+    const k = String(r.parentPhone || '').replace(/\D/g, '').slice(-9);
+    if (!k) continue;
+    const e = m.get(k) || { key: k, name: r.parentName || '', phone: r.parentPhone, kids: [] };
+    if (!e.name && r.parentName) e.name = r.parentName;
+    if (r.child || r.name) e.kids.push(first(r.child || r.name));
+    m.set(k, e);
+  }
+  return [...m.values()];
+};
+const fill = (text, r) => text.replace(/\{name\}/g, first(r.name) || 'there').replace(/\{child\}/g, r.kids.join(' and ') || 'your child');
 const parentMessage = (n, pl) => `Hi ${first(pl.parentName) || 'there'}, a quick update on ${first(pl.name)} from Oasis Volleyball:\n\n${n.text}\n\nCoach ${n.by}`;
 const SENDABLE = t => t !== 'Parent message';
 const weekOf = iso => add(iso, -((wd(iso) + 6) % 7)); // Monday of that week
@@ -108,6 +122,10 @@ export default function KidsAdmin({ role }) {
   const [inbox, setInbox] = useState(false);    // admin: coach notes waiting to be sent
   const [leads, setLeads] = useState(false);    // admin: families who registered interest on the website
   const [enrol, setEnrol] = useState(null);     // interested family being added to a group: { id, group, plan, day }
+  const [bulk, setBulk] = useState(null);       // message many parents: { title, sub, list: [{ key, name, phone, kids }], text }
+  const [sent, setSent] = useState({});         // bulk: keys already opened in WhatsApp
+  const [leadView, setLeadView] = useState('open'); // interested families filter: open | registered | no | all
+  const [addFam, setAddFam] = useState(null);   // add a family by hand: { child, age, parentName, parentPhone, notes }
   const isAdmin = role === 'admin';
 
   const load = useCallback(async () => {
@@ -266,18 +284,70 @@ export default function KidsAdmin({ role }) {
     );
   }
 
+  // ── Message many parents (admin) ──────────────────────────────
+  if (bulk && isAdmin) {
+    const done = bulk.list.filter(r => sent[bulk.title + r.key]).length;
+    const nums = bulk.list.map(r => { let d = String(r.phone).replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '971' + d.slice(1); return '+' + d; }).join('\n');
+    return (
+      <div className="page pad" style={{ paddingTop: 14 }}>
+        <style>{CSS}</style>
+        <button className="back-btn" style={{ marginLeft: -6 }} onClick={() => setBulk(null)}><Icon n="back" size={20} />Back</button>
+        <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">Message {bulk.title}</div><div className="lsub">{bulk.list.length} parent{bulk.list.length !== 1 ? 's' : ''}{bulk.sub ? ` · ${bulk.sub}` : ''}</div></div>
+        <div className="card" style={{ padding: 14, marginBottom: 12 }}>
+          <textarea className="inp" rows={7} value={bulk.text} onChange={e => setBulk({ ...bulk, text: e.target.value })} />
+          <div className="lsub" style={{ marginTop: 6 }}>{'{name}'} becomes the parent's first name and {'{child}'} the child's name.</div>
+        </div>
+        <div className="lsub" style={{ padding: '0 4px 10px' }}>Tap Send for each parent. WhatsApp opens with the message ready; send it there and come back for the next one.{done ? ` ${done} of ${bulk.list.length} done.` : ''}</div>
+        {bulk.list.map(r => {
+          const ok = sent[bulk.title + r.key];
+          return (
+            <div key={r.key} className="card" style={{ padding: 12, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 10, opacity: ok ? .55 : 1 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>{r.name || r.phone}</div>
+                <div className="lsub">{r.kids.join(', ')}{r.name ? ` · ${r.phone}` : ''}</div>
+              </div>
+              <a className="btn-primary" style={{ width: 'auto', background: ok ? '#8e8e93' : '#1f9d55', minHeight: 40, padding: '0 18px', flexShrink: 0 }} href={waLink(r.phone, fill(bulk.text, r))} target="_blank" rel="noreferrer"
+                onClick={() => setSent(x => ({ ...x, [bulk.title + r.key]: true }))}>{ok ? 'Sent' : 'Send'}</a>
+            </div>
+          );
+        })}
+        <button className="btn-outline" style={{ width: '100%', marginTop: 8 }} onClick={() => { navigator.clipboard?.writeText(nums); alert('Numbers copied. In WhatsApp you can paste them into a new broadcast list or group.'); }}>Copy all numbers</button>
+      </div>
+    );
+  }
+
   // ── Interested families (admin) ──────────────────────────────
   if (leads && isAdmin && !g) {
-    const list = [...(data.interest || [])].sort((a, b) => (a.status === '' ? 0 : 1) - (b.status === '' ? 0 : 1) || b.date.localeCompare(a.date));
+    const all = [...(data.interest || [])].sort((a, b) => (a.status === '' ? 0 : 1) - (b.status === '' ? 0 : 1) || b.date.localeCompare(a.date));
+    const VIEWS = [['open', 'Not joined', x => x.status !== 'Registered' && x.status !== 'Not interested'], ['registered', 'Joined', x => x.status === 'Registered'], ['no', 'Said no', x => x.status === 'Not interested'], ['all', 'All', () => true]];
+    const view = VIEWS.find(v => v[0] === leadView) || VIEWS[0];
+    const list = all.filter(view[2]);
     const groupOf = x => x.group || (Number(x.age) ? (Number(x.age) < 15 ? 'U15' : 'U18') : 'U18');
     const msg = x => `Hi ${String(x.parentName || '').split(' ')[0] || 'there'}, it's Keri from Oasis Volleyball Club. Thank you for your interest in our youth volleyball club${x.child ? ' for ' + x.child.split(' ')[0] : ''}! ${x.group || 'Our'} group trains on Tuesday and Thursday at BISAD from 5 January, and the first session is free. Would ${x.child ? x.child.split(' ')[0] : 'your child'} like to come to a free trial? Just reply here and I'll save a spot 😊`;
     return (
       <div className="page pad" style={{ paddingTop: 14 }}>
         <style>{CSS}</style>
         <button className="back-btn" style={{ marginLeft: -6 }} onClick={() => setLeads(false)}><Icon n="back" size={20} />Kids</button>
-        <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">Interested families</div><div className="lsub">From the website. Message them, then update the status.</div></div>
+        <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">Interested families</div><div className="lsub">Everyone who asked about the club. Keep the ones who have not joined to tell them about new groups.</div></div>
         {errBox}
-        {!list.length && <div className="lsub" style={{ padding: '0 4px' }}>No one yet.</div>}
+        <div className="n-sel" style={{ marginBottom: 10 }}>
+          {VIEWS.map(v => <button key={v[0]} className={`n-btn${leadView === v[0] ? ' on' : ''}`} onClick={() => setLeadView(v[0])}>{v[1]} {all.filter(v[2]).length}</button>)}
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+          {list.length > 0 && <button className="btn-primary" style={{ flex: 1, background: '#1f9d55' }} onClick={() => { setSent({}); setBulk({ title: 'families', sub: view[1], list: recipients(list),
+            text: "Hi {name}, it's Keri from Oasis Volleyball Club. You asked about volleyball for {child} earlier, so I wanted to let you know: " }); window.scrollTo(0, 0); }}><Icon n="chat" size={18} />Message all</button>}
+          <button className="btn-outline" style={{ flex: 1 }} onClick={() => setAddFam(addFam ? null : { child: '', age: '', parentName: '', parentPhone: '', notes: '' })}>Add a family</button>
+        </div>
+        {addFam && (
+          <div className="card" style={{ padding: 14, marginBottom: 12 }}>
+            {[['child', "Child's name"], ['age', 'Age'], ['parentName', "Parent's name"], ['parentPhone', 'Parent WhatsApp'], ['notes', 'Notes (e.g. met at the BISAD event)']].map(([k, l]) => (
+              <div key={k} className="fl" style={{ marginBottom: 8 }}><label>{l}</label><input className="inp" value={addFam[k]} inputMode={k === 'age' ? 'numeric' : k === 'parentPhone' ? 'tel' : undefined} onChange={e => setAddFam({ ...addFam, [k]: e.target.value })} /></div>
+            ))}
+            <button className="btn-primary" style={{ width: '100%' }} disabled={!!busy.addFam}
+              onClick={async () => { if (await act('addFam', { action: 'add_interest', ...addFam })) setAddFam(null); }}>{busy.addFam ? 'Saving…' : 'Save family'}</button>
+          </div>
+        )}
+        {!list.length && <div className="lsub" style={{ padding: '0 4px' }}>No one here.</div>}
         {list.map(x => {
           const link = waLink(x.parentPhone, msg(x));
           return (
@@ -347,13 +417,13 @@ export default function KidsAdmin({ role }) {
             <Icon n="chevron" size={20} />
           </button>
         )}
-        {isAdmin && (data.interest || []).length > 0 && (() => {
-          const fresh = data.interest.filter(x => !x.status).length;
+        {isAdmin && (() => {
+          const fresh = (data.interest || []).filter(x => !x.status).length;
           return (
             <button className="kd-group" style={{ marginBottom: 12 }} onClick={() => { setLeads(true); window.scrollTo(0, 0); }}>
               <span className="kd-gico" style={{ background: '#0d1b5e' }}><Icon n="chat" size={22} stroke={2} /></span>
               <span style={{ flex: 1 }}><span className="kd-gname" style={{ display: 'block' }}>Interested families</span>
-                <span className="kd-gsub" style={{ display: 'block' }}>{data.interest.length} from the website{fresh ? ` · ${fresh} new` : ''}</span></span>
+                <span className="kd-gsub" style={{ display: 'block' }}>{(data.interest || []).filter(x => x.status !== 'Registered').length} not joined yet{fresh ? ` · ${fresh} new` : ''}</span></span>
               <Icon n="chevron" size={20} />
             </button>
           );
@@ -509,6 +579,11 @@ export default function KidsAdmin({ role }) {
         <div className="ltitle" style={{ fontSize: 28 }}>{g.name}</div>
         <div className="lsub">{[g.years, daysLabel(g), g.time].filter(Boolean).join(' · ')}</div>
       </div>
+      {isAdmin && roster.some(p => p.parentPhone) && (
+        <button className="btn-primary" style={{ width: '100%', background: '#1f9d55', marginBottom: 12 }}
+          onClick={() => { setSent({}); setBulk({ title: `${g.name} parents`, sub: g.name, list: recipients(roster), text: `Hi {name}, a message from Oasis Volleyball Club about ${g.name}:\n\n` }); window.scrollTo(0, 0); }}>
+          <Icon n="chat" size={18} />Message all parents ({recipients(roster).length})</button>
+      )}
       <div className="kd-sub">
         <button className={`kd-sb${sub === 'att' ? ' on' : ''}`} onClick={() => setSub('att')}>Roll call</button>
         <button className={`kd-sb${sub === 'players' ? ' on' : ''}`} onClick={() => setSub('players')}>Players</button>
