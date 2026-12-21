@@ -21,6 +21,14 @@ export const BACK_ROW = new Set([1, 5, 6]);
 // Next rotation: everyone moves one zone clockwise (2→1, 3→2 … 1→6)
 export const rotate = lu => [lu[1], lu[2], lu[3], lu[4], lu[5], lu[0]];
 export const rotateBack = lu => [lu[5], lu[0], lu[1], lu[2], lu[3], lu[4]];
+// Social games: a fixed setter keeps her spot (index `fixed`); the other five rotate around her.
+const others = fixed => [0, 1, 2, 3, 4, 5].filter(i => i !== fixed);
+export function rotateFixed(lu, fixed, dir = 1) {
+  if (fixed < 0) return dir < 0 ? rotateBack(lu) : rotate(lu);
+  const idx = others(fixed), c = [...lu];
+  idx.forEach((z, k) => { c[z] = lu[idx[(k + dir + idx.length) % idx.length]]; });
+  return c;
+}
 const parse = d => { try { return d ? JSON.parse(d) : {}; } catch { return {}; } };
 
 // Taps that were undone are ignored everywhere.
@@ -63,13 +71,24 @@ export function guessSkill(st) {
 // Replay a session. Returns the live state (for the court screen), every rally (for rotation and lineup numbers)
 // and the taps with the context they happened in.
 export function replay(events) {
-  const st = { set: 0, us: 0, them: 0, serving: 'us', lineup: [], setter: '', libero: '', liberoFor: [], roles: {}, sets: [], rallyLast: null, started: false };
+  const st = { set: 0, us: 0, them: 0, serving: 'us', lineup: [], setter: '', libero: '', liberoFor: [], roles: {}, sets: [], rallyLast: null, started: false, social: false, fixed: -1, queue: [] };
+  // One rotation forward or back. Social games with extra players: whoever would move into zone 1 sits out
+  // and the next player waiting comes in to serve.
+  const turn = dir => {
+    if (dir > 0) {
+      st.lineup = rotateFixed(st.lineup, st.fixed, 1);
+      if (st.social && st.queue.length) { const out = st.lineup[0]; st.lineup[0] = st.queue.shift(); if (out) st.queue.push(out); }
+    } else {
+      if (st.social && st.queue.length) { const back = st.queue.pop(); const cur = st.lineup[0]; st.lineup[0] = back; if (cur) st.queue.unshift(cur); }
+      st.lineup = rotateFixed(st.lineup, st.fixed, -1);
+    }
+  };
   const rallies = [], taps = [];
   const ctx = () => ({ set: st.set, S: setterZone(st), serving: st.serving, us: st.us, them: st.them, court: onCourt(st), lineupKey: [...st.lineup].sort().join(' · ') + (st.libero ? ` (L: ${st.libero})` : '') });
   const point = (who, e) => {
     if (!st.started) return;
     rallies.push({ ...ctx(), won: who, by: e?.player || '', skill: e?.skill || 'point', result: e?.result || who });
-    if (who === 'us') { st.us++; if (st.serving === 'them') { st.lineup = rotate(st.lineup); st.serving = 'us'; } }
+    if (who === 'us') { st.us++; if (st.serving === 'them') { turn(1); st.serving = 'us'; } }
     else { st.them++; st.serving = 'them'; }
     st.rallyLast = null;
   };
@@ -81,19 +100,23 @@ export function replay(events) {
       st.serving = d.serve === 'them' ? 'them' : 'us';
       st.lineup = (d.lineup || []).slice(0, 6); while (st.lineup.length < 6) st.lineup.push('');
       st.setter = d.setter || ''; st.libero = d.libero || ''; st.liberoFor = d.liberoFor || [];
-      st.roles = lineupRoles(st.lineup, st.setter);
+      st.social = d.mode === 'social';
+      st.fixed = st.social && st.setter ? st.lineup.indexOf(st.setter) : -1;
+      st.queue = st.social && d.rotateIn ? (d.queue || []).filter(n => n && !st.lineup.includes(n)) : [];
+      st.roles = st.social ? (st.setter ? { [st.setter]: 'Setter' } : {}) : lineupRoles(st.lineup, st.setter);
       continue;
     }
     if (e.skill === 'sub') {
       const i = st.lineup.indexOf(d.out);
       if (i >= 0) st.lineup[i] = d.in;
+      const q = st.queue.indexOf(d.in); if (q >= 0) st.queue[q] = d.out;
       if (st.setter === d.out) st.setter = d.in;
       if (st.roles[d.out]) { st.roles[d.in] = st.roles[d.out]; delete st.roles[d.out]; }
       st.liberoFor = st.liberoFor.map(n => (n === d.out ? d.in : n));
       continue;
     }
     if (e.skill === 'libero') { st.libero = d.libero || ''; st.liberoFor = d.liberoFor || []; continue; }
-    if (e.skill === 'rot') { st.lineup = Number(e.result) < 0 ? rotateBack(st.lineup) : rotate(st.lineup); continue; }
+    if (e.skill === 'rot') { turn(Number(e.result) < 0 ? -1 : 1); continue; }
     if (e.skill === 'serving') { st.serving = e.result === 'them' ? 'them' : 'us'; continue; }
     if (e.skill === 'endset') { if (st.started) { st.sets.push({ set: st.set, us: st.us, them: st.them }); st.started = false; } continue; }
     if (e.skill === 'point') { point(e.result === 'them' ? 'them' : 'us', null); continue; }
@@ -172,7 +195,7 @@ export function lineupStats(rallies) {
 // Short WhatsApp summary for one player.
 export function playerReport(st, session) {
   const first = String(st.name).split(' ')[0];
-  const what = session.kind === 'Match' ? `the match${session.title ? ` against ${session.title}` : ''}` : `training${session.title ? ` (${session.title})` : ''}`;
+  const what = session.kind === 'Social' ? `social volleyball${session.title ? ` (${session.title})` : ''}` : session.kind === 'Match' ? `the match${session.title ? ` against ${session.title}` : ''}` : `training${session.title ? ` (${session.title})` : ''}`;
   const lines = [];
   if (st.serve.tries) lines.push(`Serving: ${st.serve.tries - st.serve.errors} of ${st.serve.tries} in${st.serve.aces ? `, ${st.serve.aces} ace${st.serve.aces > 1 ? 's' : ''}` : ''}`);
   if (st.pass.tries) lines.push(`Passing: ${st.pass.avg.toFixed(2)} average from ${st.pass.tries} pass${st.pass.tries > 1 ? 'es' : ''}${st.pass.perfect ? ` (${st.pass.perfect} perfect)` : ''}`);

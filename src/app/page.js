@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import LadiesAdmin from './LadiesAdmin';
+import StatsAdmin from './StatsAdmin';
 import MoneyAdmin from './MoneyAdmin';
 import KidsAdmin from './KidsAdmin';
 import { LoginCard, SetPasswordCard, UserBar, TeamAdmin, tabsForRole } from './StaffAuth';
@@ -15,6 +16,7 @@ const SOCIAL = [
   {key:'teams',   label:'Teams',            icon:'users',    color:'#5b3cc4', sub:'Balance and share teams'},
   {key:'players', label:'Players & levels', icon:'star',     color:'#b86e00', sub:'Ratings, attack, receive, setters'},
   {key:'history', label:'History',          icon:'history',  color:'#636366', sub:'Past games and no-shows'},
+  {key:'sstats',  label:'Stats',            icon:'chart',    color:'#d4537e', sub:'Player stats from games'},
 ];
 const SOCIAL_KEYS = SOCIAL.map(x=>x.key);
 const AREAS = [
@@ -23,7 +25,7 @@ const AREAS = [
   {key:'kids',   label:'Kids',         short:'Kids',   icon:'youth',  color:'#0a9e91', sub:'BISAD groups, attendance, parents'},
   {key:'money',  label:'Money',        short:'Money',  icon:'wallet', color:'#1f9d55', sub:'Finances, admin only'},
 ];
-const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', ladies:'Ladies training', kids:'Kids', money:'Money', team:'Logins'};
+const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', sstats:'Stats', ladies:'Ladies training', kids:'Kids', money:'Money', team:'Logins'};
 
 const WA_GROUP    = 'https://chat.whatsapp.com/GD7I8r3fnTNLAEN6s6q2b7';
 const AANI_NUM    = '+971501986469';
@@ -1217,7 +1219,7 @@ export default function App() {
                 )}
                 <div className="sec" style={{marginTop:28}}>More</div>
                 <div className="glist">
-                  {SOCIAL.filter(t=>['players','history'].includes(t.key)&&tabsFor.includes(t.key)).map(t=>(
+                  {SOCIAL.filter(t=>['sstats','players','history'].includes(t.key)&&tabsFor.includes(t.key)).map(t=>(
                     <button key={t.key} className="grow" onClick={()=>goSection(t.key)}>
                       <span className="gi" style={{background:t.color}}><Icon n={t.icon} size={17} stroke={2}/></span>
                       <span className="gt">{t.label}<span style={{display:'block',fontSize:13,color:'#6e6e73',marginTop:1}}>{t.key==='players'?`${players.length} players · ratings and setters`:t.sub}</span></span>
@@ -1287,6 +1289,9 @@ export default function App() {
 
             {/* ── LADIES TRAINING ── */}
             {av==='ladies'&&tabsFor.includes('ladies')&&<LadiesAdmin role={me.role}/>}
+
+            {/* ── SOCIAL GAME STATS ── */}
+            {av==='sstats'&&tabsFor.includes('sstats')&&<StatsAdmin role={me.role} group="social"/>}
 
             {/* ── MONEY (admin) ── */}
             {av==='money'&&tabsFor.includes('money')&&<MoneyAdmin/>}

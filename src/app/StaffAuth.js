@@ -4,15 +4,15 @@ import { useState, useEffect } from 'react';
 
 // Must match ROLES in src/lib/auth.js (the server enforces it; this only decides which tabs show)
 export const ROLE_TABS = {
-  admin:  ['setup', 'night', 'teams', 'players', 'history', 'ladies', 'kids', 'money', 'team'],
-  host:   ['setup', 'night', 'teams', 'players'],
+  admin:  ['setup', 'night', 'teams', 'players', 'history', 'sstats', 'ladies', 'kids', 'money', 'team'],
+  host:   ['setup', 'night', 'teams', 'players', 'sstats'],
   ladies: ['ladies'],
   kids:   ['kids'],
   coach:  ['ladies', 'kids'],   // older logins
 };
 const ROLE_INFO = {
   admin:  { label: 'Admin', what: 'Everything, including money and logins' },
-  host:   { label: 'Host',  what: 'Social games: sessions, tonight, teams, players' },
+  host:   { label: 'Host',  what: 'Social games: sessions, tonight, teams, players, stats' },
   ladies: { label: 'Ladies team coach', what: 'Ladies roll call and stats, no money' },
   kids:   { label: 'Kids coach', what: 'Kids groups: attendance, players, notes, no fees' },
 };

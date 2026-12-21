@@ -17,6 +17,7 @@ const P = {
   plus: <path d="M12 5v14M5 12h14"/>,
   sessions: <><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 14.5h3"/></>,
   tonight: <><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3h6v1.5M8.5 11.5l2 2 4-4M8.5 17h7"/></>,
+  chart: <><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6.5" rx="1"/><rect x="10.5" y="6" width="3" height="11.5" rx="1"/><rect x="15.5" y="9" width="3" height="8.5" rx="1"/></>,
   ball: <><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5c2.5 2.5 3.3 6 2.4 9.6M20.4 13.2c-3.3 1-6.8.4-9.6-1.8M5.3 17.3c.3-3.6 2.3-6.5 5.5-8"/></>,
   wallet: <><rect x="3.5" y="6" width="17" height="13.5" rx="3"/><path d="M3.5 10h17M15.5 15h2"/></>,
   more: <><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></>,

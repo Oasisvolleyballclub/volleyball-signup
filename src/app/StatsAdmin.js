@@ -109,8 +109,14 @@ button.card{border:none;font:inherit;color:inherit;}
 }
 `;
 
-export default function StatsAdmin({ role }) {
-  const isAdmin = role === 'admin';
+// Short label on the court dot: shirt number, else first two letters, or initials for a nickname ("Red shirt B" → RSB)
+const initials = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w.slice(0, 3).map(x => x[0]).join('').toUpperCase() : (w[0] || '?').slice(0, 2); };
+const titleOf = s => s.kind === 'Social' ? `${s.title || 'Social game'}` : s.kind === 'Match' ? `vs ${s.title || 'opponent'}` : `Practice${s.title ? ` · ${s.title}` : ''}`;
+
+export default function StatsAdmin({ role, group = 'ladies' }) {
+  const isAdmin = String(role || '').split(',').includes('admin');
+  const social = group === 'social';
+  const PKEY = PENDING_KEY + (social ? '-social' : '');
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [view, setView] = useState({ name: 'home' });
@@ -120,7 +126,7 @@ export default function StatsAdmin({ role }) {
   const flushing = useRef(false);
 
   const call = async (method, body) => {
-    const res = await fetch('/api/stats', method === 'GET' ? { cache: 'no-store' } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await fetch(`/api/stats?group=${group}`, method === 'GET' ? { cache: 'no-store' } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, group }) });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error || 'Something went wrong');
     return d;
@@ -128,13 +134,13 @@ export default function StatsAdmin({ role }) {
   const load = useCallback(async () => { try { setData(await call('GET')); setErr(''); } catch (e) { setErr(e.message); } }, []);
   useEffect(() => {
     load();
-    try { const p = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]'); if (p.length) setMine(p.map(e => ({ ...e, saved: false }))); } catch {}
+    try { const p = JSON.parse(localStorage.getItem(PKEY) || '[]'); if (p.length) setMine(p.map(e => ({ ...e, saved: false }))); } catch {}
   }, [load]);
 
   // Save taps in small batches; keep unsaved ones on the phone so nothing is lost if the signal drops.
   useEffect(() => {
     const pending = mine.filter(e => !e.saved);
-    try { localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch {}
+    try { localStorage.setItem(PKEY, JSON.stringify(pending)); } catch {}
     if (!pending.length) { setSync(s => (s ? 'Saved' : '')); return; }
     setSync('Saving…');
     const t = setTimeout(async () => {
@@ -158,7 +164,8 @@ export default function StatsAdmin({ role }) {
   }, [data, mine]);
   const evFor = id => events.filter(e => e.sessionId === id);
   const pos = useMemo(() => new Map((data?.players || []).map(p => [p.name, p])), [data]);
-  const label = n => { const p = pos.get(n); return p?.number ? p.number : (first(n).slice(0, 2) || '?'); };
+  const label = n => { const p = pos.get(n); return p?.number ? p.number : social ? initials(n) : (first(n).slice(0, 2) || '?'); };
+  const post = async (body, then) => { try { const d = await call('POST', body); setMine(m => m.filter(e => !e.saved)); setData(d); then && then(d); return d; } catch (e) { setErr(e.message); } };
 
   const add = (sessionId, list) => {
     const at = new Date().toISOString();
@@ -191,23 +198,25 @@ export default function StatsAdmin({ role }) {
   if (view.name === 'home') {
     const live = sessions.filter(s => s.status === 'Live');
     return wrap(<>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-        <button className="btn-primary" style={{ flex: 1 }} onClick={() => go('new', { kind: 'Match' })}>Start a match</button>
-        <button className="btn-primary btn-teal" style={{ flex: 1 }} onClick={() => go('new', { kind: 'Practice' })}>Start practice</button>
-      </div>
+      {social
+        ? <button className="btn-primary" style={{ marginBottom: 12 }} onClick={() => go('new', { kind: 'Social' })}>Take stats for a team</button>
+        : <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+          <button className="btn-primary" style={{ flex: 1 }} onClick={() => go('new', { kind: 'Match' })}>Start a match</button>
+          <button className="btn-primary btn-teal" style={{ flex: 1 }} onClick={() => go('new', { kind: 'Practice' })}>Start practice</button>
+        </div>}
       {live.map(s => (
         <button key={s.id} className="card" style={{ width: '100%', textAlign: 'left', border: '2px solid #1f9d55', display: 'block' }} onClick={() => go(s.kind === 'Practice' ? 'practice' : 'court', { id: s.id })}>
           <div style={{ fontWeight: 700, color: '#1f9d55', fontSize: 13 }}>IN PROGRESS · TAP TO CONTINUE</div>
-          <div style={{ fontSize: 18, fontWeight: 700, marginTop: 2 }}>{s.kind === 'Match' ? `vs ${s.title || 'opponent'}` : `Practice${s.title ? ` · ${s.title}` : ''}`}</div>
+          <div style={{ fontSize: 18, fontWeight: 700, marginTop: 2 }}>{titleOf(s)}</div>
           <div className="lsub">{fmt(s.date)}</div>
         </button>
       ))}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button className="btn-outline" style={{ flex: 1, minHeight: 52 }} onClick={() => go('analysis')}>Team analysis</button>
-        <button className="btn-outline" style={{ flex: 1, minHeight: 52 }} onClick={() => go('team')}>Team list</button>
+        <button className="btn-outline" style={{ flex: 1, minHeight: 52 }} onClick={() => go('analysis')}>{social ? 'All players' : 'Team analysis'}</button>
+        {!social && <button className="btn-outline" style={{ flex: 1, minHeight: 52 }} onClick={() => go('team')}>Team list</button>}
       </div>
-      <div className="st-h">Past matches and practices</div>
-      {!sessions.filter(s => s.status !== 'Live').length && <div className="lsub" style={{ padding: '0 4px' }}>Nothing yet. Start a match or practice above.</div>}
+      <div className="st-h">{social ? 'Past games' : 'Past matches and practices'}</div>
+      {!sessions.filter(s => s.status !== 'Live').length && <div className="lsub" style={{ padding: '0 4px' }}>{social ? 'Nothing yet. Tap “Take stats for a team” to start.' : 'Nothing yet. Start a match or practice above.'}</div>}
       {sessions.filter(s => s.status !== 'Live').map(s => {
         const { state } = replay(evFor(s.id));
         const sets = state.sets.length ? state.sets : [];
@@ -215,10 +224,10 @@ export default function StatsAdmin({ role }) {
         return (
           <button key={s.id} className="card" style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, padding: 14, marginBottom: 8 }} onClick={() => go('report', { id: s.id })}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 700 }}>{s.kind === 'Match' ? `vs ${s.title || 'opponent'}` : `Practice${s.title ? ` · ${s.title}` : ''}`}</div>
+              <div style={{ fontWeight: 700 }}>{titleOf(s)}</div>
               <div className="lsub">{fmt(s.date)}{sets.length ? ` · ${sets.map(x => `${x.us}–${x.them}`).join(', ')}` : ''}</div>
             </div>
-            {s.kind === 'Match' && sets.length > 0 && <span style={{ fontWeight: 800, color: w > l ? '#1f9d55' : w < l ? '#e5383b' : '#6e6e73' }}>{w}–{l}</span>}
+            {s.kind !== 'Practice' && sets.length > 0 && <span style={{ fontWeight: 800, color: w > l ? '#1f9d55' : w < l ? '#e5383b' : '#6e6e73' }}>{w}–{l}</span>}
             <Icon n="chevron" size={18} />
           </button>
         );
@@ -227,6 +236,8 @@ export default function StatsAdmin({ role }) {
   }
 
   // ── New match / practice: who is here ───────────────────────
+  if (view.name === 'new' && social) return <NewSocial data={data} wrap={wrap} Back={Back}
+    onStart={body => post({ action: 'new_session', ...body }, d => go('setup', { id: d.session.id }))} />;
   if (view.name === 'new') return <NewSession data={data} kind={view.kind} wrap={wrap} Back={Back} label={label}
     onStart={async (body) => { try { const d = await call('POST', { action: 'new_session', ...body }); setData(d); go(body.kind === 'Practice' ? 'practice' : 'setup', { id: d.session.id }); } catch (e) { setErr(e.message); } }} />;
 
@@ -248,11 +259,13 @@ export default function StatsAdmin({ role }) {
   }
 
   // ── Set up a set: lineup on the court, setter, libero, serve ─
-  if (view.name === 'setup') return <SetSetup data={data} sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} label={label} wrap={wrap} Back={Back}
+  // Someone new turns up mid-game (a name or a nickname)
+  const addPlayer = n => { n = String(n || '').trim(); if (!n || sessPlayers.includes(n)) return; post({ action: 'update_session', id: sess.id, lineup: [...sessPlayers, n] }); };
+  if (view.name === 'setup') return <SetSetup data={data} sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} label={label} wrap={wrap} Back={Back} social={social} addPlayer={addPlayer}
     onStart={setup => { add(sess.id, [{ skill: 'setstart', data: setup, noUndo: true }]); go('court', { id: sess.id }); }} />;
 
   // ── Live court ───────────────────────────────────────────────
-  if (view.name === 'court') return <Court sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} label={label} wrap={wrap} Back={Back} sync={sync}
+  if (view.name === 'court') return <Court sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} label={label} wrap={wrap} Back={Back} sync={sync} social={social} addPlayer={addPlayer}
     add={list => add(sess.id, list)} undo={() => undo(sess.id)} go={go}
     finish={async () => { try { setData(await call('POST', { action: 'update_session', id: sess.id, status: 'Done' })); go('report', { id: sess.id }); } catch (e) { setErr(e.message); } }} />;
 
@@ -260,19 +273,67 @@ export default function StatsAdmin({ role }) {
   if (view.name === 'drills') return <Drills sess={sess} events={evFor(sess.id)} players={sessPlayers} wrap={wrap} Back={Back} sync={sync} add={list => add(sess.id, list)} undo={() => undo(sess.id)} />;
 
   // ── Report for one match / practice ─────────────────────────
-  if (view.name === 'report') return <Report sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} isAdmin={isAdmin} wrap={wrap} Back={Back} go={go}
+  if (view.name === 'report') return <Report sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} isAdmin={isAdmin} wrap={wrap} Back={Back} go={go} social={social} known={data.players}
+    delSet={n => post({ action: 'delete_set', id: sess.id, set: n })}
+    rename={(from, to) => post({ action: 'rename_player', id: sess.id, from, to })}
     reopen={async () => { try { setData(await call('POST', { action: 'update_session', id: sess.id, status: 'Live' })); go(sess.kind === 'Practice' ? 'practice' : 'court', { id: sess.id }); } catch (e) { setErr(e.message); } }}
-    remove={async () => { if (!confirm('Delete this session and all its stats?')) return; try { setData(await call('POST', { action: 'delete_session', id: sess.id })); go('home'); } catch (e) { setErr(e.message); } }} />;
+    remove={async () => { if (!confirm(social ? 'Delete this game and all its stats?' : 'Delete this session and all its stats?')) return; try { setData(await call('POST', { action: 'delete_session', id: sess.id })); go('home'); } catch (e) { setErr(e.message); } }} />;
 
   // ── Team analysis ────────────────────────────────────────────
-  if (view.name === 'analysis') return <Analysis data={data} events={events} pos={pos} wrap={wrap} Back={Back} go={go} />;
-  if (view.name === 'player') return <PlayerPage name={view.player} data={data} events={events} pos={pos} wrap={wrap} Back={Back} go={go} />;
+  if (view.name === 'analysis') return social ? <SocialPlayers data={data} events={events} wrap={wrap} Back={Back} go={go} /> : <Analysis data={data} events={events} pos={pos} wrap={wrap} Back={Back} go={go} />;
+  if (view.name === 'player') return <PlayerPage name={view.player} data={data} events={events} pos={pos} wrap={wrap} Back={Back} go={go} social={social} />;
 
   // ── Team list ────────────────────────────────────────────────
   if (view.name === 'team') return <TeamList data={data} isAdmin={isAdmin} wrap={wrap} Back={Back}
     save={async p => { try { setData(await call('POST', { action: 'save_player', ...p })); return true; } catch (e) { setErr(e.message); return false; } }} />;
 
   return wrap(<Back />);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Social games: pick a team from the night (or anyone), and add nicknames for people you don't know yet
+function NewSocial({ data, wrap, Back, onStart }) {
+  const [date, setDate] = useState(data.today);
+  const [title, setTitle] = useState('');
+  const [sel, setSel] = useState([]);
+  const [teams, setTeams] = useState(null);
+  const [q, setQ] = useState('');
+  const [nick, setNick] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setTeams(null);
+    fetch('/api/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'load_teams', date }) })
+      .then(r => r.json()).then(d => setTeams(d.teams || [])).catch(() => setTeams([]));
+  }, [date]);
+  const toggle = n => setSel(s => (s.includes(n) ? s.filter(x => x !== n) : [...s, n]));
+  const addNick = () => { const n = nick.trim(); if (n && !sel.includes(n)) setSel(s => [...s, n]); setNick(''); };
+  const found = q.trim().length >= 2 ? data.players.filter(p => p.name.toLowerCase().includes(q.trim().toLowerCase()) && !sel.includes(p.name)).slice(0, 12) : [];
+  return wrap(<>
+    <Back />
+    <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">Social game stats</div><div className="lsub">Choose one team. To do both teams, use a second phone.</div></div>
+    <div className="fl" style={{ marginBottom: 10 }}><label>Date</label><input className="inp" type="date" value={date} onChange={e => setDate(e.target.value)} /></div>
+    {teams && teams.length > 0 && <>
+      <div className="st-h">Teams that night</div>
+      <div className="st-chips">{teams.map(tm => <button key={tm.color} className={`st-chip${title === tm.color ? ' on' : ''}`} onClick={() => { setTitle(tm.color); setSel(tm.players.map(p => p.name)); }}>{tm.color} · {tm.players.length}</button>)}</div>
+    </>}
+    <div className="fl" style={{ marginBottom: 10 }}><label>Team name</label><input className="inp" value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Blue" /></div>
+    <div className="st-h">Players ({sel.length})</div>
+    <div className="st-chips">
+      {sel.map(n => <button key={n} className="st-chip on" onClick={() => toggle(n)}>{n} ✕</button>)}
+      {!sel.length && <span className="lsub">Pick a team above, or add players below.</span>}
+    </div>
+    <div className="fl" style={{ marginBottom: 6 }}><label>Find a player</label><input className="inp" value={q} onChange={e => setQ(e.target.value)} placeholder="Type a name" /></div>
+    {found.length > 0 && <div className="st-chips">{found.map(p => <button key={p.name} className="st-chip" onClick={() => { toggle(p.name); setQ(''); }}>{p.name}</button>)}</div>}
+    <div className="fl" style={{ marginBottom: 6 }}><label>Don't know their name? Add a nickname</label>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input className="inp" value={nick} onChange={e => setNick(e.target.value)} onKeyDown={e => e.key === 'Enter' && addNick()} placeholder="e.g. Red shirt B" />
+        <button className="btn-outline" onClick={addNick}>Add</button>
+      </div>
+    </div>
+    <div className="lsub" style={{ margin: '0 4px 16px', fontSize: 13 }}>You can change a nickname to the real name later, from the game's stats.</div>
+    <button className="btn-primary" disabled={busy || sel.length < 4} onClick={async () => { setBusy(true); await onStart({ kind: 'Social', title: title.trim(), date, lineup: sel }); setBusy(false); }}>
+      {busy ? 'Starting…' : sel.length < 4 ? 'Choose at least 4 players' : 'Next: who is where'}</button>
+  </>);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -303,21 +364,23 @@ function NewSession({ data, kind, wrap, Back, onStart, label }) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart }) {
+function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, social, addPlayer }) {
   // Start from the previous set's starting lineup
   const prev = useMemo(() => { const s = [...events].reverse().find(e => e.skill === 'setstart'); try { return s ? JSON.parse(s.data) : null; } catch { return null; } }, [events]);
   const { state } = replay(events);
-  const [lu, setLu] = useState(prev?.lineup?.length === 6 && prev.lineup.every(n => players.includes(n)) ? prev.lineup : ['', '', '', '', '', '']);
+  const [lu, setLu] = useState(prev?.lineup?.length === 6 && prev.lineup.every(n => !n || players.includes(n)) ? prev.lineup : ['', '', '', '', '', '']);
   const [zone, setZone] = useState(null);
   const [setter, setSetter] = useState(prev?.setter || '');
-  const [libero, setLibero] = useState(prev?.libero || players.find(n => pos.get(n)?.position === 'Libero') || '');
+  const [libero, setLibero] = useState(social ? '' : prev?.libero || players.find(n => pos.get(n)?.position === 'Libero') || '');
+  const [rotateIn, setRotateIn] = useState(prev ? prev.rotateIn !== false : true);
+  const [nick, setNick] = useState('');
   const [libFor, setLibFor] = useState(prev?.liberoFor || null);
   const [serve, setServe] = useState(prev ? (prev.serve === 'us' ? 'them' : 'us') : 'us');
   const [drag, setDrag] = useState(null);       // { name, from, x, y } while a player is being dragged
   const placed = new Set(lu.filter(Boolean));
   const bench = players.filter(n => !placed.has(n) && n !== libero);
-  const setterNow = setter && lu.includes(setter) ? setter : lu.find(n => pos.get(n)?.position === 'Setter') || '';
-  const setupRoles = lineupRoles(lu, setter && lu.includes(setter) ? setter : lu.find(n => pos.get(n)?.position === 'Setter') || '');
+  const setterNow = setter && lu.includes(setter) ? setter : social ? '' : lu.find(n => pos.get(n)?.position === 'Setter') || '';
+  const setupRoles = social ? {} : lineupRoles(lu, setterNow);
   const libTargets = libFor ? libFor.filter(n => lu.includes(n)) : lu.filter(n => setupRoles[n] === 'Middle');
   const S = setterNow ? lu.indexOf(setterNow) + 1 : null;
 
@@ -370,11 +433,14 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart }) {
     window.addEventListener('pointercancel', up);
   };
 
-  const ready = lu.every(Boolean) && setterNow;
+  const setterInOne = social && setterNow && lu[0] === setterNow;
+  const ready = social ? lu.filter(Boolean).length >= 4 && !setterInOne : lu.every(Boolean) && setterNow;
   const setNo = (state.started ? state.set : state.set + 1) || 1;
+  const addNick = () => { const n = nick.trim(); if (n) addPlayer(n); setNick(''); };
   return wrap(<>
     <Back to={sess.kind === 'Practice' ? 'practice' : 'home'} extra={{ id: sess.id }} text={sess.kind === 'Practice' ? 'Practice' : 'Stats'} />
-    <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">{sess.kind === 'Match' ? `Set ${setNo}` : `Scrimmage game ${setNo}`}</div><div className="lsub">Drag players onto the court, or tap a spot and then a name. Zone 1 serves first. In serving order after the setter: outside, middle, opposite, outside, middle.</div></div>
+    <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">{social ? `${sess.title ? sess.title + ' · ' : ''}Game ${setNo}` : sess.kind === 'Match' ? `Set ${setNo}` : `Scrimmage game ${setNo}`}</div>
+      <div className="lsub">{social ? 'Drag players onto the court, or tap a spot and then a name. Zone 1 serves first.' : 'Drag players onto the court, or tap a spot and then a name. Zone 1 serves first. In serving order after the setter: outside, middle, opposite, outside, middle.'}</div></div>
     <div className="st-live"><div className="st-left">
     <div className="st-court">
       <div className="st-net" />
@@ -397,9 +463,31 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart }) {
       {zone !== null && lu[zone] && <button className="st-chip" style={{ color: '#e5383b' }} onClick={() => setLu(l => { const c = [...l]; c[zone] = ''; return c; })}>Clear spot</button>}
       {!bench.length && <span className="lsub">Everyone is on the court.</span>}
     </div>
+    {social && <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+      <input className="inp" value={nick} onChange={e => setNick(e.target.value)} onKeyDown={e => e.key === 'Enter' && addNick()} placeholder="Add a player or nickname, e.g. Red shirt B" />
+      <button className="btn-outline" onClick={addNick}>Add</button>
+    </div>}
+    {social && bench.length > 0 && <>
+      <div className="st-h">Extra players</div>
+      <div className="n-sel">
+        <button className={`n-btn${rotateIn ? ' on' : ''}`} onClick={() => setRotateIn(true)}>Rotate in to serve</button>
+        <button className={`n-btn${!rotateIn ? ' on' : ''}`} onClick={() => setRotateIn(false)}>I'll sub them</button>
+      </div>
+      {rotateIn && <div className="lsub" style={{ margin: '-4px 4px 10px', fontSize: 13 }}>On each rotation the next bench player comes in at zone 1 to serve, and the player who would have served sits out. Order: {bench.map(first).join(', ')}.</div>}
+    </>}
     {drag && <div className="st-ghost" style={{ left: drag.x, top: drag.y }}><span className="st-dot">{label(drag.name)}</span></div>}
+    {social ? <>
+      <div className="st-h">Fixed setter</div>
+      <div className="st-chips">
+        <button className={`st-chip${!setterNow ? ' on' : ''}`} onClick={() => setSetter('')}>No fixed setter</button>
+        {lu.filter(Boolean).map(n => <button key={n} className={`st-chip${setterNow === n ? ' on' : ''}`} onClick={() => setSetter(n)}>{n}</button>)}
+      </div>
+      {setterNow && <div className="lsub" style={{ margin: '-4px 4px 10px', fontSize: 13, color: setterInOne ? '#e5383b' : undefined }}>{setterInOne ? 'The fixed setter doesn\'t serve, so move her out of zone 1.' : `${setterNow} stays in zone ${lu.indexOf(setterNow) + 1} and doesn't rotate or serve. Everyone else rotates around her.`}</div>}
+    </> : <>
     <div className="st-h">Setter {S ? `· this is S${S}` : ''}</div>
     <div className="st-chips">{lu.filter(Boolean).map(n => <button key={n} className={`st-chip${setterNow === n ? ' on' : ''}`} onClick={() => setSetter(n)}>{first(n)}</button>)}</div>
+    </>}
+    {!social && <>
     <div className="st-h">Libero</div>
     <div className="st-chips">
       <button className={`st-chip teal${!libero ? ' on' : ''}`} onClick={() => setLibero('')}>No libero</button>
@@ -409,31 +497,36 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart }) {
       <div className="lsub" style={{ margin: '-4px 4px 8px' }}>{first(libero)} comes in for these players in the back row:</div>
       <div className="st-chips">{lu.filter(Boolean).map(n => <button key={n} className={`st-chip teal${libTargets.includes(n) ? ' on' : ''}`} onClick={() => setLibFor(libTargets.includes(n) ? libTargets.filter(x => x !== n) : [...libTargets, n])}>{first(n)}</button>)}</div>
     </>}
+    </>}
     <div className="st-h">Who serves first?</div>
     <div className="n-sel">
       <button className={`n-btn${serve === 'us' ? ' on' : ''}`} onClick={() => setServe('us')}>We serve</button>
       <button className={`n-btn${serve === 'them' ? ' on' : ''}`} onClick={() => setServe('them')}>They serve</button>
     </div>
-    <button className="btn-primary" disabled={!ready} style={{ marginTop: 4 }} onClick={() => onStart({ lineup: lu, setter: setterNow, libero, liberoFor: libero ? libTargets : [], serve })}>
-      {ready ? `Start ${sess.kind === 'Match' ? 'set' : 'game'} ${setNo}` : !lu.every(Boolean) ? 'Place all 6 players' : 'Choose the setter'}</button>
+    <button className="btn-primary" disabled={!ready} style={{ marginTop: 4 }} onClick={() => onStart(social
+      ? { mode: 'social', lineup: lu, setter: setterNow, serve, rotateIn, queue: bench }
+      : { lineup: lu, setter: setterNow, libero, liberoFor: libero ? libTargets : [], serve })}>
+      {ready ? `Start ${sess.kind === 'Match' ? 'set' : 'game'} ${setNo}` : social ? (setterInOne ? 'Move the setter out of zone 1' : 'Place at least 4 players') : !lu.every(Boolean) ? 'Place all 6 players' : 'Choose the setter'}</button>
     </div></div>
   </>);
 }
 
 // ═══════════════════════════════════════════════════════════════
-function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, finish, sync }) {
+function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, finish, sync, social, addPlayer }) {
   const { state, taps } = useMemo(() => replay(events), [events]);
   const [sel, setSel] = useState(null);           // player picked on the court
   const [panel, setPanel] = useState(null);       // 'sub' | 'libero'
   const [subOut, setSubOut] = useState(null);
-  const [order, setOrder] = useState(false);      // false = playing positions, true = rotation order
+  const [order, setOrder] = useState(!!social);   // false = playing positions, true = rotation order (social: always)
+  const [nick, setNick] = useState('');
+  const nm = n => (social && (!pos.get(n) || pos.get(n).nick) ? n : first(n));
   useEffect(() => { setSel(null); }, [events.length]);
   if (!state.started) return wrap(<>
     <Back />
-    <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">{sess.kind === 'Match' ? `vs ${sess.title || 'opponent'}` : 'Scrimmage'}</div>
+    <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">{social ? titleOf(sess) : sess.kind === 'Match' ? `vs ${sess.title || 'opponent'}` : 'Scrimmage'}</div>
       <div className="lsub">{state.sets.length ? state.sets.map((x, i) => `Set ${i + 1}: ${x.us}–${x.them}`).join(' · ') : 'No sets yet'}</div></div>
     <button className="btn-primary" style={{ marginBottom: 10 }} onClick={() => go('setup', { id: sess.id })}>Start {sess.kind === 'Match' ? 'set' : 'game'} {state.set + 1}</button>
-    <button className="btn-outline" style={{ width: '100%' }} onClick={finish}>{sess.kind === 'Match' ? 'Finish match' : 'Done with scrimmage'}</button>
+    <button className="btn-outline" style={{ width: '100%' }} onClick={finish}>{social ? 'Finish and see the stats' : sess.kind === 'Match' ? 'Finish match' : 'Done with scrimmage'}</button>
   </>);
 
   const roleOf = n => (n === state.libero ? 'Libero' : state.roles[n] || pos.get(n)?.position || '');
@@ -458,8 +551,8 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
     <div className="st-score">
       <div style={{ textAlign: 'center' }}><div className="st-scl">Us{state.serving === 'us' && <span className="st-srv" />}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><button className="st-minus" aria-label="Take a point off us" onClick={() => state.us && add([{ skill: 'adj', result: 'us' }])}>−</button><div className="st-sc">{state.us}</div></div></div>
-      <div style={{ textAlign: 'center' }}><div className="st-scl">Set {state.set}</div><div style={{ fontSize: 20, fontWeight: 800, color: '#0d1b5e', marginTop: 6 }}>S{state.S || '?'}</div></div>
-      <div style={{ textAlign: 'center' }}><div className="st-scl">{(sess.title || 'Them').slice(0, 10)}{state.serving === 'them' && <span className="st-srv" />}</div>
+      <div style={{ textAlign: 'center' }}><div className="st-scl">{social ? 'Game' : 'Set'} {state.set}</div>{!social && <div style={{ fontSize: 20, fontWeight: 800, color: '#0d1b5e', marginTop: 6 }}>S{state.S || '?'}</div>}</div>
+      <div style={{ textAlign: 'center' }}><div className="st-scl">{social ? 'Them' : (sess.title || 'Them').slice(0, 10)}{state.serving === 'them' && <span className="st-srv" />}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><div className="st-sc">{state.them}</div><button className="st-minus" aria-label="Take a point off them" onClick={() => state.them && add([{ skill: 'adj', result: 'them' }])}>−</button></div></div>
     </div>
     <div className="st-court">
@@ -470,16 +563,18 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
           const lib = n && n === state.libero;
           return <button key={z} className={`st-spot${lib ? ' lib' : ''}${sel === n ? ' sel' : ''}`} style={{ gridColumn: c + 1, gridRow: r + 1 }}
             onClick={() => { if (panel === 'sub') { setSubOut(state.lineup[rot - 1]); return; } setSel(sel === n ? null : n); }}>
-            <span className="st-dot">{label(n)}{n === state.setter && <span className="st-badge s">S</span>}{rot === 1 && state.serving === 'us' && <span className="st-badge">SERVE</span>}
+            <span className="st-dot">{n ? label(n) : ''}{n && n === state.setter && <span className="st-badge s">S</span>}{rot === 1 && state.serving === 'us' && <span className="st-badge">SERVE</span>}
               {!order && <span className="st-rot">{rot}</span>}</span>
-            <span className="st-nm">{first(n)}{roleOf(n) && <span className="st-role"> {ROLE_SHORT[roleOf(n)] || ''}</span>}</span>
+            <span className="st-nm">{nm(n)}{!social && roleOf(n) && <span className="st-role"> {ROLE_SHORT[roleOf(n)] || ''}</span>}</span>
           </button>;
         })}
       </div>
     </div>
     <div className="st-rotbar">
       <button className="st-mb" onClick={() => add([{ skill: 'rot', result: '-1' }])}>↺ Back</button>
-      <button className="st-mb" style={{ flex: 1 }} onClick={() => setOrder(o => !o)}>{order ? 'Show playing positions' : 'Show rotation order'}</button>
+      {social
+        ? <div className="lsub" style={{ flex: 1, textAlign: 'center', fontSize: 13, margin: 0 }}>{state.queue.length ? `Next in: ${state.queue.slice(0, 2).map(nm).join(', ')}` : state.setter ? `${nm(state.setter)} stays as setter` : ''}</div>
+        : <button className="st-mb" style={{ flex: 1 }} onClick={() => setOrder(o => !o)}>{order ? 'Show playing positions' : 'Show rotation order'}</button>}
       <button className="st-mb on" onClick={() => add([{ skill: 'rot', result: '1' }])}>Rotate ↻</button>
     </div>
 
@@ -488,6 +583,10 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
       <div className="card" style={{ padding: 14 }}>
         <div style={{ fontWeight: 700, marginBottom: 8 }}>{subOut ? `${first(subOut)} out. Who comes in?` : 'Tap the player coming off on the court'}</div>
         {subOut && <div className="st-chips">{players.filter(n => !state.lineup.includes(n) && n !== state.libero).map(n => <button key={n} className="st-chip" onClick={() => { add([{ skill: 'sub', data: { out: subOut, in: n } }]); setPanel(null); setSubOut(null); }}>{n}</button>)}</div>}
+        {subOut && social && <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+          <input className="inp" value={nick} onChange={e => setNick(e.target.value)} placeholder="Someone new, e.g. Red shirt B" />
+          <button className="btn-outline" onClick={() => { const n = nick.trim(); if (n) addPlayer(n); setNick(''); }}>Add</button>
+        </div>}
         <button className="btn-outline" style={{ width: '100%' }} onClick={() => { setPanel(null); setSubOut(null); }}>Cancel</button>
       </div>
     )}
@@ -505,7 +604,7 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
             </div>
           ))}
         </div>
-      ) : <div className="lsub" style={{ textAlign: 'center', margin: '2px 0 10px' }}>Tap the player, then what she did</div>}
+      ) : <div className="lsub" style={{ textAlign: 'center', margin: '2px 0 10px' }}>Tap the player, then what {social ? 'they' : 'she'} did</div>}
       <div className="st-pts">
         <button className="st-pb" style={{ background: '#e8f7ee', color: '#1f9d55' }} onClick={() => add([{ skill: 'point', result: 'us' }])}>+1 Us<div style={{ fontSize: 11, fontWeight: 600 }}>their error</div></button>
         <button className="st-pb" style={{ background: '#fdecec', color: '#e5383b' }} onClick={() => add([{ skill: 'point', result: 'them' }])}>+1 Them<div style={{ fontSize: 11, fontWeight: 600 }}>their point</div></button>
@@ -513,9 +612,9 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
       </div>
       <div className="st-more">
         <button className="st-mb" onClick={() => setPanel('sub')}>Sub</button>
-        <button className="st-mb" onClick={() => setPanel('libero')}>Libero</button>
+        {!social && <button className="st-mb" onClick={() => setPanel('libero')}>Libero</button>}
         <button className="st-mb" onClick={() => add([{ skill: 'serving', result: state.serving === 'us' ? 'them' : 'us' }])}>Fix who serves</button>
-        <button className="st-mb" style={{ color: '#0d1b5e' }} onClick={() => { if (confirm(`End set ${state.set} at ${state.us}–${state.them}?`)) add([{ skill: 'endset' }]); }}>End set</button>
+        <button className="st-mb" style={{ color: '#0d1b5e' }} onClick={() => { if (confirm(`End ${social ? 'game' : 'set'} ${state.set} at ${state.us}–${state.them}?`)) add([{ skill: 'endset' }]); }}>End {social ? 'game' : 'set'}</button>
       </div>
       <div className="st-feed">
         {recent.map(t => <div key={t.id}><b style={{ color: '#1c1c1e' }}>{first(t.player)}</b> · {SKILL[t.skill]?.label || t.skill} · {(SKILL[t.skill]?.results.find(r => r[0] === t.result) || [])[1] || t.result}{t.won ? ` → point ${t.won === 'us' ? 'us' : 'them'}` : ''}</div>)}
@@ -662,10 +761,15 @@ function PlayerTable({ rows, onPick }) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-function Report({ sess, events, players, pos, isAdmin, wrap, Back, go, reopen, remove }) {
+function Report({ sess, events, players, pos, isAdmin, wrap, Back, go, reopen, remove, social, known = [], delSet, rename }) {
   const { state, rallies, taps } = useMemo(() => replay(events), [events]);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState({});
+  const [edit, setEdit] = useState(null);         // { from, to } while changing a name
+  const [busy, setBusy] = useState(false);
+  const setWord = social || sess.kind === 'Practice' ? 'Game' : 'Set';
+  const nicks = social ? players.filter(n => !known.some(p => p.name === n && !p.nick)) : [];
+  const suggest = edit && edit.to.trim().length >= 2 ? known.filter(p => !p.nick && p.name.toLowerCase().includes(edit.to.trim().toLowerCase())).slice(0, 6) : [];
   const names = [...new Set([...players, ...taps.map(t => t.player).filter(Boolean)])];
   const stats = names.map(n => playerStats(taps, rallies, n)).filter(s => s.total || s.rallies).sort((a, b) => b.points - a.points || b.plusMinus - a.plusMinus);
   const sets = [...state.sets, ...(state.started ? [{ set: state.set, us: state.us, them: state.them, live: true }] : [])];
@@ -675,7 +779,7 @@ function Report({ sess, events, players, pos, isAdmin, wrap, Back, go, reopen, r
   return wrap(<>
     <Back />
     <div style={{ padding: '4px 4px 12px' }}>
-      <div className="ltitle">{sess.kind === 'Match' ? `vs ${sess.title || 'opponent'}` : `Practice${sess.title ? ` · ${sess.title}` : ''}`}</div>
+      <div className="ltitle">{titleOf(sess)}</div>
       <div className="lsub">{fmt(sess.date)}{sets.length ? ` · ${sets.map(x => `${x.us}–${x.them}${x.live ? ' (live)' : ''}`).join(', ')}` : ''}</div>
     </div>
     {sending ? (
@@ -698,7 +802,7 @@ function Report({ sess, events, players, pos, isAdmin, wrap, Back, go, reopen, r
     ) : (<>
       {stats.length > 0 && <button className="btn-primary" style={{ background: '#1f9d55', marginBottom: 4 }} onClick={() => setSending(true)}><Icon n="chat" size={18} />Send players their stats</button>}
       {rallies.length > 0 && <><div className="st-h">Where the points came from</div><PointsCard rallies={rallies} /></>}
-      {(sess.kind === 'Match' || rallies.length > 0) && <><div className="st-h">Rotations</div><RotationChart rows={rotationStats(rallies, taps)} /></>}
+      {!social && (sess.kind === 'Match' || rallies.length > 0) && <><div className="st-h">Rotations</div><RotationChart rows={rotationStats(rallies, taps)} /></>}
       <div className="st-h">Players</div>
       {stats.length ? <PlayerTable rows={stats} onPick={n => go('player', { player: n })} /> : <div className="lsub" style={{ padding: '0 4px' }}>No stats yet.</div>}
       {Object.keys(drills).length > 0 && <>
@@ -714,11 +818,37 @@ function Report({ sess, events, players, pos, isAdmin, wrap, Back, go, reopen, r
               </div>))}
           </div>))}
       </>}
+      {sets.length > 0 && <>
+        <div className="st-h">{setWord}s</div>
+        <div className="card" style={{ padding: '4px 14px' }}>
+          {sets.map((x, i) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: i < sets.length - 1 ? '.5px solid #e5e5ea' : 'none' }}>
+              <span style={{ flex: 1, fontWeight: 600 }}>{setWord} {i + 1}</span>
+              <span style={{ fontWeight: 800 }}>{x.us}–{x.them}{x.live ? ' (live)' : ''}</span>
+              <button className="st-mb" style={{ color: '#e5383b' }} disabled={busy} onClick={async () => { if (!confirm(`Delete ${setWord.toLowerCase()} ${i + 1} (${x.us}–${x.them}) and all its stats?`)) return; setBusy(true); await delSet(i + 1); setBusy(false); }}>Delete</button>
+            </div>))}
+        </div>
+      </>}
+      {nicks.length > 0 && <>
+        <div className="st-h">Names</div>
+        <div className="card" style={{ padding: 14 }}>
+          <div className="lsub" style={{ marginTop: 0, marginBottom: 8, fontSize: 13 }}>Found out who someone is? Change the nickname to their real name.</div>
+          {edit ? <>
+            <div style={{ fontWeight: 700, marginBottom: 6 }}>{edit.from} is really…</div>
+            <input className="inp" autoFocus value={edit.to} onChange={e => setEdit({ ...edit, to: e.target.value })} placeholder="Their name" />
+            {suggest.length > 0 && <div className="st-chips" style={{ marginTop: 8 }}>{suggest.map(p => <button key={p.name} className="st-chip" onClick={() => setEdit({ ...edit, to: p.name })}>{p.name}</button>)}</div>}
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <button className="btn-outline" style={{ flex: 1 }} onClick={() => setEdit(null)}>Cancel</button>
+              <button className="btn-primary" style={{ flex: 2 }} disabled={busy || !edit.to.trim() || edit.to.trim() === edit.from} onClick={async () => { setBusy(true); await rename(edit.from, edit.to.trim()); setBusy(false); setEdit(null); }}>{busy ? 'Saving…' : 'Save'}</button>
+            </div>
+          </> : <div className="st-chips" style={{ marginBottom: 0 }}>{nicks.map(n => <button key={n} className="st-chip" onClick={() => setEdit({ from: n, to: '' })}>{n} ✎</button>)}</div>}
+        </div>
+      </>}
       <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
         {sess.status === 'Done'
           ? <button className="btn-outline" style={{ flex: 1 }} onClick={reopen}>Continue recording</button>
           : <button className="btn-outline" style={{ flex: 1 }} onClick={() => go(sess.kind === 'Practice' ? 'practice' : 'court', { id: sess.id })}>Back to recording</button>}
-        {isAdmin && <button className="btn-outline" style={{ flex: 1, color: '#e5383b' }} onClick={remove}>Delete</button>}
+        <button className="btn-outline" style={{ flex: 1, color: '#e5383b' }} onClick={remove}>Delete all</button>
       </div>
     </>)}
   </>);
@@ -785,14 +915,30 @@ function Analysis({ data, events, pos, wrap, Back, go }) {
   </>);
 }
 
-function PlayerPage({ name, data, events, pos, wrap, Back, go }) {
+// Social games: everyone's numbers across all games
+function SocialPlayers({ data, events, wrap, Back, go }) {
+  const { rallies, taps, sessions } = useAll(data, events, false);
+  const [q, setQ] = useState('');
+  const names = [...new Set(taps.map(t => t.player).filter(Boolean))];
+  const stats = names.map(n => playerStats(taps, rallies, n)).filter(s => s.total && (!q.trim() || s.name.toLowerCase().includes(q.trim().toLowerCase())))
+    .sort((a, b) => b.points - a.points || b.plusMinus - a.plusMinus);
+  return wrap(<>
+    <Back />
+    <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">All players</div><div className="lsub">{sessions.length} game{sessions.length !== 1 ? 's' : ''} · {rallies.length} rallies</div></div>
+    {rallies.length > 0 && <PointsCard rallies={rallies} />}
+    <input className="inp" style={{ margin: '12px 0' }} value={q} onChange={e => setQ(e.target.value)} placeholder="Find a player" />
+    {stats.length ? <PlayerTable rows={stats} onPick={n => go('player', { player: n })} /> : <div className="lsub" style={{ padding: '0 4px' }}>No stats yet.</div>}
+  </>);
+}
+
+function PlayerPage({ name, data, events, pos, wrap, Back, go, social }) {
   const { rallies, taps } = useAll(data, events, false);
   const s = playerStats(taps, rallies, name);
   const byS = rotationStats(rallies.filter(r => r.court.includes(name)), taps.filter(t => t.player === name));
   const row = (l, v) => <div className="lt-line" style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 0', borderBottom: '.5px solid #e5e5ea', fontSize: 15 }}><span>{l}</span><b>{v}</b></div>;
   return wrap(<>
-    <Back to="analysis" text="Team analysis" />
-    <div style={{ padding: '4px 4px 12px' }}><div className="ltitle">{name}</div><div className="lsub">{[pos.get(name)?.number && `#${pos.get(name).number}`, pos.get(name)?.position].filter(Boolean).join(' · ') || 'All matches and practices'}</div></div>
+    <Back to="analysis" text={social ? 'All players' : 'Team analysis'} />
+    <div style={{ padding: '4px 4px 12px' }}><div className="ltitle">{name}</div><div className="lsub">{[pos.get(name)?.number && `#${pos.get(name).number}`, pos.get(name)?.position].filter(Boolean).join(' · ') || (social ? 'All social games' : 'All matches and practices')}</div></div>
     <div className="card" style={{ padding: '4px 14px' }}>
       {row('Points scored', s.points)}
       {row('Plus / minus on court', s.rallies ? `${s.plusMinus > 0 ? '+' : ''}${s.plusMinus} in ${s.rallies} rallies` : '–')}
@@ -804,7 +950,7 @@ function PlayerPage({ name, data, events, pos, wrap, Back, go }) {
       {row('Digs', s.dig.digs || '–')}
       {Object.entries(s.drills).map(([d, v]) => row(`${d} drill`, `${v.made}/${v.tries} · ${Math.round(v.made / v.tries * 100)}%`))}
     </div>
-    {s.rallies > 0 && <><div className="st-h">Team when she is on court, by rotation</div><RotationChart rows={byS} /></>}
+    {!social && s.rallies > 0 && <><div className="st-h">Team when she is on court, by rotation</div><RotationChart rows={byS} /></>}
   </>);
 }
 
