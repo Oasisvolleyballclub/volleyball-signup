@@ -3,13 +3,21 @@ import crypto from 'crypto';
 import { SHEET, rng, ensureTabs } from './sheets';
 
 export const ROLES = {
-  admin: { label: 'Admin', tabs: ['setup', 'night', 'teams', 'players', 'history', 'ladies', 'kids', 'money', 'team'] },
-  host:  { label: 'Host',  tabs: ['setup', 'night', 'teams', 'players'] },
-  coach: { label: 'Coach', tabs: ['ladies', 'kids'] },
-  kids:  { label: 'Kids coach', tabs: ['kids'] },
+  admin:  { label: 'Admin', tabs: ['setup', 'night', 'teams', 'players', 'history', 'ladies', 'kids', 'money', 'team'] },
+  host:   { label: 'Host',  tabs: ['setup', 'night', 'teams', 'players'] },
+  ladies: { label: 'Ladies team coach', tabs: ['ladies'] },
+  kids:   { label: 'Kids coach', tabs: ['kids'] },
 };
+// A login can have several roles, saved as "host,ladies". The old "coach" role = ladies + kids.
+export function rolesOf(role) {
+  const out = new Set();
+  for (const r of String(role || '').toLowerCase().split(/[,\s]+/).filter(Boolean)) {
+    if (r === 'coach') { out.add('ladies'); out.add('kids'); } else if (ROLES[r]) out.add(r);
+  }
+  return out.has('admin') ? ['admin'] : [...out];
+}
 
-const USERS = { title: 'Admin Users', head: ['Name', 'Role (admin/host/coach)', 'Password (hashed)', 'Active (Y/N)', 'Created', 'Last Login'] };
+const USERS = { title: 'Admin Users', head: ['Name', 'Roles (admin / host, ladies, kids)', 'Password (hashed)', 'Active (Y/N)', 'Created', 'Last Login'] };
 export const COOKIE = 'ovc_session';
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
@@ -91,7 +99,7 @@ function readCookie(req) {
 
 // Before any admin account exists, the old shared password still works once,
 // logging in as "Keri" (admin) who must then set her own password.
-const hasAdmin = users => users.some(u => u.role === 'admin' && u.active && u.hash);
+const hasAdmin = users => users.some(u => rolesOf(u.role).includes('admin') && u.active && u.hash);
 
 /** Who is calling? Returns { name, role, mustChange } or null. */
 export async function getMe(s, req) {
@@ -100,23 +108,29 @@ export async function getMe(s, req) {
   const users = await readUsers(s);
   if (p.v === 'legacy') {
     if (hasAdmin(users)) return null;
-    return { name: p.n, role: 'admin', mustChange: true };
+    return { name: p.n, role: 'admin', roles: ['admin'], mustChange: true };
   }
   const u = users.find(x => nameKey(x.name) === nameKey(p.n));
-  if (!u || !u.active || !ROLES[u.role] || stamp(u.hash) !== p.v) return null;
-  return { name: u.name, role: u.role, mustChange: false };
+  const roles = u ? rolesOf(u.role) : [];
+  if (!u || !u.active || !roles.length || stamp(u.hash) !== p.v) return null;
+  return { name: u.name, role: roles.join(','), roles, mustChange: false };
 }
 
 export async function login(s, name, password) {
   const users = await readUsers(s, true);
   if (!hasAdmin(users) && nameKey(name) === 'keri' && safeEq(password, legacyPassword())) {
-    return { user: { name: 'Keri', role: 'admin', legacy: true }, me: { name: 'Keri', role: 'admin', mustChange: true } };
+    return { user: { name: 'Keri', role: 'admin', legacy: true }, me: { name: 'Keri', role: 'admin', roles: ['admin'], mustChange: true } };
   }
   const u = users.find(x => nameKey(x.name) === nameKey(name));
-  if (!u || !u.active || !ROLES[u.role] || !checkPassword(password, u.hash)) return null;
-  return { user: u, me: { name: u.name, role: u.role, mustChange: false } };
+  const roles = u ? rolesOf(u.role) : [];
+  if (!u || !u.active || !roles.length || !checkPassword(password, u.hash)) return null;
+  return { user: u, me: { name: u.name, role: roles.join(','), roles, mustChange: false } };
 }
 
+// Does this person have one of these roles? Admin can do everything a role can.
 export function can(me, ...roles) {
-  return !!me && !me.mustChange && roles.includes(me.role);
+  if (!me || me.mustChange) return false;
+  const mine = me.roles || rolesOf(me.role);
+  return mine.includes('admin') || roles.some(r => mine.includes(r));
 }
+export const isAdmin = me => !!me && (me.roles || rolesOf(me.role)).includes('admin');

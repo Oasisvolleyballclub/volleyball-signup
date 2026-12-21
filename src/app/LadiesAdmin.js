@@ -59,7 +59,7 @@ function planLine(p) {
 }
 
 export default function LadiesAdmin({ role }) {
-  const isCoach = role === 'coach';
+  const isCoach = !String(role || '').split(',').includes('admin');
   const [sub, setSub] = useState('roll');
   const [state, setState] = useState(null);   // { raw, players, sessions, totals, today }
   const [err, setErr] = useState('');

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSheets, logActivity, readActivity, uaeNow } from '@/lib/sheets';
-import { getMe, login, readUsers, writeUsers, hashPassword, sessionCookie, clearCookie, can, nameKey, ROLES } from '@/lib/auth';
+import { getMe, login, readUsers, writeUsers, hashPassword, sessionCookie, clearCookie, can, nameKey, ROLES, rolesOf } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +9,7 @@ const json = (d, status = 200, cookie) => {
   if (cookie) res.headers.set('Set-Cookie', cookie);
   return res;
 };
-const publicUser = u => ({ name: u.name, role: u.role, active: u.active, created: u.created, lastLogin: u.lastLogin, hasPassword: !!u.hash });
+const publicUser = u => ({ name: u.name, role: rolesOf(u.role).join(','), roles: rolesOf(u.role), active: u.active, created: u.created, lastLogin: u.lastLogin, hasPassword: !!u.hash });
 
 export async function GET(req) {
   try {
@@ -49,11 +49,11 @@ export async function POST(req) {
         if (pw.length < 6) return json({ error: 'Use at least 6 characters' }, 400);
         const users = await readUsers(s, true);
         let u = users.find(x => nameKey(x.name) === nameKey(me.name));
-        if (!u) { u = { name: me.name, role: me.role, active: true, created: uaeNow(), lastLogin: uaeNow() }; users.push(u); }
+        if (!u) { u = { name: me.name, role: 'admin', active: true, created: uaeNow(), lastLogin: uaeNow() }; users.push(u); }
         u.hash = hashPassword(pw);
         await writeUsers(s, users);
         await logActivity(s, me, 'Changed own password');
-        return json({ me: { name: u.name, role: u.role, mustChange: false } }, 200, sessionCookie(u));
+        return json({ me: { name: u.name, role: rolesOf(u.role).join(','), roles: rolesOf(u.role), mustChange: false } }, 200, sessionCookie(u));
       }
 
       case 'list_users': {
@@ -64,9 +64,9 @@ export async function POST(req) {
       case 'save_user': {
         if (!can(me, 'admin')) return json({ error: 'Admins only' }, 403);
         const name = String(body.name || '').trim();
-        const role = String(body.role || '').toLowerCase();
+        const role = rolesOf(Array.isArray(body.roles) ? body.roles.join(',') : body.role).join(',');
         if (!name) return json({ error: 'Name is required' }, 400);
-        if (!ROLES[role]) return json({ error: 'Pick a role' }, 400);
+        if (!role) return json({ error: 'Pick at least one role' }, 400);
         const users = await readUsers(s, true);
         const orig = body.originalName ? users.find(x => nameKey(x.name) === nameKey(body.originalName)) : null;
         const clash = users.find(x => nameKey(x.name) === nameKey(name));
@@ -74,7 +74,7 @@ export async function POST(req) {
         const u = orig || { created: uaeNow(), lastLogin: '', hash: '' };
         if (!orig) users.push(u);
         // Don't let the last admin lock themselves out
-        const willBeAdmins = users.filter(x => (x === u ? role === 'admin' && body.active !== false : x.role === 'admin' && x.active));
+        const willBeAdmins = users.filter(x => (x === u ? role === 'admin' && body.active !== false : rolesOf(x.role).includes('admin') && x.active));
         if (!willBeAdmins.length) return json({ error: 'There must always be at least one active admin' }, 400);
         u.name = name; u.role = role; u.active = body.active !== false;
         if (body.password) {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSheets, logActivity } from '@/lib/sheets';
-import { getMe, can } from '@/lib/auth';
+import { getMe, can, isAdmin } from '@/lib/auth';
 import { readStats, writeStats, appendStats, genId } from '@/lib/statsData';
 import { readAll } from '@/lib/trainingData';
 import { isoToday } from '@/lib/training';
@@ -21,7 +21,7 @@ async function payload(s, me) {
       if (names.length) { data.players = names.map(name => ({ name, number: '', position: '', phone: '', active: 'Y' })); await writeStats(s, 'players', data.players); }
     } catch {}
   }
-  if (me.role !== 'admin') data.players = data.players.map(p => ({ ...p, phone: '' }));
+  if (!isAdmin(me)) data.players = data.players.map(p => ({ ...p, phone: '' }));
   return { ...data, today: isoToday(), role: me.role };
 }
 
@@ -29,7 +29,7 @@ export async function GET(req) {
   try {
     const s = getSheets();
     const me = await getMe(s, req);
-    if (!can(me, 'admin', 'coach')) return NextResponse.json({ error: 'Please log in' }, { status: 401 });
+    if (!can(me, 'ladies')) return NextResponse.json({ error: 'Please log in' }, { status: 401 });
     return NextResponse.json(await payload(s, me));
   } catch (e) { return NextResponse.json({ error: e.message }, { status: 500 }); }
 }
@@ -39,7 +39,7 @@ export async function POST(req) {
     const body = await req.json();
     const s = getSheets();
     const me = await getMe(s, req);
-    if (!can(me, 'admin', 'coach')) return NextResponse.json({ error: 'Please log in' }, { status: 401 });
+    if (!can(me, 'ladies')) return NextResponse.json({ error: 'Please log in' }, { status: 401 });
     switch (body.action) {
       case 'events': {
         // Taps sent in small batches from the live screen. Ids come from the phone so a retry never doubles a tap.
@@ -80,7 +80,7 @@ export async function POST(req) {
         return NextResponse.json(await payload(s, me));
       }
       case 'delete_session': {
-        if (me.role !== 'admin') return NextResponse.json({ error: 'Only Keri can delete' }, { status: 403 });
+        if (!isAdmin(me)) return NextResponse.json({ error: 'Only Keri can delete' }, { status: 403 });
         const data = await readStats(s);
         await writeStats(s, 'sessions', data.sessions.filter(x => x.id !== body.id));
         await writeStats(s, 'events', data.events.filter(e => e.sessionId !== body.id));
@@ -88,7 +88,7 @@ export async function POST(req) {
         return NextResponse.json(await payload(s, me));
       }
       case 'save_player': {
-        if (me.role !== 'admin') return NextResponse.json({ error: 'Only Keri can edit players' }, { status: 403 });
+        if (!isAdmin(me)) return NextResponse.json({ error: 'Only Keri can edit players' }, { status: 403 });
         const data = await readStats(s);
         const name = clip(body.name);
         if (!name) return bad('Name needed');

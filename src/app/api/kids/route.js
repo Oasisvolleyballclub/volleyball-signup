@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSheets, logActivity, uaeNow } from '@/lib/sheets';
-import { getMe, can } from '@/lib/auth';
+import { getMe, can, isAdmin } from '@/lib/auth';
 import { readKids, writeKids, appendKids, genId } from '@/lib/kidsData';
 import { isoToday } from '@/lib/training';
 import { PLANS, PAY_METHODS, groupDays } from '@/lib/kids';
@@ -8,11 +8,11 @@ import { enrolYouth, findYouthGroup } from '@/lib/youthEnrol';
 
 export const dynamic = 'force-dynamic';
 
-const STAFF = ['admin', 'coach', 'kids'];
+const STAFF = ['kids'];
 const ADMIN_ONLY = new Set(['mark_sent', 'star_sent', 'save_group', 'save_term', 'save_fee', 'delete_fee', 'add_payment', 'delete_payment', 'set_interest', 'delete_interest', 'enrol_interest', 'add_interest']);
 
 // Coaches never see money: fees and payments are only sent to admins.
-const forRole = (data, me) => (me.role === 'admin' ? data : { ...data, fees: [], payments: [], interest: [] });
+const forRole = (data, me) => (isAdmin(me) ? data : { ...data, fees: [], payments: [], interest: [] });
 const bad = msg => NextResponse.json({ error: msg }, { status: 400 });
 const isISO = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
 const NOTE_TYPES = ['Comment', 'Parent message', 'Progress', 'Injury'];
@@ -35,7 +35,7 @@ export async function POST(req) {
     const me = await getMe(s, req);
     if (!can(me, ...STAFF)) return NextResponse.json({ error: 'Please log in' }, { status: 401 });
     const body = await req.json();
-    if (ADMIN_ONLY.has(body.action) && me.role !== 'admin') return NextResponse.json({ error: 'Only an admin can do that' }, { status: 403 });
+    if (ADMIN_ONLY.has(body.action) && !isAdmin(me)) return NextResponse.json({ error: 'Only an admin can do that' }, { status: 403 });
     const data = await readKids(s);
     let detail = '';
 
@@ -229,7 +229,7 @@ export async function POST(req) {
       case 'delete_note': {
         const n = data.notes.find(x => x.id === body.id);
         if (!n) return bad('Note not found');
-        if (me.role !== 'admin' && n.by !== me.name) return NextResponse.json({ error: 'You can only delete your own notes' }, { status: 403 });
+        if (!isAdmin(me) && n.by !== me.name) return NextResponse.json({ error: 'You can only delete your own notes' }, { status: 403 });
         await writeKids(s, 'notes', data.notes.filter(x => x.id !== body.id));
         break;
       }

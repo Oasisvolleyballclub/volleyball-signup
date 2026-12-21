@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import LadiesAdmin from './LadiesAdmin';
 import MoneyAdmin from './MoneyAdmin';
 import KidsAdmin from './KidsAdmin';
-import { LoginCard, SetPasswordCard, UserBar, TeamAdmin, ROLE_TABS } from './StaffAuth';
+import { LoginCard, SetPasswordCard, UserBar, TeamAdmin, tabsForRole } from './StaffAuth';
 import Icon from './Icons';
 import { buildTeams, friendPairs } from '@/lib/teams';
 
@@ -385,7 +385,7 @@ export default function App() {
   // Admin
   const [me, setMe]           = useState(undefined); // undefined = checking, null = logged out
   useEffect(()=>{ fetch('/api/auth').then(r=>r.json()).then(d=>setMe(d.me||null)).catch(()=>setMe(null)); },[]);
-  const tabsFor = ROLE_TABS[me?.role] || [];
+  const tabsFor = tabsForRole(me?.role);
   const hasArea = k => k==='social' ? SOCIAL_KEYS.some(x=>tabsFor.includes(x)) : tabsFor.includes(k);
   const areaOf = k => (SOCIAL_KEYS.includes(k)||k==='game') ? 'social' : k;
   const [plSearch, setPlSearch] = useState('');

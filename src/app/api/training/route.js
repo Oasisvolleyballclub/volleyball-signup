@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSheets, logActivity } from '@/lib/sheets';
-import { getMe, can } from '@/lib/auth';
+import { getMe, can, isAdmin } from '@/lib/auth';
 import { computeTraining, nameKey, packageType, packageValidUntil, isoToday } from '@/lib/training';
 import { readAll, writeTab, appendTab, genId } from '@/lib/trainingData';
 
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 // Coaches only see what they need for roll call — no money.
 function forRole(me, data, computed) {
-  if (me.role === 'admin') return { raw: data, ...computed, role: me.role };
+  if (isAdmin(me)) return { raw: data, ...computed, role: me.role };
   const players = computed.players.map(p => ({
     name: p.name, free: p.free, active: p.active, unknown: p.unknown, sessionsLeft: p.sessionsLeft,
     activePackage: p.activePackage ? { validUntil: p.activePackage.validUntil } : null,
@@ -29,7 +29,7 @@ export async function GET(req) {
   try {
     const s = getSheets();
     const me = await getMe(s, req);
-    if (!can(me, 'admin', 'coach')) return NextResponse.json({ error: 'Please log in' }, { status: 401 });
+    if (!can(me, 'ladies')) return NextResponse.json({ error: 'Please log in' }, { status: 401 });
     const data = await readAll(s);
     return NextResponse.json({ ...forRole(me, data, computeTraining(data, isoToday())), today: isoToday() });
   } catch (e) {
@@ -42,8 +42,8 @@ export async function POST(req) {
     const body = await req.json();
     const s = getSheets();
     const me = await getMe(s, req);
-    if (!can(me, 'admin', 'coach')) return NextResponse.json({ error: 'Please log in' }, { status: 401 });
-    if (me.role === 'coach' && (!COACH_ACTIONS.has(body.action) || (body.action === 'save_player' && !body.isNew))) {
+    if (!can(me, 'ladies')) return NextResponse.json({ error: 'Please log in' }, { status: 401 });
+    if (!isAdmin(me) && (!COACH_ACTIONS.has(body.action) || (body.action === 'save_player' && !body.isNew))) {
       return NextResponse.json({ error: 'Coaches can only take attendance and add new players' }, { status: 403 });
     }
     const data = await readAll(s);

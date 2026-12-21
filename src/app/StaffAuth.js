@@ -4,17 +4,22 @@ import { useState, useEffect } from 'react';
 
 // Must match ROLES in src/lib/auth.js (the server enforces it; this only decides which tabs show)
 export const ROLE_TABS = {
-  admin: ['setup', 'night', 'teams', 'players', 'history', 'ladies', 'kids', 'money', 'team'],
-  host:  ['setup', 'night', 'teams', 'players'],
-  coach: ['ladies', 'kids'],
-  kids:  ['kids'],
+  admin:  ['setup', 'night', 'teams', 'players', 'history', 'ladies', 'kids', 'money', 'team'],
+  host:   ['setup', 'night', 'teams', 'players'],
+  ladies: ['ladies'],
+  kids:   ['kids'],
+  coach:  ['ladies', 'kids'],   // older logins
 };
 const ROLE_INFO = {
-  admin: { label: 'Admin', what: 'Everything, including money and logins' },
-  host:  { label: 'Host',  what: 'Social games: sessions, tonight, teams, players' },
-  coach: { label: 'Coach', what: 'Ladies roll call and kids groups, no money' },
-  kids:  { label: 'Kids coach', what: 'Kids groups only: attendance, players, notes' },
+  admin:  { label: 'Admin', what: 'Everything, including money and logins' },
+  host:   { label: 'Host',  what: 'Social games: sessions, tonight, teams, players' },
+  ladies: { label: 'Ladies team coach', what: 'Ladies roll call and stats, no money' },
+  kids:   { label: 'Kids coach', what: 'Kids groups: attendance, players, notes, no fees' },
 };
+// A login can have several roles ("host,ladies"); "coach" from before = ladies + kids
+export const rolesOf = role => { const r = String(role || '').split(/[,\s]+/).filter(Boolean).flatMap(x => (x === 'coach' ? ['ladies', 'kids'] : [x])); return r.includes('admin') ? ['admin'] : [...new Set(r)]; };
+export const tabsForRole = role => [...new Set(rolesOf(role).flatMap(r => ROLE_TABS[r] || []))];
+const roleLabel = role => rolesOf(role).map(r => ROLE_INFO[r]?.label || r).join(' · ');
 
 async function post(body) {
   const r = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -94,7 +99,7 @@ export function UserBar({ me, onChange }) {
       <div className="glist">
         <div className="grow" style={{ cursor: 'default' }}>
           <span className="gi" style={{ borderRadius: '50%', background: '#12cdbd', color: '#0d1b5e', fontWeight: 700, fontSize: 15 }}>{(me.name || '?').slice(0, 1).toUpperCase()}</span>
-          <span className="gt">{me.name}<span style={{ display: 'block', fontSize: 13, color: '#6e6e73', marginTop: 1 }}>{ROLE_INFO[me.role]?.label}</span></span>
+          <span className="gt">{me.name}<span style={{ display: 'block', fontSize: 13, color: '#6e6e73', marginTop: 1 }}>{roleLabel(me.role)}</span></span>
         </div>
         <button className="grow" onClick={() => { setOpen(o => !o); setDone(false); }}>
           <span className="gi" style={{ background: '#8e8e93' }}><Icon n="key" size={17} stroke={2} /></span>
@@ -155,17 +160,17 @@ export function TeamAdmin({ me }) {
       {!users && <div style={{ color: '#6e6e73', fontSize: 14 }}>Loading…</div>}
       {users?.map(u => (
         <div key={u.name} className="card" style={{ padding: 12, opacity: u.active ? 1 : .55, cursor: 'pointer' }}
-          onClick={() => setForm({ originalName: u.name, name: u.name, role: u.role, password: '', active: u.active })}>
+          onClick={() => setForm({ originalName: u.name, name: u.name, roles: rolesOf(u.role), password: '', active: u.active })}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <b style={{ fontSize: 15 }}>{u.name}{u.name === me.name ? ' (you)' : ''}</b>
-            <span className={u.role === 'admin' ? 'pill-navy' : u.role === 'host' ? 'pill-blue' : 'pill-green'} style={{ marginTop: 0, fontSize: 12, padding: '3px 10px' }}>{ROLE_INFO[u.role]?.label || u.role}</span>
+            <span className={u.role === 'admin' ? 'pill-navy' : u.role === 'host' ? 'pill-blue' : 'pill-green'} style={{ marginTop: 0, fontSize: 12, padding: '3px 10px', textAlign: 'right' }}>{roleLabel(u.role)}</span>
           </div>
           <div style={{ fontSize: 13, color: '#6e6e73', marginTop: 3 }}>
             {u.active ? (u.lastLogin ? `Last login ${u.lastLogin}` : 'Has not logged in yet') : 'Deactivated — cannot log in'}
           </div>
         </div>
       ))}
-      {!form && <button className="btn-primary btn-teal" onClick={() => setForm({ name: '', role: 'host', password: '', active: true })}>+ Add a login</button>}
+      {!form && <button className="btn-primary btn-teal" onClick={() => setForm({ name: '', roles: [], password: '', active: true })}>+ Add a login</button>}
 
       {form && (
         <div className="card" style={{ border: '1.5px solid #0d1b5e' }}>
@@ -173,12 +178,16 @@ export function TeamAdmin({ me }) {
           <div className="fl"><label>Name (what they type to log in)</label>
             <input className="inp" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
           </div>
-          <div className="fl"><label>Role</label>
-            {Object.entries(ROLE_INFO).map(([k, r]) => (
-              <div key={k} className={`tog${form.role === k ? ' on' : ''}`} style={{ marginBottom: 6 }} onClick={() => setForm(f => ({ ...f, role: k }))}>
-                <span>{form.role === k ? '● ' : '○ '}{r.label}<span style={{ fontWeight: 500, color: '#6e6e73' }}> — {r.what}</span></span>
-              </div>
-            ))}
+          <div className="fl"><label>What can they use? Choose one or more</label>
+            {Object.entries(ROLE_INFO).map(([k, r]) => {
+              const on = form.roles.includes(k);
+              const off = k !== 'admin' && form.roles.includes('admin');
+              return <div key={k} className={`tog${on ? ' on' : ''}`} style={{ marginBottom: 6, opacity: off ? .45 : 1 }}
+                onClick={() => setForm(f => ({ ...f, roles: k === 'admin' ? (on ? [] : ['admin']) : on ? f.roles.filter(x => x !== k) : [...f.roles.filter(x => x !== 'admin'), k] }))}>
+                <span>{on ? '☑ ' : '☐ '}{r.label}<span style={{ fontWeight: 500, color: '#6e6e73' }}> — {r.what}</span></span>
+              </div>;
+            })}
+            {form.roles.includes('admin') && <div style={{ fontSize: 13, color: '#6e6e73' }}>Admin already includes everything.</div>}
           </div>
           <div className="fl"><label>{form.originalName ? 'New password (leave blank to keep)' : 'Password (share it with them privately)'}</label>
             <input className="inp" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} placeholder="At least 6 characters" />
