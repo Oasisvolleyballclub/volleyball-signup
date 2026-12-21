@@ -10,6 +10,8 @@ export const SKILLS = [
   { key: 'block',  label: 'Block',  results: [['stuff', 'Stuff', 'us'], ['touch', 'Touch'], ['error', 'Error', 'them']] },
   { key: 'dig',    label: 'Dig',    results: [['dig', 'Dig'], ['point', 'Point', 'us'], ['error', 'Error', 'them']] },   // point: the dig goes over and wins the rally
   { key: 'free',   label: 'Free',   results: [['good', 'Good'], ['error', 'Error', 'them']] },
+  // Any other error that gives them the point: net touch, lift, double, bad set…
+  { key: 'fault',  label: 'Error',  results: [['error', 'Error', 'them']] },
 ];
 export const SKILL = Object.fromEntries(SKILLS.map(s => [s.key, s]));
 export const DRILLS = ['Serving', 'Passing', 'Attacking', 'Setting', 'Blocking', 'Digging'];

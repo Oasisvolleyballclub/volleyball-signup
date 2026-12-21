@@ -48,8 +48,10 @@ button.card{border:none;font:inherit;color:inherit;}
 .st-act{display:flex;align-items:center;gap:5px;padding:4px 2px;border-radius:10px;}
 .st-act.guess{background:#eef1fb;}
 .st-actl{width:52px;flex-shrink:0;font-size:12px;font-weight:700;color:#6e6e73;text-transform:uppercase;letter-spacing:.03em;}
-.st-ab{flex:1;min-height:42px;border-radius:10px;border:1px solid #e5e5ea;background:#fff;font-size:14px;font-weight:700;color:#1c1c1e;padding:0 4px;}
+.st-ab{flex:1;min-height:48px;border-radius:10px;border:1px solid #e5e5ea;background:#fff;font-size:14px;font-weight:700;color:#1c1c1e;padding:0 4px;}
 .st-ab.us{background:#1f9d55;border-color:#1f9d55;color:#fff;}
+.st-toast{display:flex;align-items:center;gap:10px;background:#1c1c1e;color:#fff;border-radius:12px;padding:4px 4px 4px 14px;font-size:14px;margin:0 0 8px;min-height:40px;}
+.st-toast button{background:#f5b700;color:#1c1c1e;border:none;border-radius:9px;font-weight:800;font-size:14px;padding:7px 16px;}
 .st-ab.pick{outline:3px solid #0d1b5e;outline-offset:2px;transform:scale(1.04);z-index:1;}
 .st-hint{text-align:center;font-size:14px;color:#6e6e73;margin:2px 0 8px;min-height:20px;}
 .st-hint.on{color:#0d1b5e;}
@@ -600,6 +602,12 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
   const [subOut, setSubOut] = useState(null);
   const [order, setOrder] = useState(!!social);   // false = playing positions, true = rotation order (social: always)
   const [nick, setNick] = useState('');
+  // Quick or Full, remembered per match on this phone
+  const modeKey = 'ovc-stats-mode-' + sess.id;
+  const [quick, setQuick] = useState(() => { try { return localStorage.getItem(modeKey) !== 'full'; } catch { return true; } });
+  const setMode = q => { setQuick(q); try { localStorage.setItem(modeKey, q ? 'quick' : 'full'); } catch {} };
+  const [toast, setToast] = useState(null);       // last tap, with an Undo button for a few seconds
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4000); return () => clearTimeout(t); }, [toast]);
   const nm = n => (tags[n] ? tags[n] : social && (!pos.get(n) || pos.get(n).nick) ? n : first(n));
   useEffect(() => { setSel(null); }, [events.length]);
   if (!state.started) return wrap(<>
@@ -622,6 +630,9 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
     if (skill === 'attack' && res === 'kill' && state.setter && player !== state.setter && state.court.includes(state.setter) && state.rallyLast?.player !== state.setter)
       list.unshift({ player: state.setter, skill: 'set', result: 'assist' });
     add(list);
+    try { navigator.vibrate?.(15); } catch {}
+    const o = LADIES_ACTS.concat(SOCIAL_ACTS).flatMap(r => r[2]).find(o => o[0] === skill && o[1] === res);
+    setToast({ text: `${nm(player)} · ${skill === 'fault' ? 'Error' : `${SKILL[skill]?.label || skill} ${o ? o[2] : res}`}`, at: Date.now() });
   };
   const tapAction = (skill, res) => {
     if (skill === 'serve' && state.serving === 'us' && state.court[0]) { record(state.court[0], skill, res); setSel(null); return; }
@@ -632,8 +643,8 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
     if (!n || !sel) return;
     record(n, sel.skill, sel.res); setSel(null);
   };
-  const rows = social ? SOCIAL_ACTS : SKILLS.map(s => [s.key, s.label, s.results.map(([k, l, p]) => [k, s.key === 'pass' ? (k === '0' ? '0 Aced' : k) : l, p || ''])]);
-  const selLabel = sel ? `${(rows.find(r => r[0] === sel.skill) || [])[1] || ''} · ${((rows.find(r => r[0] === sel.skill) || [, , []])[2].find(o => o[0] === sel.res) || [])[1] || ''}` : '';
+  const rows = (social ? SOCIAL_ACTS : LADIES_ACTS).map(([id, l, opts]) => [id, l, opts.filter(o => !(quick && o[4] === 'full'))]);
+  const selLabel = sel ? `${SKILL[sel.skill]?.label || ''} · ${(rows.flatMap(r => r[2]).find(o => o[0] === sel.skill && o[1] === sel.res) || [])[2] || ''}` : '';
   const recent = [...taps].reverse().slice(0, 3);
 
   return wrap(<>
@@ -669,17 +680,24 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
     {panel === 'libero' && <LiberoPanel state={state} players={players} done={d => { if (d) add([{ skill: 'libero', data: d }]); setPanel(null); }} />}
 
     {!panel && <div className="st-acts">
+      {!social && <div className="n-sel" style={{ marginBottom: 6 }}>
+        <button className={`n-btn${quick ? ' on' : ''}`} onClick={() => setMode(true)}>Quick</button>
+        <button className={`n-btn${!quick ? ' on' : ''}`} onClick={() => setMode(false)}>Full</button>
+      </div>}
       {rows.map(([key, label, opts]) => {
         const off = key === 'serve' && state.serving !== 'us';
-        return <div key={key} className={`st-act${!social && state.next === key ? ' guess' : ''}`}>
+        return <div key={key} className={`st-act${!social && opts.some(o => o[0] === state.next) ? ' guess' : ''}`}>
           <span className="st-actl">{label}</span>
-          {opts.map(([k, l, p]) => <button key={k} className={`st-ab${p ? ` ${p}` : ''}${sel && sel.skill === key && sel.res === k ? ' pick' : ''}`} style={off ? { opacity: .45 } : undefined} onClick={() => tapAction(key, k)}>{l}</button>)}
+          {opts.map(([sk, k, l, p]) => <button key={sk + k} className={`st-ab${p ? ` ${p}` : ''}${sel && sel.skill === sk && sel.res === k ? ' pick' : ''}`} style={off ? { opacity: .45 } : undefined} onClick={() => tapAction(sk, k)}>{l}</button>)}
         </div>;
       })}
+      {quick && !social && <div className="lsub" style={{ fontSize: 12, margin: '4px 2px 0' }}>Quick: serves, passes and anything that ends the rally. Switch to Full to also log attacks in play and digs.</div>}
     </div>}
     </div><div className="st-right">
 
-    <div className={`st-hint${sel ? ' on' : ''}`}>{panel === 'sub' ? 'Tap the player coming off' : sel ? <>{selLabel} → <b>now tap the player</b></> : 'Tap what happened, then who did it'}</div>
+    {toast && !sel && panel !== 'sub'
+      ? <div className="st-toast"><span style={{ flex: 1 }}>✓ <b>{toast.text}</b></span><button onClick={() => { undo(); setToast(null); }}>Undo</button></div>
+      : <div className={`st-hint${sel ? ' on' : ''}`}>{panel === 'sub' ? 'Tap the player coming off' : sel ? <>{selLabel} → <b>now tap the player</b></> : 'Tap what happened, then who did it'}</div>}
     <div className={`st-court${sel ? ' wait' : ''}`}>
       <div className="st-net" />
       <div className="st-grid">
@@ -817,11 +835,20 @@ function RotationChart({ rows }) {
 
 // Where our points came from, and how we gave points away
 // Social games are just for fun: only the highlights and errors
+// Each row: [id, label, [[skill, result, button text, who gets the point]]]
 const SOCIAL_ACTS = [
-  ['serve', 'Serve', [['ace', 'Ace', 'us'], ['error', 'Error', 'them']]],
-  ['attack', 'Attack', [['kill', 'Kill', 'us'], ['error', 'Error', 'them']]],
-  ['block', 'Block', [['stuff', 'Block', 'us']]],
-  ['dig', 'Dig', [['dig', 'Dig', '']]],
+  ['serve', 'Serve', [['serve', 'ace', 'Ace', 'us'], ['serve', 'error', 'Error', 'them']]],
+  ['attack', 'Attack', [['attack', 'kill', 'Kill', 'us'], ['attack', 'error', 'Error', 'them']]],
+  ['block', 'Block', [['block', 'stuff', 'Block', 'us']]],
+  ['dig', 'Dig', [['dig', 'dig', 'Dig', '']]],
+];
+// Ladies team: five rows. Quick mode leaves out the touches that don't end a rally (attack in play, dig).
+const LADIES_ACTS = [
+  ['serve', 'Serve', [['serve', 'ace', 'Ace', 'us'], ['serve', 'in', 'In', ''], ['serve', 'error', 'Error', 'them']]],
+  ['pass', 'Pass', [['pass', '3', '3', ''], ['pass', '2', '2', ''], ['pass', '1', '1', ''], ['pass', '0', 'Aced', 'them']]],
+  ['attack', 'Attack', [['attack', 'kill', 'Kill', 'us'], ['attack', 'play', 'In play', '', 'full'], ['attack', 'blocked', 'Blocked', 'them'], ['attack', 'error', 'Error', 'them']]],
+  ['bd', 'Block Dig', [['block', 'stuff', 'Stuff', 'us'], ['dig', 'dig', 'Dig', '', 'full'], ['dig', 'point', 'Dig point', 'us']]],
+  ['fault', 'Error', [['fault', 'error', 'Error · net, lift, double, bad set', 'them']]],
 ];
 function SocialTable({ rows, onPick }) {
   return (
