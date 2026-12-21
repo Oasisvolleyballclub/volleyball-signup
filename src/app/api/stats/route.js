@@ -18,6 +18,10 @@ const allowed = (me, group) => can(me, group === 'social' ? 'host' : 'ladies');
 
 // Names for social stats: everyone in the Players sheet plus names (and nicknames) used before
 async function socialPayload(s, me, data) {
+  // Notes ("red shirt") are only for the night itself: clear them once the date has passed
+  const today = isoToday();
+  const old = data.sessions.filter(x => x.kind === 'Social' && x.notes && x.date < today);
+  if (old.length) { old.forEach(x => { x.notes = ''; }); try { await writeStats(s, 'sessions', data.sessions); } catch {} }
   const sessions = data.sessions.filter(x => x.kind === 'Social');
   const ids = new Set(sessions.map(x => x.id));
   const names = new Map();
@@ -106,6 +110,11 @@ export async function POST(req) {
         if (body.title !== undefined) x.title = clip(body.title, 80);
         if (Array.isArray(body.lineup)) x.lineup = body.lineup.map(n => clip(n)).filter(Boolean).join(', ');
         if (body.notes !== undefined) x.notes = clip(body.notes, 500);
+        // Social games: what to show instead of a name ("red shirt"). Stats stay under the real name.
+        if (body.tags && typeof body.tags === 'object') {
+          const tags = Object.fromEntries(Object.entries(body.tags).map(([k, v]) => [clip(k), clip(v, 30)]).filter(([k, v]) => k && v).slice(0, 40));
+          x.notes = JSON.stringify({ tags }).slice(0, 4000);
+        }
         await writeStats(s, 'sessions', data.sessions);
         return out();
       }

@@ -164,7 +164,16 @@ export default function StatsAdmin({ role, group = 'ladies', date = '' }) {
   }, [data, mine]);
   const evFor = id => events.filter(e => e.sessionId === id);
   const pos = useMemo(() => new Map((data?.players || []).map(p => [p.name, p])), [data]);
-  const label = n => { const p = pos.get(n); return p?.number ? p.number : social ? initials(n) : (first(n).slice(0, 2) || '?'); };
+  // Social games: notes per game ("red shirt") show instead of the name; stats stay under the real name
+  const curSess = data && view.id ? data.sessions.find(s => s.id === view.id) : null;
+  const tags = useMemo(() => { if (!social || !curSess) return {}; try { return JSON.parse(curSess.notes || '{}').tags || {}; } catch { return {}; } }, [social, curSess?.notes]);
+  const [night, setNight] = useState([]);         // everyone signed up on that game's night
+  useEffect(() => {
+    if (!social || !curSess?.date) return;
+    fetch(`/api/session?date=${encodeURIComponent(curSess.date)}`).then(r => r.json())
+      .then(d => setNight([...new Set((d.signups || []).filter(p => p.type !== 'Waitlist').map(p => p.name).filter(Boolean))])).catch(() => {});
+  }, [social, curSess?.date]);
+  const label = n => { if (tags[n]) return initials(tags[n]); const p = pos.get(n); return p?.number ? p.number : social ? initials(n) : (first(n).slice(0, 2) || '?'); };
   const post = async (body, then) => { try { const d = await call('POST', body); setMine(m => m.filter(e => !e.saved)); setData(d); then && then(d); return d; } catch (e) { setErr(e.message); } };
 
   const add = (sessionId, list) => {
@@ -262,11 +271,13 @@ export default function StatsAdmin({ role, group = 'ladies', date = '' }) {
   // ── Set up a set: lineup on the court, setter, libero, serve ─
   // Someone new turns up mid-game (a name or a nickname)
   const addPlayer = n => { n = String(n || '').trim(); if (!n || sessPlayers.includes(n)) return; post({ action: 'update_session', id: sess.id, lineup: [...sessPlayers, n] }); };
-  if (view.name === 'setup') return <SetSetup data={data} sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} label={label} wrap={wrap} Back={Back} social={social} addPlayer={addPlayer}
+  const saveTags = tg => post({ action: 'update_session', id: sess.id, tags: tg });
+  const others = night.filter(n => !sessPlayers.includes(n));   // tonight's players on other teams
+  if (view.name === 'setup') return <SetSetup data={data} sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} label={label} wrap={wrap} Back={Back} social={social} addPlayer={addPlayer} tags={tags} saveTags={saveTags} others={others}
     onStart={setup => { add(sess.id, [{ skill: 'setstart', data: setup, noUndo: true }]); go('court', { id: sess.id }); }} />;
 
   // ── Live court ───────────────────────────────────────────────
-  if (view.name === 'court') return <Court sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} label={label} wrap={wrap} Back={Back} sync={sync} social={social} addPlayer={addPlayer}
+  if (view.name === 'court') return <Court sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} label={label} wrap={wrap} Back={Back} sync={sync} social={social} addPlayer={addPlayer} tags={tags} saveTags={saveTags} others={others}
     add={list => add(sess.id, list)} undo={() => undo(sess.id)} go={go}
     finish={async () => { try { setData(await call('POST', { action: 'update_session', id: sess.id, status: 'Done' })); go('report', { id: sess.id }); } catch (e) { setErr(e.message); } }} />;
 
@@ -292,48 +303,87 @@ export default function StatsAdmin({ role, group = 'ladies', date = '' }) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// Social games: pick a team from the night (or anyone), and add nicknames for people you don't know yet
+// Social games: that night's players and teams. Drag (or tap) players between teams if they changed,
+// then choose the team to take stats for.
 function NewSocial({ data, wrap, Back, onStart, day }) {
   const [date, setDate] = useState(day || data.today);
-  const [title, setTitle] = useState('');
-  const [sel, setSel] = useState([]);
-  const [teams, setTeams] = useState(null);
-  const [q, setQ] = useState('');
-  const [nick, setNick] = useState('');
+  const [teams, setTeams] = useState(null);       // [{ color, players: [names] }]
+  const [night, setNight] = useState([]);         // everyone signed up that night
+  const [picked, setPicked] = useState(null);     // player tapped, waiting for a team
+  const [drag, setDrag] = useState(null);
+  const [extra, setExtra] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sel, setSel] = useState([]);             // used when there are no teams yet
+  const [title, setTitle] = useState('');
   useEffect(() => {
-    setTeams(null);
-    fetch('/api/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'load_teams', date }) })
-      .then(r => r.json()).then(d => setTeams(d.teams || [])).catch(() => setTeams([]));
+    setTeams(null); setNight([]); setSel([]); setTitle('');
+    const post = body => fetch('/api/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({}));
+    Promise.all([post({ action: 'load_teams', date }), fetch(`/api/session?date=${encodeURIComponent(date)}`).then(r => r.json()).catch(() => ({}))]).then(([tm, ss]) => {
+      const names = [...new Set((ss.signups || []).filter(p => p.type !== 'Waitlist').map(p => p.name).filter(Boolean))];
+      const list = (tm.teams || []).map(x => ({ color: x.color, players: x.players.map(p => p.name) }));
+      const inTeam = new Set(list.flatMap(x => x.players));
+      const left = names.filter(n => !inTeam.has(n));
+      setNight([...new Set([...names, ...inTeam])]);
+      setTeams(list.length ? [...list, ...(left.length ? [{ color: 'Not in a team', players: left, spare: true }] : [])] : []);
+    });
   }, [date]);
-  const toggle = n => setSel(s => (s.includes(n) ? s.filter(x => x !== n) : [...s, n]));
-  const addNick = () => { const n = nick.trim(); if (n && !sel.includes(n)) setSel(s => [...s, n]); setNick(''); };
-  const found = q.trim().length >= 2 ? data.players.filter(p => p.name.toLowerCase().includes(q.trim().toLowerCase()) && !sel.includes(p.name)).slice(0, 12) : [];
+
+  const moveTo = (name, color) => setTeams(ts => ts.map(x => ({ ...x, players: x.color === color ? (x.players.includes(name) ? x.players : [...x.players, name]) : x.players.filter(n => n !== name) })));
+  const startDrag = (e, name) => {
+    const x0 = e.clientX, y0 = e.clientY; let moved = false;
+    const move = ev => { if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return; moved = true; ev.preventDefault(); setDrag({ name, x: ev.clientX, y: ev.clientY }); };
+    const up = ev => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      setDrag(null);
+      if (!moved) return;
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-team]');
+      if (el) moveTo(name, el.dataset.team);
+    };
+    window.addEventListener('pointermove', move, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  };
+  const addExtra = () => { const n = extra.trim(); if (!n) return; if (teams?.length) moveTo(n, (picked && picked.team) || teams[0].color); else if (!sel.includes(n)) setSel(s => [...s, n]); setExtra(''); };
+  const go = async (players, name) => { setBusy(true); await onStart({ kind: 'Social', title: name, date, lineup: players }); setBusy(false); };
+
   return wrap(<>
     <Back />
-    <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">Social game stats</div><div className="lsub">Choose one team. To do both teams, use a second phone.</div></div>
-    <div className="fl" style={{ marginBottom: 10 }}><label>Date</label><input className="inp" type="date" value={date} onChange={e => setDate(e.target.value)} /></div>
+    <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">Social game stats</div><div className="lsub">One team per phone. To do both teams, use a second phone.</div></div>
+    {!day && <div className="fl" style={{ marginBottom: 10 }}><label>Date</label><input className="inp" type="date" value={date} onChange={e => setDate(e.target.value)} /></div>}
+    {teams === null && <div className="lsub" style={{ padding: '0 4px' }}>Loading that night's teams…</div>}
     {teams && teams.length > 0 && <>
-      <div className="st-h">Teams that night</div>
-      <div className="st-chips">{teams.map(tm => <button key={tm.color} className={`st-chip${title === tm.color ? ' on' : ''}`} onClick={() => { setTitle(tm.color); setSel(tm.players.map(p => p.name)); }}>{tm.color} · {tm.players.length}</button>)}</div>
+      <div className="lsub" style={{ margin: '0 4px 10px' }}>Players changed? Drag a name to another team, or tap a name and then the team.</div>
+      {teams.map(tm => (
+        <div key={tm.color} data-team={tm.color} className="card" style={{ padding: 12, marginBottom: 10, border: picked ? '2px dashed #0d1b5e' : undefined }}
+          onClick={() => { if (picked) { moveTo(picked.name, tm.color); setPicked(null); } }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <div style={{ flex: 1, fontWeight: 800 }}>{tm.color} <span style={{ fontWeight: 500, color: '#6e6e73' }}>· {tm.players.length}</span></div>
+            {!tm.spare && <button className="btn-primary" style={{ width: 'auto', minHeight: 36, padding: '0 14px', fontSize: 14 }} disabled={busy || tm.players.length < 4}
+              onClick={ev => { ev.stopPropagation(); go(tm.players, tm.color); }}>{busy ? '…' : 'Take stats'}</button>}
+          </div>
+          <div className="st-chips" style={{ marginBottom: 0 }}>
+            {tm.players.map(n => <button key={n} className={`st-chip${picked?.name === n ? ' on' : ''}`} style={{ touchAction: 'none' }}
+              onPointerDown={ev => startDrag(ev, n)} onClick={ev => { ev.stopPropagation(); setPicked(picked?.name === n ? null : { name: n, team: tm.color }); }}>{n}</button>)}
+            {!tm.players.length && <span className="lsub">Drop players here</span>}
+          </div>
+        </div>
+      ))}
     </>}
-    <div className="fl" style={{ marginBottom: 10 }}><label>Team name</label><input className="inp" value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Blue" /></div>
-    <div className="st-h">Players ({sel.length})</div>
-    <div className="st-chips">
-      {sel.map(n => <button key={n} className="st-chip on" onClick={() => toggle(n)}>{n} ✕</button>)}
-      {!sel.length && <span className="lsub">Pick a team above, or add players below.</span>}
-    </div>
-    <div className="fl" style={{ marginBottom: 6 }}><label>Find a player</label><input className="inp" value={q} onChange={e => setQ(e.target.value)} placeholder="Type a name" /></div>
-    {found.length > 0 && <div className="st-chips">{found.map(p => <button key={p.name} className="st-chip" onClick={() => { toggle(p.name); setQ(''); }}>{p.name}</button>)}</div>}
-    <div className="fl" style={{ marginBottom: 6 }}><label>Don't know their name? Add a nickname</label>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <input className="inp" value={nick} onChange={e => setNick(e.target.value)} onKeyDown={e => e.key === 'Enter' && addNick()} placeholder="e.g. Red shirt B" />
-        <button className="btn-outline" onClick={addNick}>Add</button>
+    {teams && !teams.length && <>
+      <div className="lsub" style={{ margin: '0 4px 10px' }}>No teams made for this night yet. Choose the players for one team.</div>
+      <div className="fl" style={{ marginBottom: 10 }}><label>Team name</label><input className="inp" value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Blue" /></div>
+      <div className="st-chips">
+        {night.map(n => <button key={n} className={`st-chip${sel.includes(n) ? ' on' : ''}`} onClick={() => setSel(s => (s.includes(n) ? s.filter(x => x !== n) : [...s, n]))}>{n}</button>)}
+        {sel.filter(n => !night.includes(n)).map(n => <button key={n} className="st-chip on" onClick={() => setSel(s => s.filter(x => x !== n))}>{n} ✕</button>)}
+        {!night.length && <span className="lsub">Nobody signed up for this date.</span>}
       </div>
-    </div>
-    <div className="lsub" style={{ margin: '0 4px 16px', fontSize: 13 }}>You can change a nickname to the real name later, from the game's stats.</div>
-    <button className="btn-primary" disabled={busy || sel.length < 4} onClick={async () => { setBusy(true); await onStart({ kind: 'Social', title: title.trim(), date, lineup: sel }); setBusy(false); }}>
-      {busy ? 'Starting…' : sel.length < 4 ? 'Choose at least 4 players' : 'Next: who is where'}</button>
+    </>}
+    {teams && <div className="fl" style={{ marginBottom: 12 }}><label>Someone who didn't sign up</label>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input className="inp" value={extra} onChange={e => setExtra(e.target.value)} onKeyDown={e => e.key === 'Enter' && addExtra()} placeholder="Their name" />
+        <button className="btn-outline" onClick={addExtra}>Add</button>
+      </div>
+    </div>}
+    {teams && !teams.length && <button className="btn-primary" disabled={busy || sel.length < 4} onClick={() => go(sel, title.trim())}>{busy ? 'Starting…' : sel.length < 4 ? 'Choose at least 4 players' : 'Next: who is where'}</button>}
+    {drag && <div className="st-ghost" style={{ left: drag.x, top: drag.y }}><span className="st-chip on" style={{ margin: 0 }}>{drag.name}</span></div>}
   </>);
 }
 
@@ -365,7 +415,8 @@ function NewSession({ data, kind, wrap, Back, onStart, label }) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, social, addPlayer }) {
+function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, social, addPlayer, tags = {}, saveTags, others = [] }) {
+  const [notes, setNotes] = useState(false);
   // Start from the previous set's starting lineup
   const prev = useMemo(() => { const s = [...events].reverse().find(e => e.skill === 'setstart'); try { return s ? JSON.parse(s.data) : null; } catch { return null; } }, [events]);
   const { state } = replay(events);
@@ -458,7 +509,7 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
             onPointerDown={e => startDrag(e, n, z - 1)}
             onClick={() => setZone(zone === z - 1 ? null : z - 1)}>
             <span className="st-dot">{n ? label(n) : z}{n && n === setterNow && <span className="st-badge s">S</span>}</span>
-            <span className="st-nm">{n ? first(n) : `Zone ${z}`}{n && setupRoles[n] && <span className="st-role"> {{ Setter: 'S', Opposite: 'OPP', Middle: 'MB', Outside: 'OH' }[setupRoles[n]]}</span>}</span>
+            <span className="st-nm">{n ? (tags[n] || first(n)) : `Zone ${z}`}{n && setupRoles[n] && <span className="st-role"> {{ Setter: 'S', Opposite: 'OPP', Middle: 'MB', Outside: 'OH' }[setupRoles[n]]}</span>}</span>
           </button>;
         })}
       </div>
@@ -466,14 +517,21 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
     </div><div className="st-right">
     <div className="st-h">{zone !== null ? `Who goes in zone ${zone + 1}?` : 'Bench'}</div>
     <div className="st-chips" data-bench="">
-      {bench.map(n => <button key={n} className="st-chip" style={{ touchAction: 'none' }} onPointerDown={e => startDrag(e, n, null)} onClick={() => put(n)}>{n}</button>)}
+      {bench.map(n => <button key={n} className="st-chip" style={{ touchAction: 'none' }} onPointerDown={e => startDrag(e, n, null)} onClick={() => put(n)}>{tags[n] ? `${tags[n]} · ${first(n)}` : n}</button>)}
       {zone !== null && lu[zone] && <button className="st-chip" style={{ color: '#e5383b' }} onClick={() => setLu(l => { const c = [...l]; c[zone] = ''; return c; })}>Clear spot</button>}
       {!bench.length && <span className="lsub">Everyone is on the court.</span>}
     </div>
+    {social && others.length > 0 && <>
+      <div className="lsub" style={{ margin: '0 4px 6px', fontSize: 13 }}>Add someone from another team tonight:</div>
+      <div className="st-chips">{others.map(n => <button key={n} className="st-chip teal" onClick={() => addPlayer(n)}>+ {n}</button>)}</div>
+    </>}
     {social && <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-      <input className="inp" value={nick} onChange={e => setNick(e.target.value)} onKeyDown={e => e.key === 'Enter' && addNick()} placeholder="Add a player or nickname, e.g. Red shirt B" />
+      <input className="inp" value={nick} onChange={e => setNick(e.target.value)} onKeyDown={e => e.key === 'Enter' && addNick()} placeholder="Someone who didn't sign up" />
       <button className="btn-outline" onClick={addNick}>Add</button>
     </div>}
+    {social && (notes
+      ? <TagsPanel players={players} tags={tags} save={async tg => { await saveTags(tg); setNotes(false); }} close={() => setNotes(false)} />
+      : <button className="btn-outline" style={{ width: '100%', marginBottom: 12 }} onClick={() => setNotes(true)}>Notes: “red shirt” instead of a name{Object.keys(tags).length ? ` (${Object.keys(tags).length})` : ''}</button>)}
     {social && bench.length > 0 && <>
       <div className="st-h">Extra players</div>
       <div className="n-sel">
@@ -491,7 +549,7 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
       </div>
       {fixedRot && <>
         <div className="lsub" style={{ margin: '-4px 4px 10px', fontSize: 13 }}>The setter stays in zone 3 and doesn't rotate or serve. Everyone else rotates 4 → 2 → 1 → 6 → 5 → 4. Who is the setter?</div>
-        <div className="st-chips">{lu.filter(Boolean).map(n => <button key={n} className={`st-chip${setterNow === n ? ' on' : ''}`} onClick={() => pickSetter(n)}>{n}</button>)}</div>
+        <div className="st-chips">{lu.filter(Boolean).map(n => <button key={n} className={`st-chip${setterNow === n ? ' on' : ''}`} onClick={() => pickSetter(n)}>{tags[n] || n}</button>)}</div>
       </>}
     </> : <>
     {canFix && <>
@@ -530,14 +588,14 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
 }
 
 // ═══════════════════════════════════════════════════════════════
-function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, finish, sync, social, addPlayer }) {
+function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, finish, sync, social, addPlayer, tags = {}, saveTags, others = [] }) {
   const { state, taps } = useMemo(() => replay(events), [events]);
   const [sel, setSel] = useState(null);           // player picked on the court
   const [panel, setPanel] = useState(null);       // 'sub' | 'libero'
   const [subOut, setSubOut] = useState(null);
   const [order, setOrder] = useState(!!social);   // false = playing positions, true = rotation order (social: always)
   const [nick, setNick] = useState('');
-  const nm = n => (social && (!pos.get(n) || pos.get(n).nick) ? n : first(n));
+  const nm = n => (tags[n] ? tags[n] : social && (!pos.get(n) || pos.get(n).nick) ? n : first(n));
   useEffect(() => { setSel(null); }, [events.length]);
   if (!state.started) return wrap(<>
     <Back />
@@ -600,21 +658,26 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
     </div><div className="st-right">
     {panel === 'sub' && (
       <div className="card" style={{ padding: 14 }}>
-        <div style={{ fontWeight: 700, marginBottom: 8 }}>{subOut ? `${first(subOut)} out. Who comes in?` : 'Tap the player coming off on the court'}</div>
-        {subOut && <div className="st-chips">{players.filter(n => !state.lineup.includes(n) && n !== state.libero).map(n => <button key={n} className="st-chip" onClick={() => { add([{ skill: 'sub', data: { out: subOut, in: n } }]); setPanel(null); setSubOut(null); }}>{n}</button>)}</div>}
+        <div style={{ fontWeight: 700, marginBottom: 8 }}>{subOut ? `${nm(subOut)} out. Who comes in?` : 'Tap the player coming off on the court'}</div>
+        {subOut && <div className="st-chips">{players.filter(n => !state.lineup.includes(n) && n !== state.libero).map(n => <button key={n} className="st-chip" onClick={() => { add([{ skill: 'sub', data: { out: subOut, in: n } }]); setPanel(null); setSubOut(null); }}>{tags[n] ? `${tags[n]} · ${first(n)}` : n}</button>)}</div>}
+        {subOut && social && others.length > 0 && <>
+          <div className="lsub" style={{ margin: '0 0 6px', fontSize: 13 }}>From another team tonight:</div>
+          <div className="st-chips">{others.map(n => <button key={n} className="st-chip teal" onClick={() => { addPlayer(n); add([{ skill: 'sub', data: { out: subOut, in: n } }]); setPanel(null); setSubOut(null); }}>{n}</button>)}</div>
+        </>}
         {subOut && social && <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-          <input className="inp" value={nick} onChange={e => setNick(e.target.value)} placeholder="Someone new, e.g. Red shirt B" />
+          <input className="inp" value={nick} onChange={e => setNick(e.target.value)} placeholder="Someone who didn't sign up" />
           <button className="btn-outline" onClick={() => { const n = nick.trim(); if (n) addPlayer(n); setNick(''); }}>Add</button>
         </div>}
         <button className="btn-outline" style={{ width: '100%' }} onClick={() => { setPanel(null); setSubOut(null); }}>Cancel</button>
       </div>
     )}
+    {panel === 'tags' && <TagsPanel players={players} tags={tags} save={async tg => { await saveTags(tg); setPanel(null); }} close={() => setPanel(null)} />}
     {panel === 'libero' && <LiberoPanel state={state} players={players} done={d => { if (d) add([{ skill: 'libero', data: d }]); setPanel(null); }} />}
 
     {!panel && <>
       {sel ? (
         <div className="st-acts">
-          <div className="st-acth"><b>{sel}</b><button className="st-mb" onClick={() => setSel(null)}>Cancel</button></div>
+          <div className="st-acth"><b>{tags[sel] || sel}{tags[sel] && <span style={{ fontWeight: 500, color: '#6e6e73' }}> · {sel}</span>}</b><button className="st-mb" onClick={() => setSel(null)}>Cancel</button></div>
           {SKILLS.filter(s => s.key !== 'serve' || (state.serving === 'us' && sel === state.court[0])).map(s => (
             <div key={s.key} className={`st-act${state.next === s.key ? ' guess' : ''}`}>
               <span className="st-actl">{s.label}</span>
@@ -632,15 +695,35 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
       <div className="st-more">
         <button className="st-mb" onClick={() => setPanel('sub')}>Sub</button>
         {!social && <button className="st-mb" onClick={() => setPanel('libero')}>Libero</button>}
+        {social && <button className="st-mb" onClick={() => setPanel('tags')}>Notes</button>}
         <button className="st-mb" onClick={() => add([{ skill: 'serving', result: state.serving === 'us' ? 'them' : 'us' }])}>Fix who serves</button>
         <button className="st-mb" style={{ color: '#0d1b5e' }} onClick={() => { if (confirm(`End ${social ? 'game' : 'set'} ${state.set} at ${state.us}–${state.them}?`)) add([{ skill: 'endset' }]); }}>End {social ? 'game' : 'set'}</button>
       </div>
       <div className="st-feed">
-        {recent.map(t => <div key={t.id}><b style={{ color: '#1c1c1e' }}>{first(t.player)}</b> · {SKILL[t.skill]?.label || t.skill} · {(SKILL[t.skill]?.results.find(r => r[0] === t.result) || [])[1] || t.result}{t.won ? ` → point ${t.won === 'us' ? 'us' : 'them'}` : ''}</div>)}
+        {recent.map(t => <div key={t.id}><b style={{ color: '#1c1c1e' }}>{nm(t.player)}</b> · {SKILL[t.skill]?.label || t.skill} · {(SKILL[t.skill]?.results.find(r => r[0] === t.result) || [])[1] || t.result}{t.won ? ` → point ${t.won === 'us' ? 'us' : 'them'}` : ''}</div>)}
       </div>
     </>}
     </div></div>
   </>);
+}
+
+// Notes for players whose name we don't remember: the note shows on the court, stats stay under the name
+function TagsPanel({ players, tags, save, close }) {
+  const [tg, setTg] = useState({ ...tags });
+  const [busy, setBusy] = useState(false);
+  return <div className="card" style={{ padding: 14 }}>
+    <div style={{ fontWeight: 700 }}>Notes</div>
+    <div className="lsub" style={{ marginTop: 2, marginBottom: 10, fontSize: 13 }}>Can't remember a name? Write something like “red shirt”. That shows on the court instead of the name, and the stats are still saved under the real name.</div>
+    {players.map(n => (
+      <div key={n} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+        <span style={{ width: 110, fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n}</span>
+        <input className="inp" style={{ flex: 1, minHeight: 40 }} value={tg[n] || ''} onChange={e => setTg({ ...tg, [n]: e.target.value })} placeholder="e.g. red shirt" />
+      </div>))}
+    <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+      <button className="btn-outline" style={{ flex: 1 }} onClick={close}>Cancel</button>
+      <button className="btn-primary" style={{ flex: 2 }} disabled={busy} onClick={async () => { setBusy(true); await save(Object.fromEntries(Object.entries(tg).map(([k, v]) => [k, String(v || '').trim()]).filter(([, v]) => v))); setBusy(false); }}>{busy ? 'Saving…' : 'Save notes'}</button>
+    </div>
+  </div>;
 }
 
 function LiberoPanel({ state, players, done }) {
