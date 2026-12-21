@@ -197,6 +197,13 @@ export function lineupStats(rallies) {
 // Short WhatsApp summary for one player.
 export function playerReport(st, session) {
   const first = String(st.name).split(' ')[0];
+  if (session.kind === 'Social') {
+    // Just for fun: the highlights only
+    const bits = [[st.points, 'point'], [st.serve.aces, 'ace'], [st.attack.kills, 'kill'], [st.block.stuffs, 'block'], [st.dig.digs, 'dig']]
+      .filter(([v]) => v).map(([v, w]) => `${v} ${w}${v > 1 ? 's' : ''}`);
+    if (!bits.length) return '';
+    return `Hi ${first}! Your stats from volleyball on ${session.dateLabel || session.date} 🏐\n\n${bits.join(' · ')}\n\nSee you next game!`;
+  }
   const what = session.kind === 'Social' ? `social volleyball${session.title ? ` (${session.title})` : ''}` : session.kind === 'Match' ? `the match${session.title ? ` against ${session.title}` : ''}` : `training${session.title ? ` (${session.title})` : ''}`;
   const lines = [];
   if (st.serve.tries) lines.push(`Serving: ${st.serve.tries - st.serve.errors} of ${st.serve.tries} in${st.serve.aces ? `, ${st.serve.aces} ace${st.serve.aces > 1 ? 's' : ''}` : ''}`);

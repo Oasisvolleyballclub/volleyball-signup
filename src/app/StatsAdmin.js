@@ -678,7 +678,13 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
       {sel ? (
         <div className="st-acts">
           <div className="st-acth"><b>{tags[sel] || sel}{tags[sel] && <span style={{ fontWeight: 500, color: '#6e6e73' }}> · {sel}</span>}</b><button className="st-mb" onClick={() => setSel(null)}>Cancel</button></div>
-          {SKILLS.filter(s => {
+          {social ? SOCIAL_ACTS.filter(([k]) => k !== 'serve' || (state.serving === 'us' && sel === state.court[0])).map(([key, label, opts]) => (
+            <div key={key} className="st-act">
+              <span className="st-actl">{label}</span>
+              {opts.map(([k, l, p]) => { const n = taps.filter(x => x.player === sel && x.skill === key && x.result === k).length;
+                return <button key={k} className={`st-ab ${p}`} onClick={() => tap(key, k)}>{l}{n > 0 && <span className="st-cnt">{n}</span>}</button>; })}
+            </div>
+          )) : SKILLS.filter(s => {
             const receive = state.serving === 'them' && !state.rallyLast;   // first touch after their serve
             if (s.key === 'serve') return state.serving === 'us' && sel === state.court[0];
             if (s.key === 'pass') return receive;   // pass = serve receive only
@@ -807,6 +813,31 @@ function RotationChart({ rows }) {
 }
 
 // Where our points came from, and how we gave points away
+// Social games are just for fun: only the highlights and errors
+const SOCIAL_ACTS = [
+  ['serve', 'Serve', [['ace', 'Ace', 'us'], ['error', 'Error', 'them']]],
+  ['attack', 'Attack', [['kill', 'Kill', 'us'], ['error', 'Error', 'them']]],
+  ['block', 'Block', [['stuff', 'Block', 'us']]],
+  ['dig', 'Dig', [['dig', 'Dig', '']]],
+];
+function SocialTable({ rows, onPick }) {
+  return (
+    <div className="card" style={{ padding: '6px 10px', overflowX: 'auto' }}>
+      <table className="st-tbl">
+        <thead><tr><th>Player</th><th>Points</th><th>Aces</th><th>Kills</th><th>Blocks</th><th>Digs</th><th>Errors</th></tr></thead>
+        <tbody>{rows.map(s => (
+          <tr key={s.name} onClick={() => onPick?.(s.name)} style={{ cursor: onPick ? 'pointer' : 'default' }}>
+            <td style={{ fontWeight: 600 }}>{s.name}</td>
+            <td style={{ fontWeight: 800 }}>{s.points || '–'}</td>
+            <td>{s.serve.aces || '–'}</td><td>{s.attack.kills || '–'}</td><td>{s.block.stuffs || '–'}</td><td>{s.dig.digs || '–'}</td>
+            <td style={{ color: s.errors ? '#e5383b' : undefined }}>{s.errors || '–'}</td>
+          </tr>))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 const WON = [['Their errors', r => r.skill === 'point', '#6366f1'], ['Attack', r => r.skill === 'attack', '#1f9d55'], ['Block', r => r.skill === 'block', '#a855f7'], ['Ace', r => r.skill === 'serve', '#f5b700'], ['Dig over for a point', r => r.skill === 'dig', '#0a9e91']];
 const LOST = [['Their good play', r => r.skill === 'point', '#e5383b'], ['Attack errors', r => r.skill === 'attack', '#f97316'], ['Serve errors', r => r.skill === 'serve', '#f5b700'], ['Aced on serve receive', r => r.skill === 'pass', '#a855f7'], ['Other errors', r => !['point', 'attack', 'serve', 'pass'].includes(r.skill), '#8e8e93']];
 function PointsCard({ rallies }) {
@@ -909,10 +940,10 @@ function Report({ sess, events, players, pos, isAdmin, wrap, Back, go, reopen, r
       </>
     ) : (<>
       {stats.length > 0 && <button className="btn-primary" style={{ background: '#1f9d55', marginBottom: 4 }} onClick={() => setSending(true)}><Icon n="chat" size={18} />Send players their stats</button>}
-      {rallies.length > 0 && <><div className="st-h">Where the points came from</div><PointsCard rallies={rallies} /></>}
+      {!social && rallies.length > 0 && <><div className="st-h">Where the points came from</div><PointsCard rallies={rallies} /></>}
       {!social && (sess.kind === 'Match' || rallies.some(r => r.S)) && <><div className="st-h">Rotations</div><RotationChart rows={rotationStats(rallies, taps)} /></>}
       <div className="st-h">Players</div>
-      {stats.length ? <PlayerTable rows={stats} onPick={n => go('player', { player: n })} /> : <div className="lsub" style={{ padding: '0 4px' }}>No stats yet.</div>}
+      {stats.length ? (social ? <SocialTable rows={stats} onPick={n => go('player', { player: n })} /> : <PlayerTable rows={stats} onPick={n => go('player', { player: n })} />) : <div className="lsub" style={{ padding: '0 4px' }}>No stats yet.</div>}
       {Object.keys(drills).length > 0 && <>
         <div className="st-h">Drills</div>
         {Object.entries(drills).map(([d, rows]) => (
@@ -1033,9 +1064,9 @@ function SocialPlayers({ data, events, wrap, Back, go }) {
   return wrap(<>
     <Back />
     <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">All players</div><div className="lsub">{sessions.length} game{sessions.length !== 1 ? 's' : ''} · {rallies.length} rallies</div></div>
-    {rallies.length > 0 && <PointsCard rallies={rallies} />}
+
     <input className="inp" style={{ margin: '12px 0' }} value={q} onChange={e => setQ(e.target.value)} placeholder="Find a player" />
-    {stats.length ? <PlayerTable rows={stats} onPick={n => go('player', { player: n })} /> : <div className="lsub" style={{ padding: '0 4px' }}>No stats yet.</div>}
+    {stats.length ? <SocialTable rows={stats} onPick={n => go('player', { player: n })} /> : <div className="lsub" style={{ padding: '0 4px' }}>No stats yet.</div>}
   </>);
 }
 
@@ -1047,6 +1078,14 @@ function PlayerPage({ name, data, events, pos, wrap, Back, go, social }) {
   return wrap(<>
     <Back to="analysis" text={social ? 'All players' : 'Team analysis'} />
     <div style={{ padding: '4px 4px 12px' }}><div className="ltitle">{name}</div><div className="lsub">{[pos.get(name)?.number && `#${pos.get(name).number}`, pos.get(name)?.position].filter(Boolean).join(' · ') || (social ? 'All social games' : 'All matches and practices')}</div></div>
+    {social ? <div className="card" style={{ padding: '4px 14px' }}>
+      {row('Points scored', s.points)}
+      {row('Aces', s.serve.aces || '–')}
+      {row('Kills', s.attack.kills || '–')}
+      {row('Blocks', s.block.stuffs || '–')}
+      {row('Digs', s.dig.digs || '–')}
+      {row('Errors', s.errors || '–')}
+    </div> :
     <div className="card" style={{ padding: '4px 14px' }}>
       {row('Points scored', s.points)}
       {row('Plus / minus on court', s.rallies ? `${s.plusMinus > 0 ? '+' : ''}${s.plusMinus} in ${s.rallies} rallies` : '–')}
@@ -1057,7 +1096,7 @@ function PlayerPage({ name, data, events, pos, wrap, Back, go, social }) {
       {row('Blocking', s.block.stuffs || s.block.touches ? `${s.block.stuffs} stuffs · ${s.block.touches} touches` : '–')}
       {row('Digs', s.dig.digs ? `${s.dig.digs}${s.dig.points ? ` · ${s.dig.points} won the point` : ''}` : '–')}
       {Object.entries(s.drills).map(([d, v]) => row(`${d} drill`, `${v.made}/${v.tries} · ${Math.round(v.made / v.tries * 100)}%`))}
-    </div>
+    </div>}
     {!social && s.rallies > 0 && <><div className="st-h">Team when she is on court, by rotation</div><RotationChart rows={byS} /></>}
   </>);
 }
