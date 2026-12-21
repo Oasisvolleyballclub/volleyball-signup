@@ -50,6 +50,11 @@ button.card{border:none;font:inherit;color:inherit;}
 .st-actl{width:52px;flex-shrink:0;font-size:12px;font-weight:700;color:#6e6e73;text-transform:uppercase;letter-spacing:.03em;}
 .st-ab{flex:1;min-height:42px;border-radius:10px;border:1px solid #e5e5ea;background:#fff;font-size:14px;font-weight:700;color:#1c1c1e;padding:0 4px;}
 .st-ab.us{background:#1f9d55;border-color:#1f9d55;color:#fff;}
+.st-ab.pick{outline:3px solid #0d1b5e;outline-offset:2px;transform:scale(1.04);z-index:1;}
+.st-hint{text-align:center;font-size:14px;color:#6e6e73;margin:2px 0 8px;min-height:20px;}
+.st-hint.on{color:#0d1b5e;}
+.st-court.wait{box-shadow:0 0 0 3px #f5b700 inset;}
+.st-court.wait .st-dot{border-color:#b86e00;}
 .st-ab.them{background:#e5383b;border-color:#e5383b;color:#fff;}
 .st-score{display:flex;align-items:center;justify-content:center;gap:14px;margin:2px 0 10px;}
 .st-sc{font-size:40px;font-weight:800;letter-spacing:-.03em;color:#1c1c1e;min-width:64px;text-align:center;line-height:1;}
@@ -590,7 +595,7 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
 // ═══════════════════════════════════════════════════════════════
 function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, finish, sync, social, addPlayer, tags = {}, saveTags, others = [] }) {
   const { state, taps } = useMemo(() => replay(events), [events]);
-  const [sel, setSel] = useState(null);           // player picked on the court
+  const [sel, setSel] = useState(null);           // action picked, waiting for the player
   const [panel, setPanel] = useState(null);       // 'sub' | 'libero'
   const [subOut, setSubOut] = useState(null);
   const [order, setOrder] = useState(!!social);   // false = playing positions, true = rotation order (social: always)
@@ -610,13 +615,25 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
   // Spots on the picture: playing positions (with the rotation spot shown small) or the order at the serve
   const fixedRot = !social && state.fixed >= 0;
   const slots = order || fixedRot ? state.court.map((n, i) => ({ name: n, rot: i + 1 })) : playPositions(state.court, roleOf);
-  const tap = (skill, res) => {
-    const list = [{ player: sel, skill, result: res }];
+  // Action first, then the player. Serves need no player tap: the server in zone 1 is known.
+  const record = (player, skill, res) => {
+    const list = [{ player, skill, result: res }];
     // A kill also gives the setter an assist, unless the setter made the touch before it
-    if (skill === 'attack' && res === 'kill' && state.setter && sel !== state.setter && state.court.includes(state.setter) && state.rallyLast?.player !== state.setter)
+    if (skill === 'attack' && res === 'kill' && state.setter && player !== state.setter && state.court.includes(state.setter) && state.rallyLast?.player !== state.setter)
       list.unshift({ player: state.setter, skill: 'set', result: 'assist' });
     add(list);
   };
+  const tapAction = (skill, res) => {
+    if (skill === 'serve' && state.serving === 'us' && state.court[0]) { record(state.court[0], skill, res); setSel(null); return; }
+    setSel(sel && sel.skill === skill && sel.res === res ? null : { skill, res });
+  };
+  const tapPlayer = (n, rot) => {
+    if (panel === 'sub') { setSubOut(state.lineup[rot - 1]); return; }
+    if (!n || !sel) return;
+    record(n, sel.skill, sel.res); setSel(null);
+  };
+  const rows = social ? SOCIAL_ACTS : SKILLS.map(s => [s.key, s.label, s.results.map(([k, l, p]) => [k, s.key === 'pass' ? (k === '0' ? '0 Aced' : k) : l, p || ''])]);
+  const selLabel = sel ? `${(rows.find(r => r[0] === sel.skill) || [])[1] || ''} · ${((rows.find(r => r[0] === sel.skill) || [, , []])[2].find(o => o[0] === sel.res) || [])[1] || ''}` : '';
   const recent = [...taps].reverse().slice(0, 3);
 
   return wrap(<>
@@ -632,33 +649,10 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
       <div style={{ textAlign: 'center' }}><div className="st-scl">{social ? 'Them' : (sess.title || 'Them').slice(0, 10)}{state.serving === 'them' && <span className="st-srv" />}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><div className="st-sc">{state.them}</div><button className="st-minus" aria-label="Take a point off them" onClick={() => state.them && add([{ skill: 'adj', result: 'them' }])}>−</button></div></div>
     </div>
-    <div className="st-court">
-      <div className="st-net" />
-      <div className="st-grid">
-        {SPOTS.map(([z, c, r]) => {
-          const { name: n, rot } = slots[z - 1];
-          const lib = n && n === state.libero;
-          return <button key={z} className={`st-spot${lib ? ' lib' : ''}${sel === n ? ' sel' : ''}`} style={{ gridColumn: c + 1, gridRow: r + 1 }}
-            onClick={() => { if (panel === 'sub') { setSubOut(state.lineup[rot - 1]); return; } setSel(sel === n ? null : n); }}>
-            <span className="st-dot">{n ? label(n) : ''}{n && n === state.setter && <span className="st-badge s">S</span>}{rot === 1 && state.serving === 'us' && <span className="st-badge">SERVE</span>}
-              {!order && !fixedRot && <span className="st-rot">{rot}</span>}</span>
-            <span className="st-nm">{nm(n)}{!social && roleOf(n) && <span className="st-role"> {ROLE_SHORT[roleOf(n)] || ''}</span>}</span>
-          </button>;
-        })}
-      </div>
-    </div>
-    <div className="st-rotbar">
-      <button className="st-mb" onClick={() => add([{ skill: 'rot', result: '-1' }])}>↺ Back</button>
-      {social || fixedRot
-        ? <div className="lsub" style={{ flex: 1, textAlign: 'center', fontSize: 13, margin: 0 }}>{state.queue.length ? `Next in: ${state.queue.slice(0, 2).map(nm).join(', ')}` : state.setter ? `${nm(state.setter)} stays as setter` : ''}</div>
-        : <button className="st-mb" style={{ flex: 1 }} onClick={() => setOrder(o => !o)}>{order ? 'Show playing positions' : 'Show rotation order'}</button>}
-      <button className="st-mb on" onClick={() => add([{ skill: 'rot', result: '1' }])}>Rotate ↻</button>
-    </div>
 
-    </div><div className="st-right">
     {panel === 'sub' && (
       <div className="card" style={{ padding: 14 }}>
-        <div style={{ fontWeight: 700, marginBottom: 8 }}>{subOut ? `${nm(subOut)} out. Who comes in?` : 'Tap the player coming off on the court'}</div>
+        <div style={{ fontWeight: 700, marginBottom: 8 }}>{subOut ? `${nm(subOut)} out. Who comes in?` : 'Tap the player coming off on the court below'}</div>
         {subOut && <div className="st-chips">{players.filter(n => !state.lineup.includes(n) && n !== state.libero).map(n => <button key={n} className="st-chip" onClick={() => { add([{ skill: 'sub', data: { out: subOut, in: n } }]); setPanel(null); setSubOut(null); }}>{tags[n] ? `${tags[n]} · ${first(n)}` : n}</button>)}</div>}
         {subOut && social && others.length > 0 && <>
           <div className="lsub" style={{ margin: '0 0 6px', fontSize: 13 }}>From another team tonight:</div>
@@ -674,47 +668,54 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
     {panel === 'tags' && <TagsPanel players={players} tags={tags} save={async tg => { await saveTags(tg); setPanel(null); }} close={() => setPanel(null)} />}
     {panel === 'libero' && <LiberoPanel state={state} players={players} done={d => { if (d) add([{ skill: 'libero', data: d }]); setPanel(null); }} />}
 
-    {!panel && <>
-      {sel ? (
-        <div className="st-acts">
-          <div className="st-acth"><b>{tags[sel] || sel}{tags[sel] && <span style={{ fontWeight: 500, color: '#6e6e73' }}> · {sel}</span>}</b><button className="st-mb" onClick={() => setSel(null)}>Cancel</button></div>
-          {social ? SOCIAL_ACTS.filter(([k]) => k !== 'serve' || (state.serving === 'us' && sel === state.court[0])).map(([key, label, opts]) => (
-            <div key={key} className="st-act">
-              <span className="st-actl">{label}</span>
-              {opts.map(([k, l, p]) => { const n = taps.filter(x => x.player === sel && x.skill === key && x.result === k).length;
-                return <button key={k} className={`st-ab ${p}`} onClick={() => tap(key, k)}>{l}{n > 0 && <span className="st-cnt">{n}</span>}</button>; })}
-            </div>
-          )) : SKILLS.filter(s => {
-            const receive = state.serving === 'them' && !state.rallyLast;   // first touch after their serve
-            if (s.key === 'serve') return state.serving === 'us' && sel === state.court[0];
-            if (s.key === 'pass') return receive;   // pass = serve receive only
-            if (s.key === 'dig') return !receive;   // dig = defence
-            return true;
-          }).map(s => (
-            <div key={s.key} className={`st-act${state.next === s.key ? ' guess' : ''}`}>
-              <span className="st-actl">{s.label}</span>
-              {s.results.map(([k, l, p]) => { const n = taps.filter(x => x.player === sel && x.skill === s.key && x.result === k).length;
-                return <button key={k} className={`st-ab${p ? ` ${p}` : ''}`} onClick={() => tap(s.key, k)}>{s.key === 'pass' ? (k === '0' ? '0 Aced' : k) : l}{n > 0 && <span className="st-cnt">{n}</span>}</button>; })}
-            </div>
-          ))}
-        </div>
-      ) : <div className="lsub" style={{ textAlign: 'center', margin: '2px 0 10px' }}>Tap the player, then what {social ? 'they' : 'she'} did</div>}
-      <div className="st-pts">
-        <button className="st-pb" style={{ background: '#e8f7ee', color: '#1f9d55' }} onClick={() => add([{ skill: 'point', result: 'us' }])}>+1 Us<div style={{ fontSize: 11, fontWeight: 600 }}>their error</div></button>
-        <button className="st-pb" style={{ background: '#fdecec', color: '#e5383b' }} onClick={() => add([{ skill: 'point', result: 'them' }])}>+1 Them<div style={{ fontSize: 11, fontWeight: 600 }}>their point</div></button>
-        <button className="st-pb" style={{ background: 'rgba(118,118,128,.12)', color: '#3a3a3c' }} onClick={undo}>Undo</button>
+    {!panel && <div className="st-acts">
+      {rows.map(([key, label, opts]) => {
+        const off = key === 'serve' && state.serving !== 'us';
+        return <div key={key} className={`st-act${!social && state.next === key ? ' guess' : ''}`}>
+          <span className="st-actl">{label}</span>
+          {opts.map(([k, l, p]) => <button key={k} className={`st-ab${p ? ` ${p}` : ''}${sel && sel.skill === key && sel.res === k ? ' pick' : ''}`} style={off ? { opacity: .45 } : undefined} onClick={() => tapAction(key, k)}>{l}</button>)}
+        </div>;
+      })}
+    </div>}
+    </div><div className="st-right">
+
+    <div className={`st-hint${sel ? ' on' : ''}`}>{panel === 'sub' ? 'Tap the player coming off' : sel ? <>{selLabel} → <b>now tap the player</b></> : 'Tap what happened, then who did it'}</div>
+    <div className={`st-court${sel ? ' wait' : ''}`}>
+      <div className="st-net" />
+      <div className="st-grid">
+        {SPOTS.map(([z, c, r]) => {
+          const { name: n, rot } = slots[z - 1];
+          const lib = n && n === state.libero;
+          return <button key={z} className={`st-spot${lib ? ' lib' : ''}`} style={{ gridColumn: c + 1, gridRow: r + 1 }} onClick={() => tapPlayer(n, rot)}>
+            <span className="st-dot">{n ? label(n) : ''}{n && n === state.setter && <span className="st-badge s">S</span>}{rot === 1 && state.serving === 'us' && <span className="st-badge">SERVE</span>}
+              {!order && !fixedRot && <span className="st-rot">{rot}</span>}</span>
+            <span className="st-nm">{nm(n)}{!social && roleOf(n) && <span className="st-role"> {ROLE_SHORT[roleOf(n)] || ''}</span>}</span>
+          </button>;
+        })}
       </div>
-      <div className="st-more">
-        <button className="st-mb" onClick={() => setPanel('sub')}>Sub</button>
-        {!social && <button className="st-mb" onClick={() => setPanel('libero')}>Libero</button>}
-        {social && <button className="st-mb" onClick={() => setPanel('tags')}>Notes</button>}
-        <button className="st-mb" onClick={() => add([{ skill: 'serving', result: state.serving === 'us' ? 'them' : 'us' }])}>Fix who serves</button>
-        <button className="st-mb" style={{ color: '#0d1b5e' }} onClick={() => { if (confirm(`End ${social ? 'game' : 'set'} ${state.set} at ${state.us}–${state.them}?`)) add([{ skill: 'endset' }]); }}>End {social ? 'game' : 'set'}</button>
-      </div>
-      <div className="st-feed">
-        {recent.map(t => <div key={t.id}><b style={{ color: '#1c1c1e' }}>{nm(t.player)}</b> · {SKILL[t.skill]?.label || t.skill} · {(SKILL[t.skill]?.results.find(r => r[0] === t.result) || [])[1] || t.result}{t.won ? ` → point ${t.won === 'us' ? 'us' : 'them'}` : ''}</div>)}
-      </div>
-    </>}
+    </div>
+    <div className="st-rotbar">
+      <button className="st-mb" onClick={() => add([{ skill: 'rot', result: '-1' }])}>↺ Back</button>
+      {social || fixedRot
+        ? <div className="lsub" style={{ flex: 1, textAlign: 'center', fontSize: 13, margin: 0 }}>{state.queue.length ? `Next in: ${state.queue.slice(0, 2).map(nm).join(', ')}` : state.setter ? `${nm(state.setter)} stays as setter` : ''}</div>
+        : <button className="st-mb" style={{ flex: 1 }} onClick={() => setOrder(o => !o)}>{order ? 'Show playing positions' : 'Show rotation order'}</button>}
+      <button className="st-mb on" onClick={() => add([{ skill: 'rot', result: '1' }])}>Rotate ↻</button>
+    </div>
+    <div className="st-pts">
+      <button className="st-pb" style={{ background: '#e8f7ee', color: '#1f9d55' }} onClick={() => add([{ skill: 'point', result: 'us' }])}>+1 Us<div style={{ fontSize: 11, fontWeight: 600 }}>their error</div></button>
+      <button className="st-pb" style={{ background: '#fdecec', color: '#e5383b' }} onClick={() => add([{ skill: 'point', result: 'them' }])}>+1 Them<div style={{ fontSize: 11, fontWeight: 600 }}>their point</div></button>
+      <button className="st-pb" style={{ background: 'rgba(118,118,128,.12)', color: '#3a3a3c' }} onClick={undo}>Undo</button>
+    </div>
+    <div className="st-more">
+      <button className="st-mb" onClick={() => { setSel(null); setPanel('sub'); }}>Sub</button>
+      {!social && <button className="st-mb" onClick={() => setPanel('libero')}>Libero</button>}
+      {social && <button className="st-mb" onClick={() => setPanel('tags')}>Notes</button>}
+      <button className="st-mb" onClick={() => add([{ skill: 'serving', result: state.serving === 'us' ? 'them' : 'us' }])}>Fix who serves</button>
+      <button className="st-mb" style={{ color: '#0d1b5e' }} onClick={() => { if (confirm(`End ${social ? 'game' : 'set'} ${state.set} at ${state.us}–${state.them}?`)) add([{ skill: 'endset' }]); }}>End {social ? 'game' : 'set'}</button>
+    </div>
+    <div className="st-feed">
+      {recent.map(t => <div key={t.id}><b style={{ color: '#1c1c1e' }}>{nm(t.player)}</b> · {SKILL[t.skill]?.label || t.skill} · {(SKILL[t.skill]?.results.find(r => r[0] === t.result) || [])[1] || t.result}{t.won ? ` → point ${t.won === 'us' ? 'us' : 'them'}` : ''}</div>)}
+    </div>
     </div></div>
   </>);
 }
