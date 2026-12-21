@@ -678,7 +678,13 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
       {sel ? (
         <div className="st-acts">
           <div className="st-acth"><b>{tags[sel] || sel}{tags[sel] && <span style={{ fontWeight: 500, color: '#6e6e73' }}> · {sel}</span>}</b><button className="st-mb" onClick={() => setSel(null)}>Cancel</button></div>
-          {SKILLS.filter(s => s.key !== 'serve' || (state.serving === 'us' && sel === state.court[0])).map(s => (
+          {SKILLS.filter(s => {
+            const receive = state.serving === 'them' && !state.rallyLast;   // first touch after their serve
+            if (s.key === 'serve') return state.serving === 'us' && sel === state.court[0];
+            if (s.key === 'pass') return receive;   // pass = serve receive only
+            if (s.key === 'dig') return !receive;   // dig = defence
+            return true;
+          }).map(s => (
             <div key={s.key} className={`st-act${state.next === s.key ? ' guess' : ''}`}>
               <span className="st-actl">{s.label}</span>
               {s.results.map(([k, l, p]) => { const n = taps.filter(x => x.player === sel && x.skill === s.key && x.result === k).length;
@@ -801,7 +807,7 @@ function RotationChart({ rows }) {
 }
 
 // Where our points came from, and how we gave points away
-const WON = [['Their errors', r => r.skill === 'point', '#6366f1'], ['Attack', r => r.skill === 'attack', '#1f9d55'], ['Block', r => r.skill === 'block', '#a855f7'], ['Ace', r => r.skill === 'serve', '#f5b700']];
+const WON = [['Their errors', r => r.skill === 'point', '#6366f1'], ['Attack', r => r.skill === 'attack', '#1f9d55'], ['Block', r => r.skill === 'block', '#a855f7'], ['Ace', r => r.skill === 'serve', '#f5b700'], ['Dig over for a point', r => r.skill === 'dig', '#0a9e91']];
 const LOST = [['Their good play', r => r.skill === 'point', '#e5383b'], ['Attack errors', r => r.skill === 'attack', '#f97316'], ['Serve errors', r => r.skill === 'serve', '#f5b700'], ['Aced on serve receive', r => r.skill === 'pass', '#a855f7'], ['Other errors', r => !['point', 'attack', 'serve', 'pass'].includes(r.skill), '#8e8e93']];
 function PointsCard({ rallies }) {
   const block = (title, list, defs) => {
@@ -1049,7 +1055,7 @@ function PlayerPage({ name, data, events, pos, wrap, Back, go, social }) {
       {row('Attacking', s.attack.tries ? `${hitPct(s.attack.pct)} · ${s.attack.kills} K, ${s.attack.errors} E, ${s.attack.tries} att` : '–')}
       {row('Setting', s.set.assists || s.set.errors ? `${s.set.assists} assists · ${s.set.errors} errors` : '–')}
       {row('Blocking', s.block.stuffs || s.block.touches ? `${s.block.stuffs} stuffs · ${s.block.touches} touches` : '–')}
-      {row('Digs', s.dig.digs || '–')}
+      {row('Digs', s.dig.digs ? `${s.dig.digs}${s.dig.points ? ` · ${s.dig.points} won the point` : ''}` : '–')}
       {Object.entries(s.drills).map(([d, v]) => row(`${d} drill`, `${v.made}/${v.tries} · ${Math.round(v.made / v.tries * 100)}%`))}
     </div>
     {!social && s.rallies > 0 && <><div className="st-h">Team when she is on court, by rotation</div><RotationChart rows={byS} /></>}

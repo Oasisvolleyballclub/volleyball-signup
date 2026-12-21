@@ -8,7 +8,7 @@ export const SKILLS = [
   { key: 'attack', label: 'Attack', results: [['kill', 'Kill', 'us'], ['play', 'In play'], ['blocked', 'Blocked', 'them'], ['error', 'Error', 'them']] },
   { key: 'set',    label: 'Set',    results: [['assist', 'Assist'], ['play', 'Good set'], ['error', 'Error', 'them']] },
   { key: 'block',  label: 'Block',  results: [['stuff', 'Stuff', 'us'], ['touch', 'Touch'], ['error', 'Error', 'them']] },
-  { key: 'dig',    label: 'Dig',    results: [['dig', 'Dig'], ['error', 'Error', 'them']] },
+  { key: 'dig',    label: 'Dig',    results: [['dig', 'Dig'], ['point', 'Point', 'us'], ['error', 'Error', 'them']] },   // point: the dig goes over and wins the rally
   { key: 'free',   label: 'Free',   results: [['good', 'Good'], ['error', 'Error', 'them']] },
 ];
 export const SKILL = Object.fromEntries(SKILLS.map(s => [s.key, s]));
@@ -62,7 +62,7 @@ export const setterZone = st => { if (st.fixed >= 0) return null; const i = st.l
 // What the next touch probably is, so only the player and the result need tapping.
 export function guessSkill(st) {
   const last = st.rallyLast;
-  if (!last) return st.serving === 'us' ? 'serve' : 'pass';
+  if (!last) return st.serving === 'us' ? 'serve' : 'pass';   // pass is only serve receive
   if (last.skill === 'serve') return 'dig';
   if (['pass', 'set', 'dig', 'free'].includes(last.skill)) return 'attack';
   return 'dig';
@@ -159,9 +159,9 @@ export function playerStats(taps, rallies, name) {
     attack: { tries: att, kills, errors: aErr, pct: att ? r3((kills - aErr) / att) : null },
     set: { tries: n('set'), assists: n('set', 'assist'), errors: n('set', 'error') },
     block: { stuffs: n('block', 'stuff'), touches: n('block', 'touch'), errors: n('block', 'error') },
-    dig: { digs: n('dig', 'dig'), errors: n('dig', 'error') },
+    dig: { digs: n('dig', 'dig') + n('dig', 'point'), points: n('dig', 'point'), errors: n('dig', 'error') },
     free: { good: n('free', 'good'), errors: n('free', 'error') },
-    points: n('serve', 'ace') + kills + n('block', 'stuff'),
+    points: n('serve', 'ace') + kills + n('block', 'stuff') + n('dig', 'point'),
     errors: mine.filter(e => pointFor(e.skill, e.result) === 'them').length,
     rallies: onFor.length, plusMinus: won - (onFor.length - won),
     drills, total: mine.length,
@@ -204,7 +204,7 @@ export function playerReport(st, session) {
   if (st.attack.tries) lines.push(`Attacking: ${st.attack.kills} kill${st.attack.kills !== 1 ? 's' : ''}, ${st.attack.errors} error${st.attack.errors !== 1 ? 's' : ''} from ${st.attack.tries} attacks (${hitPct(st.attack.pct)})`);
   if (st.set.assists || st.set.errors) lines.push(`Setting: ${st.set.assists} assist${st.set.assists !== 1 ? 's' : ''}${st.set.errors ? `, ${st.set.errors} error${st.set.errors > 1 ? 's' : ''}` : ''}`);
   if (st.block.stuffs || st.block.touches) lines.push(`Blocking: ${st.block.stuffs} stuff block${st.block.stuffs !== 1 ? 's' : ''}, ${st.block.touches} touch${st.block.touches !== 1 ? 'es' : ''}`);
-  if (st.dig.digs) lines.push(`Digs: ${st.dig.digs}`);
+  if (st.dig.digs) lines.push(`Digs: ${st.dig.digs}${st.dig.points ? ` (${st.dig.points} won the point)` : ''}`);
   for (const [d, v] of Object.entries(st.drills)) lines.push(`${d} drill: ${v.made} of ${v.tries} (${pct(v.made, v.tries)}%)`);
   if (!lines.length) return '';
   return `Hi ${first}! Here are your stats from ${what} on ${session.dateLabel || session.date} 🏐\n\n${lines.join('\n')}${st.points ? `\n\nPoints scored: ${st.points}` : ''}\n\nWell done, keep it up!`;
