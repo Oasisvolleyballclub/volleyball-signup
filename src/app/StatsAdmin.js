@@ -35,6 +35,7 @@ button.card{border:none;font:inherit;color:inherit;}
 .st-minus{width:30px;height:30px;border-radius:15px;border:none;background:rgba(118,118,128,.14);color:#3a3a3c;font-size:20px;font-weight:700;line-height:1;}
 .st-ab{position:relative;}
 .st-cnt{position:absolute;top:-6px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#0d1b5e;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+.st-role{font-size:11px;font-weight:700;color:#6e6e73;}
 .st-rot{position:absolute;bottom:-4px;left:-6px;min-width:20px;height:20px;border-radius:10px;background:#fff;border:1.5px solid #9aa4c7;color:#6e6e73;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;}
 .st-spot.sel .st-rot{border-color:#fff;}
 .st-spot.dragging{opacity:.35;}
@@ -434,7 +435,8 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
     <button className="btn-outline" style={{ width: '100%' }} onClick={finish}>{sess.kind === 'Match' ? 'Finish match' : 'Done with scrimmage'}</button>
   </>);
 
-  const roleOf = n => (n === state.libero ? 'Libero' : n === state.setter ? 'Setter' : pos.get(n)?.position || '');
+  const roleOf = n => (n === state.libero ? 'Libero' : state.roles[n] || pos.get(n)?.position || '');
+  const ROLE_SHORT = { Setter: 'S', Opposite: 'OPP', Middle: 'MB', Outside: 'OH', Libero: 'L', 'Defensive specialist': 'DS' };
   // Spots on the picture: playing positions (with the rotation spot shown small) or the order at the serve
   const slots = order ? state.court.map((n, i) => ({ name: n, rot: i + 1 })) : playPositions(state.court, roleOf);
   const tap = (skill, res) => {
@@ -469,7 +471,7 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
             onClick={() => { if (panel === 'sub') { setSubOut(state.lineup[rot - 1]); return; } setSel(sel === n ? null : n); }}>
             <span className="st-dot">{label(n)}{n === state.setter && <span className="st-badge s">S</span>}{rot === 1 && state.serving === 'us' && <span className="st-badge">SERVE</span>}
               {!order && <span className="st-rot">{rot}</span>}</span>
-            <span className="st-nm">{first(n)}{lib ? ' (L)' : ''}</span>
+            <span className="st-nm">{first(n)}{roleOf(n) && <span className="st-role"> {ROLE_SHORT[roleOf(n)] || ''}</span>}</span>
           </button>;
         })}
       </div>

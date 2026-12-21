@@ -29,6 +29,26 @@ export function liveEvents(events) {
   return events.filter(e => e.skill !== 'undo' && !undone.has(e.id));
 }
 
+// Roles in a 5-1, worked out from the starting lineup (zones 1–6 = serving order):
+// the opposite is always three spots from the setter; the middles are the two players the libero replaces
+// (if she replaces two players opposite each other); otherwise the usual order S, OH, MB, OPP, OH, MB.
+export function lineupRoles(lineup, setter, liberoFor = []) {
+  const roles = {};
+  const si = lineup.indexOf(setter);
+  if (si < 0) return roles;
+  const at = k => lineup[(si + k) % 6];
+  roles[setter] = 'Setter';
+  roles[at(3)] = 'Opposite';
+  const pairs = [[1, 4], [2, 5]];   // the two pairs of players opposite each other besides setter/opposite
+  const mids = liberoFor.filter(n => n && n !== setter && n !== at(3));
+  const midPair = mids.length === 2 ? pairs.find(([a, b]) => mids.includes(at(a)) && mids.includes(at(b))) : null;
+  const [m1, m2] = midPair || [2, 5];
+  const [o1, o2] = midPair && midPair[0] === 1 ? [2, 5] : [1, 4];
+  roles[at(m1)] = 'Middle'; roles[at(m2)] = 'Middle';
+  roles[at(o1)] = 'Outside'; roles[at(o2)] = 'Outside';
+  return roles;
+}
+
 // Who is actually on the court: the libero takes the back-row spot of the players she replaces,
 // except the server in zone 1 when we are serving (the libero does not serve).
 export function onCourt(st) {
@@ -52,7 +72,7 @@ export function guessSkill(st) {
 // Replay a session. Returns the live state (for the court screen), every rally (for rotation and lineup numbers)
 // and the taps with the context they happened in.
 export function replay(events) {
-  const st = { set: 0, us: 0, them: 0, serving: 'us', lineup: [], setter: '', libero: '', liberoFor: [], sets: [], rallyLast: null, started: false };
+  const st = { set: 0, us: 0, them: 0, serving: 'us', lineup: [], setter: '', libero: '', liberoFor: [], roles: {}, sets: [], rallyLast: null, started: false };
   const rallies = [], taps = [];
   const ctx = () => ({ set: st.set, S: setterZone(st), serving: st.serving, us: st.us, them: st.them, court: onCourt(st), lineupKey: [...st.lineup].sort().join(' · ') + (st.libero ? ` (L: ${st.libero})` : '') });
   const point = (who, e) => {
@@ -70,12 +90,14 @@ export function replay(events) {
       st.serving = d.serve === 'them' ? 'them' : 'us';
       st.lineup = (d.lineup || []).slice(0, 6); while (st.lineup.length < 6) st.lineup.push('');
       st.setter = d.setter || ''; st.libero = d.libero || ''; st.liberoFor = d.liberoFor || [];
+      st.roles = lineupRoles(st.lineup, st.setter, st.liberoFor);
       continue;
     }
     if (e.skill === 'sub') {
       const i = st.lineup.indexOf(d.out);
       if (i >= 0) st.lineup[i] = d.in;
       if (st.setter === d.out) st.setter = d.in;
+      if (st.roles[d.out]) { st.roles[d.in] = st.roles[d.out]; delete st.roles[d.out]; }
       st.liberoFor = st.liberoFor.map(n => (n === d.out ? d.in : n));
       continue;
     }
