@@ -147,9 +147,11 @@ export function playerStats(taps, rallies, name) {
   const att = n('attack'), kills = n('attack', 'kill'), aErr = n('attack', 'error') + n('attack', 'blocked');
   const drills = {};
   for (const e of mine.filter(e => e.skill.startsWith('drill:'))) {
-    const d = e.skill.slice(6); drills[d] = drills[d] || { made: 0, tries: 0 };
-    drills[d].tries++; if (e.result === 'made') drills[d].made++;
+    const d = e.skill.slice(6); drills[d] = drills[d] || { made: 0, ok: 0, miss: 0, tries: 0 };
+    drills[d].tries++; if (e.result === 'made') drills[d].made++; else if (e.result === 'ok') drills[d].ok++; else drills[d].miss++;
   }
+  // Score: ✓ counts fully, – (in between) counts half, ✗ counts nothing
+  for (const v of Object.values(drills)) v.score = Math.round((v.made + v.ok / 2) / v.tries * 100);
   const onFor = rallies.filter(r => r.court.includes(name));
   const won = onFor.filter(r => r.won === 'us').length;
   return {
@@ -194,6 +196,9 @@ export function lineupStats(rallies) {
     .sort((a, b) => b.rallies - a.rallies);
 }
 
+// "5 ✓ · 2 – · 1 ✗ · 75%"
+export const drillLine = v => [v.made && `${v.made} ✓`, v.ok && `${v.ok} –`, v.miss && `${v.miss} ✗`].filter(Boolean).join(' · ') + ` · ${v.score}%`;
+
 // Short WhatsApp summary for one player.
 export function playerReport(st, session) {
   const first = String(st.name).split(' ')[0];
@@ -212,7 +217,7 @@ export function playerReport(st, session) {
   if (st.set.assists || st.set.errors) lines.push(`Setting: ${st.set.assists} assist${st.set.assists !== 1 ? 's' : ''}${st.set.errors ? `, ${st.set.errors} error${st.set.errors > 1 ? 's' : ''}` : ''}`);
   if (st.block.stuffs || st.block.touches) lines.push(`Blocking: ${st.block.stuffs} stuff block${st.block.stuffs !== 1 ? 's' : ''}, ${st.block.touches} touch${st.block.touches !== 1 ? 'es' : ''}`);
   if (st.dig.digs) lines.push(`Digs: ${st.dig.digs}${st.dig.points ? ` (${st.dig.points} won the point)` : ''}`);
-  for (const [d, v] of Object.entries(st.drills)) lines.push(`${d} drill: ${v.made} of ${v.tries} (${pct(v.made, v.tries)}%)`);
+  for (const [d, v] of Object.entries(st.drills)) lines.push(`${d} drill: ${drillLine(v)}`);
   if (!lines.length) return '';
   return `Hi ${first}! Here are your stats from ${what} on ${session.dateLabel || session.date} 🏐\n\n${lines.join('\n')}${st.points ? `\n\nPoints scored: ${st.points}` : ''}\n\nWell done, keep it up!`;
 }

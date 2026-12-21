@@ -2,7 +2,7 @@
 // Ladies team stats: live court screen (5-1, setter rotations S1–S6), drills, session reports and team analysis.
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Icon from './Icons';
-import { SKILLS, SKILL, DRILLS, POSITIONS, replay, playerStats, rotationStats, lineupStats, playerReport, hitPct, playPositions, lineupRoles } from '@/lib/stats';
+import { SKILLS, SKILL, DRILLS, POSITIONS, replay, playerStats, rotationStats, lineupStats, playerReport, hitPct, playPositions, lineupRoles, drillLine } from '@/lib/stats';
 
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -82,7 +82,7 @@ button.card{border:none;font:inherit;color:inherit;}
 .st-tbl th:first-child,.st-tbl td:first-child{text-align:left;position:sticky;left:0;background:#fff;}
 .st-sync{font-size:12px;font-weight:600;color:#8e8e93;text-align:right;}
 .st-drill{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:8px;}
-.st-dbtn{width:58px;height:50px;border-radius:12px;border:none;font-size:22px;font-weight:800;color:#fff;}
+.st-dbtn{width:52px;height:50px;border-radius:12px;border:none;font-size:22px;font-weight:800;color:#fff;}
 /* Tablet, and phones turned sideways: court on the left, buttons on the right */
 @media (min-width: 700px), (orientation: landscape) and (min-width: 560px) {
   .st-full .st-in{max-width:1180px;}
@@ -764,21 +764,23 @@ function Drills({ sess, events, players, wrap, Back, add, undo, sync }) {
   const [drill, setDrill] = useState(used[used.length - 1] || DRILLS[0]);
   const [custom, setCustom] = useState('');
   const { taps } = useMemo(() => replay(events), [events]);
-  const count = n => { const t = taps.filter(e => e.player === n && e.skill === 'drill:' + drill); return [t.filter(e => e.result === 'made').length, t.length]; };
+  const count = n => { const t = taps.filter(e => e.player === n && e.skill === 'drill:' + drill); const made = t.filter(e => e.result === 'made').length, ok = t.filter(e => e.result === 'ok').length;
+    return t.length ? { made, ok, miss: t.length - made - ok, tries: t.length, score: Math.round((made + ok / 2) / t.length * 100) } : null; };
   const names = [...new Set([...DRILLS, ...used])];
   return wrap(<>
     <div style={{ display: 'flex', alignItems: 'center' }}><Back to="practice" extra={{ id: sess.id }} text="Practice" /><div className="st-sync" style={{ flex: 1 }}>{sync}</div></div>
-    <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">Drills</div><div className="lsub">Tap ✓ or ✗ for every try.</div></div>
+    <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">Drills</div><div className="lsub">Tap for every try: ✓ good, – okay, ✗ missed. – counts as half in the %.</div></div>
     <div className="st-chips">{names.map(d => <button key={d} className={`st-chip${drill === d ? ' on' : ''}`} onClick={() => setDrill(d)}>{d}</button>)}</div>
     <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
       <input className="inp" placeholder="Other drill name" value={custom} onChange={e => setCustom(e.target.value)} />
       <button className="btn-outline" onClick={() => { const d = custom.trim().slice(0, 40); if (d) { setDrill(d); setCustom(''); } }}>Use</button>
     </div>
     {players.map(n => {
-      const [m, t] = count(n);
+      const c = count(n);
       return <div key={n} className="st-drill">
-        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700 }}>{n}</div><div className="lsub">{t ? `${m} of ${t} · ${Math.round(m / t * 100)}%` : 'No tries yet'}</div></div>
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700 }}>{n}</div><div className="lsub">{c ? drillLine(c) : 'No tries yet'}</div></div>
         <button className="st-dbtn" style={{ background: '#e5383b' }} onClick={() => add([{ player: n, skill: 'drill:' + drill, result: 'miss' }])}>✗</button>
+        <button className="st-dbtn" style={{ background: '#f5b700', color: '#4a3500' }} onClick={() => add([{ player: n, skill: 'drill:' + drill, result: 'ok' }])}>–</button>
         <button className="st-dbtn" style={{ background: '#1f9d55' }} onClick={() => add([{ player: n, skill: 'drill:' + drill, result: 'made' }])}>✓</button>
       </div>;
     })}
@@ -949,11 +951,11 @@ function Report({ sess, events, players, pos, isAdmin, wrap, Back, go, reopen, r
         {Object.entries(drills).map(([d, rows]) => (
           <div key={d} className="card" style={{ padding: 14 }}>
             <div style={{ fontWeight: 700, marginBottom: 6 }}>{d}</div>
-            {rows.sort((a, b) => b.made / b.tries - a.made / a.tries).map(r => (
+            {rows.sort((a, b) => b.score - a.score).map(r => (
               <div key={r.name} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
                 <span style={{ width: 80, fontWeight: 600 }}>{first(r.name)}</span>
-                <div className="st-bar"><i style={{ width: `${Math.round(r.made / r.tries * 100)}%`, background: '#1f9d55' }} /></div>
-                <span style={{ width: 70, textAlign: 'right', fontSize: 13 }}>{r.made}/{r.tries} · {Math.round(r.made / r.tries * 100)}%</span>
+                <div className="st-bar"><i style={{ width: `${r.score}%`, background: '#1f9d55' }} /></div>
+                <span style={{ width: 120, textAlign: 'right', fontSize: 13 }}>{drillLine(r)}</span>
               </div>))}
           </div>))}
       </>}
@@ -1095,7 +1097,7 @@ function PlayerPage({ name, data, events, pos, wrap, Back, go, social }) {
       {row('Setting', s.set.assists || s.set.errors ? `${s.set.assists} assists · ${s.set.errors} errors` : '–')}
       {row('Blocking', s.block.stuffs || s.block.touches ? `${s.block.stuffs} stuffs · ${s.block.touches} touches` : '–')}
       {row('Digs', s.dig.digs ? `${s.dig.digs}${s.dig.points ? ` · ${s.dig.points} won the point` : ''}` : '–')}
-      {Object.entries(s.drills).map(([d, v]) => row(`${d} drill`, `${v.made}/${v.tries} · ${Math.round(v.made / v.tries * 100)}%`))}
+      {Object.entries(s.drills).map(([d, v]) => row(`${d} drill`, drillLine(v)))}
     </div>}
     {!social && s.rallies > 0 && <><div className="st-h">Team when she is on court, by rotation</div><RotationChart rows={byS} /></>}
   </>);
