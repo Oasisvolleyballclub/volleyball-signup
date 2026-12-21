@@ -113,7 +113,7 @@ button.card{border:none;font:inherit;color:inherit;}
 const initials = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w.slice(0, 3).map(x => x[0]).join('').toUpperCase() : (w[0] || '?').slice(0, 2); };
 const titleOf = s => s.kind === 'Social' ? `${s.title || 'Social game'}` : s.kind === 'Match' ? `vs ${s.title || 'opponent'}` : `Practice${s.title ? ` · ${s.title}` : ''}`;
 
-export default function StatsAdmin({ role, group = 'ladies' }) {
+export default function StatsAdmin({ role, group = 'ladies', date = '' }) {
   const isAdmin = String(role || '').split(',').includes('admin');
   const social = group === 'social';
   const PKEY = PENDING_KEY + (social ? '-social' : '');
@@ -187,7 +187,8 @@ export default function StatsAdmin({ role, group = 'ladies' }) {
 
   if (!data) return <div className="pad" style={{ textAlign: 'center', color: '#6e6e73', paddingTop: 40 }}>{err ? <><div className="alert-err">{err}</div><button className="btn-outline" style={{ marginTop: 12 }} onClick={load}>Try again</button></> : 'Loading stats…'}</div>;
 
-  const sessions = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date));
+  // Opened from one game night: only that night's stats
+  const sessions = [...data.sessions].filter(s => !date || s.date === date).sort((a, b) => b.date.localeCompare(a.date));
   const sess = view.id ? data.sessions.find(s => s.id === view.id) : null;
   const go = (name, extra = {}) => { setView({ name, ...extra }); window.scrollTo(0, 0); };
   const Back = ({ to = 'home', extra = {}, text = 'Stats' }) => <button className="back-btn" style={{ marginLeft: -6 }} onClick={() => go(to, extra)}><Icon n="back" size={20} />{text}</button>;
@@ -215,7 +216,7 @@ export default function StatsAdmin({ role, group = 'ladies' }) {
         <button className="btn-outline" style={{ flex: 1, minHeight: 52 }} onClick={() => go('analysis')}>{social ? 'All players' : 'Team analysis'}</button>
         {!social && <button className="btn-outline" style={{ flex: 1, minHeight: 52 }} onClick={() => go('team')}>Team list</button>}
       </div>
-      <div className="st-h">{social ? 'Past games' : 'Past matches and practices'}</div>
+      <div className="st-h">{date ? 'Done this night' : social ? 'Past games' : 'Past matches and practices'}</div>
       {!sessions.filter(s => s.status !== 'Live').length && <div className="lsub" style={{ padding: '0 4px' }}>{social ? 'Nothing yet. Tap “Take stats for a team” to start.' : 'Nothing yet. Start a match or practice above.'}</div>}
       {sessions.filter(s => s.status !== 'Live').map(s => {
         const { state } = replay(evFor(s.id));
@@ -236,7 +237,7 @@ export default function StatsAdmin({ role, group = 'ladies' }) {
   }
 
   // ── New match / practice: who is here ───────────────────────
-  if (view.name === 'new' && social) return <NewSocial data={data} wrap={wrap} Back={Back}
+  if (view.name === 'new' && social) return <NewSocial data={data} wrap={wrap} Back={Back} day={date}
     onStart={body => post({ action: 'new_session', ...body }, d => go('setup', { id: d.session.id }))} />;
   if (view.name === 'new') return <NewSession data={data} kind={view.kind} wrap={wrap} Back={Back} label={label}
     onStart={async (body) => { try { const d = await call('POST', { action: 'new_session', ...body }); setData(d); go(body.kind === 'Practice' ? 'practice' : 'setup', { id: d.session.id }); } catch (e) { setErr(e.message); } }} />;
@@ -292,8 +293,8 @@ export default function StatsAdmin({ role, group = 'ladies' }) {
 
 // ═══════════════════════════════════════════════════════════════
 // Social games: pick a team from the night (or anyone), and add nicknames for people you don't know yet
-function NewSocial({ data, wrap, Back, onStart }) {
-  const [date, setDate] = useState(data.today);
+function NewSocial({ data, wrap, Back, onStart, day }) {
+  const [date, setDate] = useState(day || data.today);
   const [title, setTitle] = useState('');
   const [sel, setSel] = useState([]);
   const [teams, setTeams] = useState(null);
@@ -375,7 +376,7 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
   const [rotateIn, setRotateIn] = useState(prev ? prev.rotateIn !== false : true);
   // Practice only: 5-1, or "fixed setter rotation" (setter stays in zone 3, the others go 4 → 2 → 1 → 6 → 5 → 4)
   const canFix = !social && sess.kind === 'Practice';
-  const [fixedRot, setFixedRot] = useState(canFix && prev?.mode === 'fixed');
+  const [fixedRot, setFixedRot] = useState(social ? !!prev?.setter : canFix && prev?.mode === 'fixed');
   const [nick, setNick] = useState('');
   const [libFor, setLibFor] = useState(prev?.liberoFor || null);
   const [serve, setServe] = useState(prev ? (prev.serve === 'us' ? 'them' : 'us') : 'us');
@@ -439,8 +440,8 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
     window.addEventListener('pointercancel', up);
   };
 
-  const setterInOne = social && setterNow && lu[0] === setterNow;
-  const ready = social ? lu.filter(Boolean).length >= 4 && !setterInOne : lu.every(Boolean) && setterNow && !setterOff3;
+  const setterInOne = false;
+  const ready = social ? lu.filter(Boolean).length >= 4 && (!fixedRot || (setterNow && !setterOff3)) : lu.every(Boolean) && setterNow && !setterOff3;
   const setNo = (state.started ? state.set : state.set + 1) || 1;
   const addNick = () => { const n = nick.trim(); if (n) addPlayer(n); setNick(''); };
   return wrap(<>
@@ -483,12 +484,15 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
     </>}
     {drag && <div className="st-ghost" style={{ left: drag.x, top: drag.y }}><span className="st-dot">{label(drag.name)}</span></div>}
     {social ? <>
-      <div className="st-h">Fixed setter</div>
-      <div className="st-chips">
-        <button className={`st-chip${!setterNow ? ' on' : ''}`} onClick={() => setSetter('')}>No fixed setter</button>
-        {lu.filter(Boolean).map(n => <button key={n} className={`st-chip${setterNow === n ? ' on' : ''}`} onClick={() => setSetter(n)}>{n}</button>)}
+      <div className="st-h">Rotation</div>
+      <div className="n-sel">
+        <button className={`n-btn${!fixedRot ? ' on' : ''}`} onClick={() => { setFixedRot(false); setSetter(''); }}>Everyone rotates</button>
+        <button className={`n-btn${fixedRot ? ' on' : ''}`} onClick={() => setFixedRot(true)}>Fixed setter rotation</button>
       </div>
-      {setterNow && <div className="lsub" style={{ margin: '-4px 4px 10px', fontSize: 13, color: setterInOne ? '#e5383b' : undefined }}>{setterInOne ? 'The fixed setter doesn\'t serve, so move her out of zone 1.' : `${setterNow} stays in zone ${lu.indexOf(setterNow) + 1} and doesn't rotate or serve. Everyone else rotates around her.`}</div>}
+      {fixedRot && <>
+        <div className="lsub" style={{ margin: '-4px 4px 10px', fontSize: 13 }}>The setter stays in zone 3 and doesn't rotate or serve. Everyone else rotates 4 → 2 → 1 → 6 → 5 → 4. Who is the setter?</div>
+        <div className="st-chips">{lu.filter(Boolean).map(n => <button key={n} className={`st-chip${setterNow === n ? ' on' : ''}`} onClick={() => pickSetter(n)}>{n}</button>)}</div>
+      </>}
     </> : <>
     {canFix && <>
       <div className="st-h">Rotation</div>
@@ -518,9 +522,9 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
       <button className={`n-btn${serve === 'them' ? ' on' : ''}`} onClick={() => setServe('them')}>They serve</button>
     </div>
     <button className="btn-primary" disabled={!ready} style={{ marginTop: 4 }} onClick={() => onStart(social
-      ? { mode: 'social', lineup: lu, setter: setterNow, serve, rotateIn, queue: bench }
+      ? { mode: 'social', lineup: lu, setter: fixedRot ? setterNow : '', serve, rotateIn, queue: bench }
       : { ...(fixedRot ? { mode: 'fixed' } : {}), lineup: lu, setter: setterNow, libero, liberoFor: libero ? libTargets : [], serve })}>
-      {ready ? `Start ${sess.kind === 'Match' ? 'set' : 'game'} ${setNo}` : social ? (setterInOne ? 'Move the setter out of zone 1' : 'Place at least 4 players') : !lu.every(Boolean) ? 'Place all 6 players' : setterOff3 ? 'Put the setter in zone 3' : 'Choose the setter'}</button>
+      {ready ? `Start ${sess.kind === 'Match' ? 'set' : 'game'} ${setNo}` : social ? (lu.filter(Boolean).length < 4 ? 'Place at least 4 players' : !setterNow ? 'Choose the setter' : 'Put the setter in zone 3') : !lu.every(Boolean) ? 'Place all 6 players' : setterOff3 ? 'Put the setter in zone 3' : 'Choose the setter'}</button>
     </div></div>
   </>);
 }

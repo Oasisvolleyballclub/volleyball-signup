@@ -15,8 +15,8 @@ const SOCIAL = [
   {key:'setup',   label:'Sessions',         icon:'sessions', color:'#0d1b5e', sub:'Publish and edit games'},
   {key:'teams',   label:'Teams',            icon:'users',    color:'#5b3cc4', sub:'Balance and share teams'},
   {key:'players', label:'Players & levels', icon:'star',     color:'#b86e00', sub:'Ratings, attack, receive, setters'},
+  {key:'sstats',  label:'Game stats',       icon:'chart',    color:'#d4537e', sub:'Take stats, see every player\'s numbers'},
   {key:'history', label:'History',          icon:'history',  color:'#636366', sub:'Past games and no-shows'},
-  {key:'sstats',  label:'Stats',            icon:'chart',    color:'#d4537e', sub:'Player stats from games'},
 ];
 const SOCIAL_KEYS = SOCIAL.map(x=>x.key);
 const AREAS = [
@@ -25,7 +25,7 @@ const AREAS = [
   {key:'kids',   label:'Kids',         short:'Kids',   icon:'youth',  color:'#0a9e91', sub:'BISAD groups, attendance, parents'},
   {key:'money',  label:'Money',        short:'Money',  icon:'wallet', color:'#1f9d55', sub:'Finances, admin only'},
 ];
-const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', sstats:'Stats', ladies:'Ladies training', kids:'Kids', money:'Money', team:'Logins'};
+const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', sstats:'Game stats', ladies:'Ladies training', kids:'Kids', money:'Money', team:'Logins'};
 
 const WA_GROUP    = 'https://chat.whatsapp.com/GD7I8r3fnTNLAEN6s6q2b7';
 const AANI_NUM    = '+971501986469';
@@ -1212,6 +1212,11 @@ export default function App() {
                     </button>
                   );
                 })}
+                {tabsFor.includes('sstats')&&(
+                  <button className="btn-primary" style={{marginTop:4,background:'#d4537e'}} onClick={()=>goSection('sstats')}>
+                    <Icon n="chart" size={19}/>Game stats
+                  </button>
+                )}
                 {tabsFor.includes('setup')&&(
                   <button className="btn-primary" style={{marginTop:4}} onClick={()=>{setDraft({...DEF,id:genId()});setEditId(null);goSection('setup');}}>
                     <Icon n="plus" size={19}/>New session
@@ -1219,7 +1224,7 @@ export default function App() {
                 )}
                 <div className="sec" style={{marginTop:28}}>More</div>
                 <div className="glist">
-                  {SOCIAL.filter(t=>['sstats','players','history'].includes(t.key)&&tabsFor.includes(t.key)).map(t=>(
+                  {SOCIAL.filter(t=>['players','history'].includes(t.key)&&tabsFor.includes(t.key)).map(t=>(
                     <button key={t.key} className="grow" onClick={()=>goSection(t.key)}>
                       <span className="gi" style={{background:t.color}}><Icon n={t.icon} size={17} stroke={2}/></span>
                       <span className="gt">{t.label}<span style={{display:'block',fontSize:13,color:'#6e6e73',marginTop:1}}>{t.key==='players'?`${players.length} players · ratings and setters`:t.sub}</span></span>
@@ -1232,12 +1237,13 @@ export default function App() {
             {av==='game'&&game&&(
               <div className="page" style={{padding:'10px 16px 0'}}>
                 <div className="n-sel" style={{marginBottom:4}}>
-                  {[['players','Players'],['teams','Teams'],['details','Details']].filter(([k])=>k!=='teams'||tabsFor.includes('teams')).map(([k,l])=>(
+                  {[['players','Players'],['teams','Teams'],['stats','Stats'],['details','Details']].filter(([k])=>(k!=='teams'||tabsFor.includes('teams'))&&(k!=='stats'||tabsFor.includes('sstats'))).map(([k,l])=>(
                     <button key={k} className={`n-btn${gtab===k?' on':''}`} onClick={()=>setGtab(k)}>{l}</button>
                   ))}
                 </div>
               </div>
             )}
+            {av==='game'&&game&&gtab==='stats'&&tabsFor.includes('sstats')&&<StatsAdmin key={game.id} role={me.role} group="social" date={game.date}/>}
             {av==='game'&&game&&gtab==='details'&&(()=>{
               const n=counts[game.id]||0;
               return(
