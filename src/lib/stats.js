@@ -57,7 +57,7 @@ export function onCourt(st) {
     return p;
   });
 }
-export const setterZone = st => { const i = st.lineup.indexOf(st.setter); return i >= 0 ? i + 1 : null; };
+export const setterZone = st => { if (st.fixed >= 0) return null; const i = st.lineup.indexOf(st.setter); return i >= 0 ? i + 1 : null; };
 
 // What the next touch probably is, so only the player and the result need tapping.
 export function guessSkill(st) {
@@ -101,9 +101,11 @@ export function replay(events) {
       st.lineup = (d.lineup || []).slice(0, 6); while (st.lineup.length < 6) st.lineup.push('');
       st.setter = d.setter || ''; st.libero = d.libero || ''; st.liberoFor = d.liberoFor || [];
       st.social = d.mode === 'social';
-      st.fixed = st.social && st.setter ? st.lineup.indexOf(st.setter) : -1;
+      // Social games and the practice "fixed setter rotation": the setter keeps her spot (zone 3 in practice)
+      st.fixedMode = st.social || d.mode === 'fixed';
+      st.fixed = st.fixedMode && st.setter ? st.lineup.indexOf(st.setter) : -1;
       st.queue = st.social && d.rotateIn ? (d.queue || []).filter(n => n && !st.lineup.includes(n)) : [];
-      st.roles = st.social ? (st.setter ? { [st.setter]: 'Setter' } : {}) : lineupRoles(st.lineup, st.setter);
+      st.roles = st.fixedMode ? (st.setter ? { [st.setter]: 'Setter' } : {}) : lineupRoles(st.lineup, st.setter);
       continue;
     }
     if (e.skill === 'sub') {

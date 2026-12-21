@@ -373,6 +373,9 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
   const [setter, setSetter] = useState(prev?.setter || '');
   const [libero, setLibero] = useState(social ? '' : prev?.libero || players.find(n => pos.get(n)?.position === 'Libero') || '');
   const [rotateIn, setRotateIn] = useState(prev ? prev.rotateIn !== false : true);
+  // Practice only: 5-1, or "fixed setter rotation" (setter stays in zone 3, the others go 4 → 2 → 1 → 6 → 5 → 4)
+  const canFix = !social && sess.kind === 'Practice';
+  const [fixedRot, setFixedRot] = useState(canFix && prev?.mode === 'fixed');
   const [nick, setNick] = useState('');
   const [libFor, setLibFor] = useState(prev?.liberoFor || null);
   const [serve, setServe] = useState(prev ? (prev.serve === 'us' ? 'them' : 'us') : 'us');
@@ -380,7 +383,10 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
   const placed = new Set(lu.filter(Boolean));
   const bench = players.filter(n => !placed.has(n) && n !== libero);
   const setterNow = setter && lu.includes(setter) ? setter : social ? '' : lu.find(n => pos.get(n)?.position === 'Setter') || '';
-  const setupRoles = social ? {} : lineupRoles(lu, setterNow);
+  const setupRoles = social || fixedRot ? {} : lineupRoles(lu, setterNow);
+  // In the fixed setter rotation, picking the setter puts her in zone 3
+  const pickSetter = n => { setSetter(n); if (fixedRot && n && lu.indexOf(n) !== 2) placeAt(n, 2, lu.indexOf(n) >= 0 ? lu.indexOf(n) : null); };
+  const setterOff3 = fixedRot && setterNow && lu[2] !== setterNow;
   const libTargets = libFor ? libFor.filter(n => lu.includes(n)) : lu.filter(n => setupRoles[n] === 'Middle');
   const S = setterNow ? lu.indexOf(setterNow) + 1 : null;
 
@@ -434,13 +440,13 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
   };
 
   const setterInOne = social && setterNow && lu[0] === setterNow;
-  const ready = social ? lu.filter(Boolean).length >= 4 && !setterInOne : lu.every(Boolean) && setterNow;
+  const ready = social ? lu.filter(Boolean).length >= 4 && !setterInOne : lu.every(Boolean) && setterNow && !setterOff3;
   const setNo = (state.started ? state.set : state.set + 1) || 1;
   const addNick = () => { const n = nick.trim(); if (n) addPlayer(n); setNick(''); };
   return wrap(<>
     <Back to={sess.kind === 'Practice' ? 'practice' : 'home'} extra={{ id: sess.id }} text={sess.kind === 'Practice' ? 'Practice' : 'Stats'} />
     <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">{social ? `${sess.title ? sess.title + ' · ' : ''}Game ${setNo}` : sess.kind === 'Match' ? `Set ${setNo}` : `Scrimmage game ${setNo}`}</div>
-      <div className="lsub">{social ? 'Drag players onto the court, or tap a spot and then a name. Zone 1 serves first.' : 'Drag players onto the court, or tap a spot and then a name. Zone 1 serves first. In serving order after the setter: outside, middle, opposite, outside, middle.'}</div></div>
+      <div className="lsub">{social || fixedRot ? 'Drag players onto the court, or tap a spot and then a name. Zone 1 serves first.' : 'Drag players onto the court, or tap a spot and then a name. Zone 1 serves first. In serving order after the setter: outside, middle, opposite, outside, middle.'}</div></div>
     <div className="st-live"><div className="st-left">
     <div className="st-court">
       <div className="st-net" />
@@ -484,8 +490,16 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
       </div>
       {setterNow && <div className="lsub" style={{ margin: '-4px 4px 10px', fontSize: 13, color: setterInOne ? '#e5383b' : undefined }}>{setterInOne ? 'The fixed setter doesn\'t serve, so move her out of zone 1.' : `${setterNow} stays in zone ${lu.indexOf(setterNow) + 1} and doesn't rotate or serve. Everyone else rotates around her.`}</div>}
     </> : <>
-    <div className="st-h">Setter {S ? `· this is S${S}` : ''}</div>
-    <div className="st-chips">{lu.filter(Boolean).map(n => <button key={n} className={`st-chip${setterNow === n ? ' on' : ''}`} onClick={() => setSetter(n)}>{first(n)}</button>)}</div>
+    {canFix && <>
+      <div className="st-h">Rotation</div>
+      <div className="n-sel">
+        <button className={`n-btn${!fixedRot ? ' on' : ''}`} onClick={() => setFixedRot(false)}>5-1</button>
+        <button className={`n-btn${fixedRot ? ' on' : ''}`} onClick={() => { setFixedRot(true); if (setterNow && lu.indexOf(setterNow) !== 2) placeAt(setterNow, 2, lu.indexOf(setterNow)); }}>Fixed setter rotation</button>
+      </div>
+      {fixedRot && <div className="lsub" style={{ margin: '-4px 4px 10px', fontSize: 13 }}>The setter stays in zone 3 and doesn't rotate or serve. Everyone else rotates 4 → 2 → 1 → 6 → 5 → 4.</div>}
+    </>}
+    <div className="st-h">Setter {S && !fixedRot ? `· this is S${S}` : ''}</div>
+    <div className="st-chips">{lu.filter(Boolean).map(n => <button key={n} className={`st-chip${setterNow === n ? ' on' : ''}`} onClick={() => pickSetter(n)}>{first(n)}</button>)}</div>
     </>}
     {!social && <>
     <div className="st-h">Libero</div>
@@ -505,8 +519,8 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
     </div>
     <button className="btn-primary" disabled={!ready} style={{ marginTop: 4 }} onClick={() => onStart(social
       ? { mode: 'social', lineup: lu, setter: setterNow, serve, rotateIn, queue: bench }
-      : { lineup: lu, setter: setterNow, libero, liberoFor: libero ? libTargets : [], serve })}>
-      {ready ? `Start ${sess.kind === 'Match' ? 'set' : 'game'} ${setNo}` : social ? (setterInOne ? 'Move the setter out of zone 1' : 'Place at least 4 players') : !lu.every(Boolean) ? 'Place all 6 players' : 'Choose the setter'}</button>
+      : { ...(fixedRot ? { mode: 'fixed' } : {}), lineup: lu, setter: setterNow, libero, liberoFor: libero ? libTargets : [], serve })}>
+      {ready ? `Start ${sess.kind === 'Match' ? 'set' : 'game'} ${setNo}` : social ? (setterInOne ? 'Move the setter out of zone 1' : 'Place at least 4 players') : !lu.every(Boolean) ? 'Place all 6 players' : setterOff3 ? 'Put the setter in zone 3' : 'Choose the setter'}</button>
     </div></div>
   </>);
 }
@@ -532,7 +546,8 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
   const roleOf = n => (n === state.libero ? 'Libero' : state.roles[n] || pos.get(n)?.position || '');
   const ROLE_SHORT = { Setter: 'S', Opposite: 'OPP', Middle: 'MB', Outside: 'OH', Libero: 'L', 'Defensive specialist': 'DS' };
   // Spots on the picture: playing positions (with the rotation spot shown small) or the order at the serve
-  const slots = order ? state.court.map((n, i) => ({ name: n, rot: i + 1 })) : playPositions(state.court, roleOf);
+  const fixedRot = !social && state.fixed >= 0;
+  const slots = order || fixedRot ? state.court.map((n, i) => ({ name: n, rot: i + 1 })) : playPositions(state.court, roleOf);
   const tap = (skill, res) => {
     const list = [{ player: sel, skill, result: res }];
     // A kill also gives the setter an assist, unless the setter made the touch before it
@@ -551,7 +566,7 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
     <div className="st-score">
       <div style={{ textAlign: 'center' }}><div className="st-scl">Us{state.serving === 'us' && <span className="st-srv" />}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><button className="st-minus" aria-label="Take a point off us" onClick={() => state.us && add([{ skill: 'adj', result: 'us' }])}>−</button><div className="st-sc">{state.us}</div></div></div>
-      <div style={{ textAlign: 'center' }}><div className="st-scl">{social ? 'Game' : 'Set'} {state.set}</div>{!social && <div style={{ fontSize: 20, fontWeight: 800, color: '#0d1b5e', marginTop: 6 }}>S{state.S || '?'}</div>}</div>
+      <div style={{ textAlign: 'center' }}><div className="st-scl">{social ? 'Game' : 'Set'} {state.set}</div>{!social && !fixedRot && <div style={{ fontSize: 20, fontWeight: 800, color: '#0d1b5e', marginTop: 6 }}>S{state.S || '?'}</div>}</div>
       <div style={{ textAlign: 'center' }}><div className="st-scl">{social ? 'Them' : (sess.title || 'Them').slice(0, 10)}{state.serving === 'them' && <span className="st-srv" />}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><div className="st-sc">{state.them}</div><button className="st-minus" aria-label="Take a point off them" onClick={() => state.them && add([{ skill: 'adj', result: 'them' }])}>−</button></div></div>
     </div>
@@ -564,7 +579,7 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
           return <button key={z} className={`st-spot${lib ? ' lib' : ''}${sel === n ? ' sel' : ''}`} style={{ gridColumn: c + 1, gridRow: r + 1 }}
             onClick={() => { if (panel === 'sub') { setSubOut(state.lineup[rot - 1]); return; } setSel(sel === n ? null : n); }}>
             <span className="st-dot">{n ? label(n) : ''}{n && n === state.setter && <span className="st-badge s">S</span>}{rot === 1 && state.serving === 'us' && <span className="st-badge">SERVE</span>}
-              {!order && <span className="st-rot">{rot}</span>}</span>
+              {!order && !fixedRot && <span className="st-rot">{rot}</span>}</span>
             <span className="st-nm">{nm(n)}{!social && roleOf(n) && <span className="st-role"> {ROLE_SHORT[roleOf(n)] || ''}</span>}</span>
           </button>;
         })}
@@ -572,7 +587,7 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
     </div>
     <div className="st-rotbar">
       <button className="st-mb" onClick={() => add([{ skill: 'rot', result: '-1' }])}>↺ Back</button>
-      {social
+      {social || fixedRot
         ? <div className="lsub" style={{ flex: 1, textAlign: 'center', fontSize: 13, margin: 0 }}>{state.queue.length ? `Next in: ${state.queue.slice(0, 2).map(nm).join(', ')}` : state.setter ? `${nm(state.setter)} stays as setter` : ''}</div>
         : <button className="st-mb" style={{ flex: 1 }} onClick={() => setOrder(o => !o)}>{order ? 'Show playing positions' : 'Show rotation order'}</button>}
       <button className="st-mb on" onClick={() => add([{ skill: 'rot', result: '1' }])}>Rotate ↻</button>
@@ -802,7 +817,7 @@ function Report({ sess, events, players, pos, isAdmin, wrap, Back, go, reopen, r
     ) : (<>
       {stats.length > 0 && <button className="btn-primary" style={{ background: '#1f9d55', marginBottom: 4 }} onClick={() => setSending(true)}><Icon n="chat" size={18} />Send players their stats</button>}
       {rallies.length > 0 && <><div className="st-h">Where the points came from</div><PointsCard rallies={rallies} /></>}
-      {!social && (sess.kind === 'Match' || rallies.length > 0) && <><div className="st-h">Rotations</div><RotationChart rows={rotationStats(rallies, taps)} /></>}
+      {!social && (sess.kind === 'Match' || rallies.some(r => r.S)) && <><div className="st-h">Rotations</div><RotationChart rows={rotationStats(rallies, taps)} /></>}
       <div className="st-h">Players</div>
       {stats.length ? <PlayerTable rows={stats} onPick={n => go('player', { player: n })} /> : <div className="lsub" style={{ padding: '0 4px' }}>No stats yet.</div>}
       {Object.keys(drills).length > 0 && <>
