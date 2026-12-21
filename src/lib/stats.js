@@ -29,23 +29,14 @@ export function liveEvents(events) {
   return events.filter(e => e.skill !== 'undo' && !undone.has(e.id));
 }
 
-// Roles in a 5-1, worked out from the starting lineup (zones 1–6 = serving order):
-// the opposite is always three spots from the setter; the middles are the two players the libero replaces
-// (if she replaces two players opposite each other); otherwise the usual order S, OH, MB, OPP, OH, MB.
-export function lineupRoles(lineup, setter, liberoFor = []) {
+// Roles in a 5-1, worked out from the starting lineup by serving order (zone 1, then 2, 3 …):
+// setter, then outside, middle, opposite, outside, middle. The libero does not change this,
+// because she may come in for any position.
+export function lineupRoles(lineup, setter) {
   const roles = {};
   const si = lineup.indexOf(setter);
   if (si < 0) return roles;
-  const at = k => lineup[(si + k) % 6];
-  roles[setter] = 'Setter';
-  roles[at(3)] = 'Opposite';
-  const pairs = [[1, 4], [2, 5]];   // the two pairs of players opposite each other besides setter/opposite
-  const mids = liberoFor.filter(n => n && n !== setter && n !== at(3));
-  const midPair = mids.length === 2 ? pairs.find(([a, b]) => mids.includes(at(a)) && mids.includes(at(b))) : null;
-  const [m1, m2] = midPair || [2, 5];
-  const [o1, o2] = midPair && midPair[0] === 1 ? [2, 5] : [1, 4];
-  roles[at(m1)] = 'Middle'; roles[at(m2)] = 'Middle';
-  roles[at(o1)] = 'Outside'; roles[at(o2)] = 'Outside';
+  ['Setter', 'Outside', 'Middle', 'Opposite', 'Outside', 'Middle'].forEach((r, k) => { const n = lineup[(si + k) % 6]; if (n) roles[n] = r; });
   return roles;
 }
 
@@ -90,7 +81,7 @@ export function replay(events) {
       st.serving = d.serve === 'them' ? 'them' : 'us';
       st.lineup = (d.lineup || []).slice(0, 6); while (st.lineup.length < 6) st.lineup.push('');
       st.setter = d.setter || ''; st.libero = d.libero || ''; st.liberoFor = d.liberoFor || [];
-      st.roles = lineupRoles(st.lineup, st.setter, st.liberoFor);
+      st.roles = lineupRoles(st.lineup, st.setter);
       continue;
     }
     if (e.skill === 'sub') {

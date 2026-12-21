@@ -2,7 +2,7 @@
 // Ladies team stats: live court screen (5-1, setter rotations S1–S6), drills, session reports and team analysis.
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Icon from './Icons';
-import { SKILLS, SKILL, DRILLS, POSITIONS, replay, playerStats, rotationStats, lineupStats, playerReport, hitPct, playPositions } from '@/lib/stats';
+import { SKILLS, SKILL, DRILLS, POSITIONS, replay, playerStats, rotationStats, lineupStats, playerReport, hitPct, playPositions, lineupRoles } from '@/lib/stats';
 
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -317,7 +317,8 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart }) {
   const placed = new Set(lu.filter(Boolean));
   const bench = players.filter(n => !placed.has(n) && n !== libero);
   const setterNow = setter && lu.includes(setter) ? setter : lu.find(n => pos.get(n)?.position === 'Setter') || '';
-  const libTargets = libFor ? libFor.filter(n => lu.includes(n)) : lu.filter(n => pos.get(n)?.position === 'Middle');
+  const setupRoles = lineupRoles(lu, setter && lu.includes(setter) ? setter : lu.find(n => pos.get(n)?.position === 'Setter') || '');
+  const libTargets = libFor ? libFor.filter(n => lu.includes(n)) : lu.filter(n => setupRoles[n] === 'Middle');
   const S = setterNow ? lu.indexOf(setterNow) + 1 : null;
 
   // Put a player in a spot (index 0–5). Whoever was there swaps to where the player came from, or back to the bench.
@@ -373,7 +374,7 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart }) {
   const setNo = (state.started ? state.set : state.set + 1) || 1;
   return wrap(<>
     <Back to={sess.kind === 'Practice' ? 'practice' : 'home'} extra={{ id: sess.id }} text={sess.kind === 'Practice' ? 'Practice' : 'Stats'} />
-    <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">{sess.kind === 'Match' ? `Set ${setNo}` : `Scrimmage game ${setNo}`}</div><div className="lsub">Drag players onto the court, or tap a spot and then a name. This is the order at the serve: zone 1 serves.</div></div>
+    <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">{sess.kind === 'Match' ? `Set ${setNo}` : `Scrimmage game ${setNo}`}</div><div className="lsub">Drag players onto the court, or tap a spot and then a name. Zone 1 serves first. In serving order after the setter: outside, middle, opposite, outside, middle.</div></div>
     <div className="st-live"><div className="st-left">
     <div className="st-court">
       <div className="st-net" />
@@ -384,7 +385,7 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart }) {
             onPointerDown={e => startDrag(e, n, z - 1)}
             onClick={() => setZone(zone === z - 1 ? null : z - 1)}>
             <span className="st-dot">{n ? label(n) : z}{n && n === setterNow && <span className="st-badge s">S</span>}</span>
-            <span className="st-nm">{n ? first(n) : `Zone ${z}`}</span>
+            <span className="st-nm">{n ? first(n) : `Zone ${z}`}{n && setupRoles[n] && <span className="st-role"> {{ Setter: 'S', Opposite: 'OPP', Middle: 'MB', Outside: 'OH' }[setupRoles[n]]}</span>}</span>
           </button>;
         })}
       </div>
