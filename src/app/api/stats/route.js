@@ -12,6 +12,7 @@ const clip = (v, n = 80) => String(v ?? '').trim().slice(0, n);
 
 // Two separate areas share the same tabs: the ladies team (Match / Practice, for ladies coaches)
 // and social games (kind "Social", for hosts). Each only sees its own sessions.
+const cleanTeams = list => list.slice(0, 8).map(tm => ({ color: clip(tm.color, 30) || 'Team', players: (Array.isArray(tm.players) ? tm.players : []).map(n => clip(n)).filter(Boolean).slice(0, 20) })).filter(tm => tm.players.length);
 const groupOf = v => (v === 'social' ? 'social' : 'ladies');
 const inGroup = (sess, group) => (sess.kind === 'Social') === (group === 'social');
 const allowed = (me, group) => can(me, group === 'social' ? 'host' : 'ladies');
@@ -20,8 +21,11 @@ const allowed = (me, group) => can(me, group === 'social' ? 'host' : 'ladies');
 async function socialPayload(s, me, data) {
   // Notes ("red shirt") are only for the night itself: clear them once the date has passed
   const today = isoToday();
-  const old = data.sessions.filter(x => x.kind === 'Social' && x.notes && x.date < today);
-  if (old.length) { old.forEach(x => { x.notes = ''; }); try { await writeStats(s, 'sessions', data.sessions); } catch {} }
+  const old = data.sessions.filter(x => { if (x.kind !== 'Social' || !x.notes || x.date >= today) return false; try { return !!JSON.parse(x.notes).tags; } catch { return true; } });
+  if (old.length) {
+    old.forEach(x => { let cur = {}; try { cur = JSON.parse(x.notes) || {}; } catch {} delete cur.tags; x.notes = cur.teams ? JSON.stringify({ teams: cur.teams }) : ''; });
+    try { await writeStats(s, 'sessions', data.sessions); } catch {}
+  }
   const sessions = data.sessions.filter(x => x.kind === 'Social');
   const ids = new Set(sessions.map(x => x.id));
   const names = new Map();
@@ -98,6 +102,8 @@ export async function POST(req) {
         const add = lineup.filter(n => !known.has(n.toLowerCase())).map(name => ({ name, number: '', position: '', phone: '', active: 'Y' }));
         if (add.length && group !== 'social') await appendStats(s, 'players', add);
         const sess = { id: clip(body.id, 40) || genId(), date: /^\d{4}-\d{2}-\d{2}$/.test(body.date || '') ? body.date : isoToday(), kind, title: clip(body.title, 80), status: 'Live', lineup: lineup.join(', '), by: me.name, notes: '' };
+        // Social night: the teams (A, B, C…) live with the session; each game tracks one of them
+        if (group === 'social' && Array.isArray(body.teams)) sess.notes = JSON.stringify({ teams: cleanTeams(body.teams) }).slice(0, 8000);
         await appendStats(s, 'sessions', [sess]);
         await logActivity(s, me, 'Stats: new ' + kind.toLowerCase(), `${sess.date} ${sess.title}`);
         return NextResponse.json({ ...(await payload(s, me, group)), session: sess });
@@ -110,10 +116,15 @@ export async function POST(req) {
         if (body.title !== undefined) x.title = clip(body.title, 80);
         if (Array.isArray(body.lineup)) x.lineup = body.lineup.map(n => clip(n)).filter(Boolean).join(', ');
         if (body.notes !== undefined) x.notes = clip(body.notes, 500);
-        // Social games: what to show instead of a name ("red shirt"). Stats stay under the real name.
-        if (body.tags && typeof body.tags === 'object') {
-          const tags = Object.fromEntries(Object.entries(body.tags).map(([k, v]) => [clip(k), clip(v, 30)]).filter(([k, v]) => k && v).slice(0, 40));
-          x.notes = JSON.stringify({ tags }).slice(0, 4000);
+        // Social games: notes ("red shirt" shows instead of a name; stats stay under the real name) and the night's teams
+        if ((body.tags && typeof body.tags === 'object') || Array.isArray(body.teams)) {
+          let cur = {}; try { cur = JSON.parse(x.notes || '{}') || {}; } catch {}
+          if (body.tags && typeof body.tags === 'object') cur.tags = Object.fromEntries(Object.entries(body.tags).map(([k, v]) => [clip(k), clip(v, 30)]).filter(([k, v]) => k && v).slice(0, 40));
+          if (Array.isArray(body.teams)) cur.teams = cleanTeams(body.teams);
+          x.notes = JSON.stringify(cur).slice(0, 8000);
+          const everyone = new Set(x.lineup.split(',').map(v => v.trim()).filter(Boolean));
+          for (const tm of cur.teams || []) tm.players.forEach(n => everyone.add(n));
+          x.lineup = [...everyone].join(', ');
         }
         await writeStats(s, 'sessions', data.sessions);
         return out();

@@ -121,7 +121,7 @@ button.card{border:none;font:inherit;color:inherit;}
 
 // Short label on the court dot: shirt number, else first two letters, or initials for a nickname ("Red shirt B" → RSB)
 const initials = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w.slice(0, 3).map(x => x[0]).join('').toUpperCase() : (w[0] || '?').slice(0, 2); };
-const titleOf = s => s.kind === 'Social' ? `${s.title || 'Social game'}` : s.kind === 'Match' ? `vs ${s.title || 'opponent'}` : `Practice${s.title ? ` · ${s.title}` : ''}`;
+const titleOf = s => s.kind === 'Social' ? `${s.title || 'Social games'}` : s.kind === 'Match' ? `vs ${s.title || 'opponent'}` : `Practice${s.title ? ` · ${s.title}` : ''}`;
 
 export default function StatsAdmin({ role, group = 'ladies', date = '' }) {
   const isAdmin = String(role || '').split(',').includes('admin');
@@ -176,7 +176,9 @@ export default function StatsAdmin({ role, group = 'ladies', date = '' }) {
   const pos = useMemo(() => new Map((data?.players || []).map(p => [p.name, p])), [data]);
   // Social games: notes per game ("red shirt") show instead of the name; stats stay under the real name
   const curSess = data && view.id ? data.sessions.find(s => s.id === view.id) : null;
-  const tags = useMemo(() => { if (!social || !curSess) return {}; try { return JSON.parse(curSess.notes || '{}').tags || {}; } catch { return {}; } }, [social, curSess?.notes]);
+  const info = useMemo(() => { if (!social || !curSess) return {}; try { return JSON.parse(curSess.notes || '{}') || {}; } catch { return {}; } }, [social, curSess?.notes]);
+  const tags = info.tags || {};
+  const teams = info.teams || [];
   const [night, setNight] = useState([]);         // everyone signed up on that game's night
   useEffect(() => {
     if (!social || !curSess?.date) return;
@@ -219,7 +221,8 @@ export default function StatsAdmin({ role, group = 'ladies', date = '' }) {
     const live = sessions.filter(s => s.status === 'Live');
     return wrap(<>
       {social
-        ? <button className="btn-primary" style={{ marginBottom: 12 }} onClick={() => go('new', { kind: 'Social' })}>Take stats for a team</button>
+        ? (() => { const night = sessions.find(s => s.date === (date || data.today));
+            return <button className="btn-primary" style={{ marginBottom: 12 }} onClick={() => (night ? go('court', { id: night.id }) : go('new', { kind: 'Social' }))}>{night ? 'Continue tonight\'s stats' : 'Start tonight\'s stats'}</button>; })()
         : <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
           <button className="btn-primary" style={{ flex: 1 }} onClick={() => go('new', { kind: 'Match' })}>Start a match</button>
           <button className="btn-primary btn-teal" style={{ flex: 1 }} onClick={() => go('new', { kind: 'Practice' })}>Start practice</button>
@@ -236,7 +239,7 @@ export default function StatsAdmin({ role, group = 'ladies', date = '' }) {
         {!social && <button className="btn-outline" style={{ flex: 1, minHeight: 52 }} onClick={() => go('team')}>Team list</button>}
       </div>
       <div className="st-h">{date ? 'Done this night' : social ? 'Past games' : 'Past matches and practices'}</div>
-      {!sessions.filter(s => s.status !== 'Live').length && <div className="lsub" style={{ padding: '0 4px' }}>{social ? 'Nothing yet. Tap “Take stats for a team” to start.' : 'Nothing yet. Start a match or practice above.'}</div>}
+      {!sessions.filter(s => s.status !== 'Live').length && <div className="lsub" style={{ padding: '0 4px' }}>{social ? 'Nothing yet. Tap “Start tonight\'s stats” to begin.' : 'Nothing yet. Start a match or practice above.'}</div>}
       {sessions.filter(s => s.status !== 'Live').map(s => {
         const { state } = replay(evFor(s.id));
         const sets = state.sets.length ? state.sets : [];
@@ -282,12 +285,14 @@ export default function StatsAdmin({ role, group = 'ladies', date = '' }) {
   // Someone new turns up mid-game (a name or a nickname)
   const addPlayer = n => { n = String(n || '').trim(); if (!n || sessPlayers.includes(n)) return; post({ action: 'update_session', id: sess.id, lineup: [...sessPlayers, n] }); };
   const saveTags = tg => post({ action: 'update_session', id: sess.id, tags: tg });
+  // Move a player into a team for the rest of the night (someone switched teams, or arrived late)
+  const moveToTeam = (n, color) => post({ action: 'update_session', id: sess.id, teams: teams.map(x => ({ ...x, players: x.color === color ? [...x.players.filter(p => p !== n), n] : x.players.filter(p => p !== n) })) });
   const others = night.filter(n => !sessPlayers.includes(n));   // tonight's players on other teams
-  if (view.name === 'setup') return <SetSetup data={data} sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} label={label} wrap={wrap} Back={Back} social={social} addPlayer={addPlayer} tags={tags} saveTags={saveTags} others={others}
+  if (view.name === 'setup') return <SetSetup data={data} sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} label={label} wrap={wrap} Back={Back} social={social} addPlayer={addPlayer} tags={tags} saveTags={saveTags} others={others} teams={teams} moveToTeam={moveToTeam}
     onStart={setup => { add(sess.id, [{ skill: 'setstart', data: setup, noUndo: true }]); go('court', { id: sess.id }); }} />;
 
   // ── Live court ───────────────────────────────────────────────
-  if (view.name === 'court') return <Court sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} label={label} wrap={wrap} Back={Back} sync={sync} social={social} addPlayer={addPlayer} tags={tags} saveTags={saveTags} others={others}
+  if (view.name === 'court') return <Court sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} label={label} wrap={wrap} Back={Back} sync={sync} social={social} addPlayer={addPlayer} tags={tags} saveTags={saveTags} others={others} teams={teams} moveToTeam={moveToTeam}
     add={list => add(sess.id, list)} undo={() => undo(sess.id)} go={go}
     finish={async () => { try { setData(await call('POST', { action: 'update_session', id: sess.id, status: 'Done' })); go('report', { id: sess.id }); } catch (e) { setErr(e.message); } }} />;
 
@@ -334,7 +339,9 @@ function NewSocial({ data, wrap, Back, onStart, day }) {
       const inTeam = new Set(list.flatMap(x => x.players));
       const left = names.filter(n => !inTeam.has(n));
       setNight([...new Set([...names, ...inTeam])]);
-      setTeams(list.length ? [...list, ...(left.length ? [{ color: 'Not in a team', players: left, spare: true }] : [])] : []);
+      // No teams made in the app yet: three empty teams to fill by dragging
+      const base = list.length ? list : [{ color: 'Team A', players: [] }, { color: 'Team B', players: [] }, { color: 'Team C', players: [] }];
+      setTeams([...base, ...(left.length ? [{ color: 'Not in a team', players: left, spare: true }] : [])]);
     });
   }, [date]);
 
@@ -351,23 +358,30 @@ function NewSocial({ data, wrap, Back, onStart, day }) {
     };
     window.addEventListener('pointermove', move, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   };
-  const addExtra = () => { const n = extra.trim(); if (!n) return; if (teams?.length) moveTo(n, (picked && picked.team) || teams[0].color); else if (!sel.includes(n)) setSel(s => [...s, n]); setExtra(''); };
-  const go = async (players, name) => { setBusy(true); await onStart({ kind: 'Social', title: name, date, lineup: players }); setBusy(false); };
+  // Someone who didn't sign up goes to "Not in a team" first, then gets dragged to a team
+  const addExtra = () => { const n = extra.trim(); if (!n || !teams) return;
+    setTeams(ts => ts.some(x => x.players.includes(n)) ? ts : ts.some(x => x.spare) ? ts.map(x => (x.spare ? { ...x, players: [...x.players, n] } : x)) : [...ts, { color: 'Not in a team', players: [n], spare: true }]);
+    setExtra(''); };
+  const ready = (teams || []).filter(x => !x.spare && x.players.length >= 4);
+  const go = async () => {
+    setBusy(true);
+    const real = teams.filter(x => !x.spare && x.players.length);
+    await onStart({ kind: 'Social', title: '', date, lineup: [...new Set(teams.flatMap(x => x.players))], teams: real.map(x => ({ color: x.color, players: x.players })) });
+    setBusy(false);
+  };
 
   return wrap(<>
     <Back />
-    <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">Social game stats</div><div className="lsub">One team per phone. To do both teams, use a second phone.</div></div>
+    <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">Social game stats</div><div className="lsub">The whole night in one place.</div></div>
     {!day && <div className="fl" style={{ marginBottom: 10 }}><label>Date</label><input className="inp" type="date" value={date} onChange={e => setDate(e.target.value)} /></div>}
     {teams === null && <div className="lsub" style={{ padding: '0 4px' }}>Loading that night's teams…</div>}
     {teams && teams.length > 0 && <>
-      <div className="lsub" style={{ margin: '0 4px 10px' }}>Players changed? Drag a name to another team, or tap a name and then the team.</div>
+      <div className="lsub" style={{ margin: '0 4px 10px' }}>One game at a time, one team at a time: A vs B, then B vs C, then C vs A. Players changed? Drag a name to another team, or tap a name and then the team.</div>
       {teams.map(tm => (
         <div key={tm.color} data-team={tm.color} className="card" style={{ padding: 12, marginBottom: 10, border: picked ? '2px dashed #0d1b5e' : undefined }}
           onClick={() => { if (picked) { moveTo(picked.name, tm.color); setPicked(null); } }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <div style={{ flex: 1, fontWeight: 800 }}>{tm.color} <span style={{ fontWeight: 500, color: '#6e6e73' }}>· {tm.players.length}</span></div>
-            {!tm.spare && <button className="btn-primary" style={{ width: 'auto', minHeight: 36, padding: '0 14px', fontSize: 14 }} disabled={busy || tm.players.length < 4}
-              onClick={ev => { ev.stopPropagation(); go(tm.players, tm.color); }}>{busy ? '…' : 'Take stats'}</button>}
           </div>
           <div className="st-chips" style={{ marginBottom: 0 }}>
             {tm.players.map(n => <button key={n} className={`st-chip${picked?.name === n ? ' on' : ''}`} style={{ touchAction: 'none' }}
@@ -377,22 +391,13 @@ function NewSocial({ data, wrap, Back, onStart, day }) {
         </div>
       ))}
     </>}
-    {teams && !teams.length && <>
-      <div className="lsub" style={{ margin: '0 4px 10px' }}>No teams made for this night yet. Choose the players for one team.</div>
-      <div className="fl" style={{ marginBottom: 10 }}><label>Team name</label><input className="inp" value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Blue" /></div>
-      <div className="st-chips">
-        {night.map(n => <button key={n} className={`st-chip${sel.includes(n) ? ' on' : ''}`} onClick={() => setSel(s => (s.includes(n) ? s.filter(x => x !== n) : [...s, n]))}>{n}</button>)}
-        {sel.filter(n => !night.includes(n)).map(n => <button key={n} className="st-chip on" onClick={() => setSel(s => s.filter(x => x !== n))}>{n} ✕</button>)}
-        {!night.length && <span className="lsub">Nobody signed up for this date.</span>}
-      </div>
-    </>}
     {teams && <div className="fl" style={{ marginBottom: 12 }}><label>Someone who didn't sign up</label>
       <div style={{ display: 'flex', gap: 8 }}>
         <input className="inp" value={extra} onChange={e => setExtra(e.target.value)} onKeyDown={e => e.key === 'Enter' && addExtra()} placeholder="Their name" />
         <button className="btn-outline" onClick={addExtra}>Add</button>
       </div>
     </div>}
-    {teams && !teams.length && <button className="btn-primary" disabled={busy || sel.length < 4} onClick={() => go(sel, title.trim())}>{busy ? 'Starting…' : sel.length < 4 ? 'Choose at least 4 players' : 'Next: who is where'}</button>}
+    {teams && <button className="btn-primary" disabled={busy || !ready.length} onClick={go}>{busy ? 'Starting…' : ready.length ? 'Start: game 1' : 'Each team needs at least 4 players'}</button>}
     {drag && <div className="st-ghost" style={{ left: drag.x, top: drag.y }}><span className="st-chip on" style={{ margin: 0 }}>{drag.name}</span></div>}
   </>);
 }
@@ -425,12 +430,22 @@ function NewSession({ data, kind, wrap, Back, onStart, label }) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, social, addPlayer, tags = {}, saveTags, others = [] }) {
+function SetSetup({ sess, events, players: allPlayers, pos, label, wrap, Back, onStart, social, addPlayer, tags = {}, saveTags, others: nightOthers = [], teams = [], moveToTeam }) {
   const [notes, setNotes] = useState(false);
+  const [showOthers, setShowOthers] = useState(false);
   // Start from the previous set's starting lineup
   const prev = useMemo(() => { const s = [...events].reverse().find(e => e.skill === 'setstart'); try { return s ? JSON.parse(s.data) : null; } catch { return null; } }, [events]);
   const { state } = replay(events);
-  const [lu, setLu] = useState(prev?.lineup?.length === 6 && prev.lineup.every(n => !n || players.includes(n)) ? prev.lineup : ['', '', '', '', '', '']);
+  // Social night with teams A, B, C: track one team per game, in turn (A vs B, then B vs C, then C vs A)
+  const useTeams = social && teams.length > 0;
+  const nextOf = c => { const i = teams.findIndex(x => x.color === c); return teams[(i + 1) % teams.length]?.color || ''; };
+  const [team, setTeamState] = useState(() => (useTeams ? (prev?.team && teams.some(x => x.color === prev.team) ? nextOf(prev.team) : teams[0].color) : ''));
+  const [vs, setVs] = useState(() => (useTeams && teams.length > 1 ? nextOf(useTeams ? (prev?.team && teams.some(x => x.color === prev.team) ? nextOf(prev.team) : teams[0].color) : '') : ''));
+  const players = useTeams ? (teams.find(x => x.color === team)?.players || []) : allPlayers;
+  const others = useTeams ? [...new Set([...allPlayers, ...nightOthers])].filter(n => !players.includes(n)) : nightOthers;
+  const fill = list => [0, 1, 2, 3, 4, 5].map(i => list[i] || '');
+  const [lu, setLu] = useState(() => useTeams ? fill(players) : prev?.lineup?.length === 6 && prev.lineup.every(n => !n || players.includes(n)) ? prev.lineup : ['', '', '', '', '', '']);
+  const setTeam = c => { setTeamState(c); if (vs === c || !vs) setVs(nextOf(c)); setLu(fill(teams.find(x => x.color === c)?.players || [])); setSetter(''); };
   const [zone, setZone] = useState(null);
   const [setter, setSetter] = useState(prev?.setter || '');
   const [libero, setLibero] = useState(social ? '' : prev?.libero || players.find(n => pos.get(n)?.position === 'Libero') || '');
@@ -440,7 +455,7 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
   const [fixedRot, setFixedRot] = useState(social ? !!prev?.setter : canFix && prev?.mode === 'fixed');
   const [nick, setNick] = useState('');
   const [libFor, setLibFor] = useState(prev?.liberoFor || null);
-  const [serve, setServe] = useState(prev ? (prev.serve === 'us' ? 'them' : 'us') : 'us');
+  const [serve, setServe] = useState(prev && !social ? (prev.serve === 'us' ? 'them' : 'us') : 'us');
   const [drag, setDrag] = useState(null);       // { name, from, x, y } while a player is being dragged
   const placed = new Set(lu.filter(Boolean));
   const bench = players.filter(n => !placed.has(n) && n !== libero);
@@ -504,10 +519,18 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
   const setterInOne = false;
   const ready = social ? lu.filter(Boolean).length >= 4 && (!fixedRot || (setterNow && !setterOff3)) : lu.every(Boolean) && setterNow && !setterOff3;
   const setNo = (state.started ? state.set : state.set + 1) || 1;
-  const addNick = () => { const n = nick.trim(); if (n) addPlayer(n); setNick(''); };
+  const addNick = () => { const n = nick.trim(); if (n) (useTeams ? moveToTeam(n, team) : addPlayer(n)); setNick(''); };
   return wrap(<>
     <Back to={sess.kind === 'Practice' ? 'practice' : 'home'} extra={{ id: sess.id }} text={sess.kind === 'Practice' ? 'Practice' : 'Stats'} />
     <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">{social ? `${sess.title ? sess.title + ' · ' : ''}Game ${setNo}` : sess.kind === 'Match' ? `Set ${setNo}` : `Scrimmage game ${setNo}`}</div>
+      {useTeams && <div style={{ marginTop: 10 }}>
+        <div className="st-h" style={{ marginTop: 0 }}>Tracking</div>
+        <div className="st-chips">{teams.map(x => <button key={x.color} className={`st-chip${team === x.color ? ' on' : ''}`} onClick={() => setTeam(x.color)}>{x.color}</button>)}</div>
+        {teams.length > 1 && <>
+          <div className="st-h">Playing against</div>
+          <div className="st-chips">{teams.filter(x => x.color !== team).map(x => <button key={x.color} className={`st-chip teal${vs === x.color ? ' on' : ''}`} onClick={() => setVs(x.color)}>{x.color}</button>)}</div>
+        </>}
+      </div>}
       <div className="lsub">{social || fixedRot ? 'Drag players onto the court, or tap a spot and then a name. Zone 1 serves first.' : 'Drag players onto the court, or tap a spot and then a name. Zone 1 serves first. In serving order after the setter: outside, middle, opposite, outside, middle.'}</div></div>
     <div className="st-live"><div className="st-left">
     <div className="st-court">
@@ -531,9 +554,10 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
       {zone !== null && lu[zone] && <button className="st-chip" style={{ color: '#e5383b' }} onClick={() => setLu(l => { const c = [...l]; c[zone] = ''; return c; })}>Clear spot</button>}
       {!bench.length && <span className="lsub">Everyone is on the court.</span>}
     </div>
-    {social && others.length > 0 && <>
-      <div className="lsub" style={{ margin: '0 4px 6px', fontSize: 13 }}>Add someone from another team tonight:</div>
-      <div className="st-chips">{others.map(n => <button key={n} className="st-chip teal" onClick={() => addPlayer(n)}>+ {n}</button>)}</div>
+    {social && others.length > 0 && !showOthers && <button className="btn-outline" style={{ width: '100%', marginBottom: 10 }} onClick={() => setShowOthers(true)}>Someone from another team playing?</button>}
+    {social && others.length > 0 && showOthers && <>
+      <div className="lsub" style={{ margin: '0 4px 6px', fontSize: 13 }}>Tap to move them into this team:</div>
+      <div className="st-chips">{others.map(n => <button key={n} className="st-chip teal" onClick={() => (useTeams ? moveToTeam(n, team) : addPlayer(n))}>+ {n}</button>)}</div>
     </>}
     {social && <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
       <input className="inp" value={nick} onChange={e => setNick(e.target.value)} onKeyDown={e => e.key === 'Enter' && addNick()} placeholder="Someone who didn't sign up" />
@@ -590,7 +614,7 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
       <button className={`n-btn${serve === 'them' ? ' on' : ''}`} onClick={() => setServe('them')}>They serve</button>
     </div>
     <button className="btn-primary" disabled={!ready} style={{ marginTop: 4 }} onClick={() => onStart(social
-      ? { mode: 'social', lineup: lu, setter: fixedRot ? setterNow : '', serve, rotateIn, queue: bench }
+      ? { mode: 'social', lineup: lu, setter: fixedRot ? setterNow : '', serve, rotateIn, queue: bench, ...(useTeams ? { team, vs } : {}) }
       : { ...(fixedRot ? { mode: 'fixed' } : {}), lineup: lu, setter: setterNow, libero, liberoFor: libero ? libTargets : [], serve })}>
       {ready ? `Start ${sess.kind === 'Match' ? 'set' : 'game'} ${setNo}` : social ? (lu.filter(Boolean).length < 4 ? 'Place at least 4 players' : !setterNow ? 'Choose the setter' : 'Put the setter in zone 3') : !lu.every(Boolean) ? 'Place all 6 players' : setterOff3 ? 'Put the setter in zone 3' : 'Choose the setter'}</button>
     </div></div>
@@ -598,7 +622,7 @@ function SetSetup({ sess, events, players, pos, label, wrap, Back, onStart, soci
 }
 
 // ═══════════════════════════════════════════════════════════════
-function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, finish, sync, social, addPlayer, tags = {}, saveTags, others = [] }) {
+function Court({ sess, events, players: allPlayers, pos, label, wrap, Back, add, undo, go, finish, sync, social, addPlayer, tags = {}, saveTags, others: nightOthers = [], teams = [], moveToTeam }) {
   const { state, taps } = useMemo(() => replay(events), [events]);
   const [sel, setSel] = useState(null);           // action picked, waiting for the player
   const [panel, setPanel] = useState(null);       // 'sub' | 'libero'
@@ -613,10 +637,16 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4000); return () => clearTimeout(t); }, [toast]);
   const nm = n => (tags[n] ? tags[n] : social && (!pos.get(n) || pos.get(n).nick) ? n : first(n));
   useEffect(() => { setSel(null); }, [events.length]);
+  // Social night: this game's team is the roster; everyone else that night can be brought in
+  const useTeams = social && teams.length > 0 && state.team;
+  const players = useTeams ? (teams.find(x => x.color === state.team)?.players || allPlayers) : allPlayers;
+  const others = useTeams ? [...new Set([...allPlayers, ...nightOthers])].filter(n => !players.includes(n)) : nightOthers;
   if (!state.started) return wrap(<>
     <Back />
     <div style={{ padding: '4px 4px 14px' }}><div className="ltitle">{social ? titleOf(sess) : sess.kind === 'Match' ? `vs ${sess.title || 'opponent'}` : 'Scrimmage'}</div>
-      <div className="lsub">{state.sets.length ? state.sets.map((x, i) => `Set ${i + 1}: ${x.us}–${x.them}`).join(' · ') : 'No sets yet'}</div></div>
+      {social && state.sets.length
+        ? <div style={{ marginTop: 8 }}>{state.sets.map((x, i) => <div key={i} className="lsub" style={{ margin: '2px 0' }}>Game {i + 1}{x.team ? ` · ${x.team}${x.vs ? ` vs ${x.vs}` : ''}` : ''}: <b>{x.us}–{x.them}</b></div>)}</div>
+        : <div className="lsub">{state.sets.length ? state.sets.map((x, i) => `Set ${i + 1}: ${x.us}–${x.them}`).join(' · ') : social ? 'No games yet' : 'No sets yet'}</div>}</div>
     <button className="btn-primary" style={{ marginBottom: 10 }} onClick={() => go('setup', { id: sess.id })}>Start {sess.kind === 'Match' ? 'set' : 'game'} {state.set + 1}</button>
     <button className="btn-outline" style={{ width: '100%' }} onClick={finish}>{social ? 'Finish and see the stats' : sess.kind === 'Match' ? 'Finish match' : 'Done with scrimmage'}</button>
   </>);
@@ -657,10 +687,10 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
     </div>
     <div className="st-live"><div className="st-left">
     <div className="st-score">
-      <div style={{ textAlign: 'center' }}><div className="st-scl">Us{state.serving === 'us' && <span className="st-srv" />}</div>
+      <div style={{ textAlign: 'center' }}><div className="st-scl">{(social && state.team) || 'Us'}{state.serving === 'us' && <span className="st-srv" />}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><button className="st-minus" aria-label="Take a point off us" onClick={() => state.us && add([{ skill: 'adj', result: 'us' }])}>−</button><div className="st-sc">{state.us}</div></div></div>
       <div style={{ textAlign: 'center' }}><div className="st-scl">{social ? 'Game' : 'Set'} {state.set}</div>{!social && !fixedRot && <div style={{ fontSize: 20, fontWeight: 800, color: '#0d1b5e', marginTop: 6 }}>S{state.S || '?'}</div>}</div>
-      <div style={{ textAlign: 'center' }}><div className="st-scl">{social ? 'Them' : (sess.title || 'Them').slice(0, 10)}{state.serving === 'them' && <span className="st-srv" />}</div>
+      <div style={{ textAlign: 'center' }}><div className="st-scl">{social ? (state.vs || 'Them') : (sess.title || 'Them').slice(0, 10)}{state.serving === 'them' && <span className="st-srv" />}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><div className="st-sc">{state.them}</div><button className="st-minus" aria-label="Take a point off them" onClick={() => state.them && add([{ skill: 'adj', result: 'them' }])}>−</button></div></div>
     </div>
 
@@ -670,11 +700,11 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
         {subOut && <div className="st-chips">{players.filter(n => !state.lineup.includes(n) && n !== state.libero).map(n => <button key={n} className="st-chip" onClick={() => { add([{ skill: 'sub', data: { out: subOut, in: n } }]); setPanel(null); setSubOut(null); }}>{tags[n] ? `${tags[n]} · ${first(n)}` : n}</button>)}</div>}
         {subOut && social && others.length > 0 && <>
           <div className="lsub" style={{ margin: '0 0 6px', fontSize: 13 }}>From another team tonight:</div>
-          <div className="st-chips">{others.map(n => <button key={n} className="st-chip teal" onClick={() => { addPlayer(n); add([{ skill: 'sub', data: { out: subOut, in: n } }]); setPanel(null); setSubOut(null); }}>{n}</button>)}</div>
+          <div className="st-chips">{others.map(n => <button key={n} className="st-chip teal" onClick={() => { useTeams ? moveToTeam(n, state.team) : addPlayer(n); add([{ skill: 'sub', data: { out: subOut, in: n } }]); setPanel(null); setSubOut(null); }}>{n}</button>)}</div>
         </>}
         {subOut && social && <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
           <input className="inp" value={nick} onChange={e => setNick(e.target.value)} placeholder="Someone who didn't sign up" />
-          <button className="btn-outline" onClick={() => { const n = nick.trim(); if (n) addPlayer(n); setNick(''); }}>Add</button>
+          <button className="btn-outline" onClick={() => { const n = nick.trim(); if (n) (useTeams ? moveToTeam(n, state.team) : addPlayer(n)); setNick(''); }}>Add</button>
         </div>}
         <button className="btn-outline" style={{ width: '100%' }} onClick={() => { setPanel(null); setSubOut(null); }}>Cancel</button>
       </div>
@@ -969,7 +999,7 @@ function Report({ sess, events, players, pos, isAdmin, wrap, Back, go, reopen, r
   const suggest = edit && edit.to.trim().length >= 2 ? known.filter(p => !p.nick && p.name.toLowerCase().includes(edit.to.trim().toLowerCase())).slice(0, 6) : [];
   const names = [...new Set([...players, ...taps.map(t => t.player).filter(Boolean)])];
   const stats = names.map(n => playerStats(taps, rallies, n)).filter(s => s.total || s.rallies).sort((a, b) => b.points - a.points || b.plusMinus - a.plusMinus);
-  const sets = [...state.sets, ...(state.started ? [{ set: state.set, us: state.us, them: state.them, live: true }] : [])];
+  const sets = [...state.sets, ...(state.started ? [{ set: state.set, us: state.us, them: state.them, team: state.team, vs: state.vs, live: true }] : [])];
   const drills = {};
   for (const s of stats) for (const [d, v] of Object.entries(s.drills)) { drills[d] = drills[d] || []; drills[d].push({ name: s.name, ...v }); }
   const info = { ...sess, dateLabel: fmt(sess.date) };
@@ -1001,7 +1031,7 @@ function Report({ sess, events, players, pos, isAdmin, wrap, Back, go, reopen, r
       {!social && rallies.length > 0 && <><div className="st-h">Where the points came from</div><PointsCard rallies={rallies} /></>}
       {!social && (sess.kind === 'Match' || rallies.some(r => r.S)) && <><div className="st-h">Rotations</div><RotationChart rows={rotationStats(rallies, taps)} /></>}
       <div className="st-h">Players</div>
-      {stats.length ? (social ? <SocialTable rows={stats} onPick={n => go('player', { player: n })} /> : <PlayerTable rows={stats} onPick={n => go('player', { player: n })} />) : <div className="lsub" style={{ padding: '0 4px' }}>No stats yet.</div>}
+      {stats.length ? (social ? <SocialTable rows={stats.filter(s => s.total)} onPick={n => go('player', { player: n })} /> : <PlayerTable rows={stats} onPick={n => go('player', { player: n })} />) : <div className="lsub" style={{ padding: '0 4px' }}>No stats yet.</div>}
       {Object.keys(drills).length > 0 && <>
         <div className="st-h">Drills</div>
         {Object.entries(drills).map(([d, rows]) => (
@@ -1020,7 +1050,7 @@ function Report({ sess, events, players, pos, isAdmin, wrap, Back, go, reopen, r
         <div className="card" style={{ padding: '4px 14px' }}>
           {sets.map((x, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: i < sets.length - 1 ? '.5px solid #e5e5ea' : 'none' }}>
-              <span style={{ flex: 1, fontWeight: 600 }}>{setWord} {i + 1}</span>
+              <span style={{ flex: 1, fontWeight: 600 }}>{setWord} {i + 1}{x.team ? <span style={{ fontWeight: 500, color: '#6e6e73' }}> · {x.team}{x.vs ? ` vs ${x.vs}` : ''}</span> : ''}</span>
               <span style={{ fontWeight: 800 }}>{x.us}–{x.them}{x.live ? ' (live)' : ''}</span>
               <button className="st-mb" style={{ color: '#e5383b' }} disabled={busy} onClick={async () => { if (!confirm(`Delete ${setWord.toLowerCase()} ${i + 1} (${x.us}–${x.them}) and all its stats?`)) return; setBusy(true); await delSet(i + 1); setBusy(false); }}>Delete</button>
             </div>))}

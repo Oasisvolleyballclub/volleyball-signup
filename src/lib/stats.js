@@ -73,7 +73,7 @@ export function guessSkill(st) {
 // Replay a session. Returns the live state (for the court screen), every rally (for rotation and lineup numbers)
 // and the taps with the context they happened in.
 export function replay(events) {
-  const st = { set: 0, us: 0, them: 0, serving: 'us', lineup: [], setter: '', libero: '', liberoFor: [], roles: {}, sets: [], rallyLast: null, started: false, social: false, fixed: -1, queue: [] };
+  const st = { set: 0, us: 0, them: 0, serving: 'us', lineup: [], setter: '', libero: '', liberoFor: [], roles: {}, sets: [], rallyLast: null, started: false, social: false, fixed: -1, queue: [], team: '', vs: '' };
   // One rotation forward or back. Social games with extra players: whoever would move into zone 1 sits out
   // and the next player waiting comes in to serve.
   const turn = dir => {
@@ -97,12 +97,13 @@ export function replay(events) {
   for (const e of liveEvents(events)) {
     const d = parse(e.data);
     if (e.skill === 'setstart') {
-      if (st.started) st.sets.push({ set: st.set, us: st.us, them: st.them });
+      if (st.started) st.sets.push({ set: st.set, us: st.us, them: st.them, team: st.team, vs: st.vs });
       st.set++; st.us = 0; st.them = 0; st.started = true; st.rallyLast = null;
       st.serving = d.serve === 'them' ? 'them' : 'us';
       st.lineup = (d.lineup || []).slice(0, 6); while (st.lineup.length < 6) st.lineup.push('');
       st.setter = d.setter || ''; st.libero = d.libero || ''; st.liberoFor = d.liberoFor || [];
       st.social = d.mode === 'social';
+      st.team = d.team || ''; st.vs = d.vs || '';   // social night: which team we track this game, and who they play
       // Social games and the practice "fixed setter rotation": the setter keeps her spot (zone 3 in practice)
       st.fixedMode = st.social || d.mode === 'fixed';
       st.fixed = st.fixedMode && st.setter ? st.lineup.indexOf(st.setter) : -1;
@@ -122,7 +123,7 @@ export function replay(events) {
     if (e.skill === 'libero') { st.libero = d.libero || ''; st.liberoFor = d.liberoFor || []; continue; }
     if (e.skill === 'rot') { turn(Number(e.result) < 0 ? -1 : 1); continue; }
     if (e.skill === 'serving') { st.serving = e.result === 'them' ? 'them' : 'us'; continue; }
-    if (e.skill === 'endset') { if (st.started) { st.sets.push({ set: st.set, us: st.us, them: st.them }); st.started = false; } continue; }
+    if (e.skill === 'endset') { if (st.started) { st.sets.push({ set: st.set, us: st.us, them: st.them, team: st.team, vs: st.vs }); st.started = false; } continue; }
     if (e.skill === 'point') { point(e.result === 'them' ? 'them' : 'us', null); continue; }
     // Score fix (the − buttons): takes a point off without changing the rotation
     if (e.skill === 'adj') { if (e.result === 'them') st.them = Math.max(0, st.them - 1); else st.us = Math.max(0, st.us - 1); continue; }
