@@ -50,6 +50,9 @@ button.card{border:none;font:inherit;color:inherit;}
 .st-actl{width:52px;flex-shrink:0;font-size:12px;font-weight:700;color:#6e6e73;text-transform:uppercase;letter-spacing:.03em;}
 .st-ab{flex:1;min-height:48px;border-radius:10px;border:1px solid #e5e5ea;background:#fff;font-size:14px;font-weight:700;color:#1c1c1e;padding:0 4px;}
 .st-ab.us{background:#1f9d55;border-color:#1f9d55;color:#fff;}
+.st-job{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:#eef1fb;color:#0d1b5e;vertical-align:2px;}
+.st-job.libero{background:#e6f7f5;color:#0f766e;}
+.st-job.setter{background:#fff4d6;color:#8a5a00;}
 .st-toast{display:flex;align-items:center;gap:10px;background:#1c1c1e;color:#fff;border-radius:12px;padding:4px 4px 4px 14px;font-size:14px;margin:0 0 8px;min-height:40px;}
 .st-toast button{background:#f5b700;color:#1c1c1e;border:none;border-radius:9px;font-weight:800;font-size:14px;padding:7px 16px;}
 .st-ab.pick{outline:3px solid #0d1b5e;outline-offset:2px;transform:scale(1.04);z-index:1;}
@@ -289,7 +292,7 @@ export default function StatsAdmin({ role, group = 'ladies', date = '' }) {
     finish={async () => { try { setData(await call('POST', { action: 'update_session', id: sess.id, status: 'Done' })); go('report', { id: sess.id }); } catch (e) { setErr(e.message); } }} />;
 
   // ── Drills ───────────────────────────────────────────────────
-  if (view.name === 'drills') return <Drills sess={sess} events={evFor(sess.id)} players={sessPlayers} wrap={wrap} Back={Back} sync={sync} add={list => add(sess.id, list)} undo={() => undo(sess.id)} />;
+  if (view.name === 'drills') return <Drills sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} wrap={wrap} Back={Back} sync={sync} add={list => add(sess.id, list)} undo={() => undo(sess.id)} />;
 
   // ── Report for one match / practice ─────────────────────────
   if (view.name === 'report') return <Report sess={sess} events={evFor(sess.id)} players={sessPlayers} pos={pos} isAdmin={isAdmin} wrap={wrap} Back={Back} go={go} social={social} known={data.players}
@@ -778,14 +781,32 @@ function LiberoPanel({ state, players, done }) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-function Drills({ sess, events, players, wrap, Back, add, undo, sync }) {
-  const used = [...new Set(events.filter(e => e.skill.startsWith('drill:')).map(e => e.skill.slice(6)))];
-  const [drill, setDrill] = useState(used[used.length - 1] || DRILLS[0]);
+// Hitting lines: one drill, three jobs. The libero's taps count as Digging, the setter's as Setting,
+// everyone else's as Attacking (marked as coming from hitting lines).
+const HL = 'Hitting lines';
+const HL_SKILL = { libero: 'Digging', setter: 'Setting', hitter: 'Attacking' };
+const fromHL = e => { try { return JSON.parse(e.data || '{}').from === HL; } catch { return false; } };
+
+function Drills({ sess, events, players, pos, wrap, Back, add, undo, sync }) {
+  const used = [...new Set(events.filter(e => e.skill.startsWith('drill:') && !fromHL(e)).map(e => e.skill.slice(6)))];
+  const [drill, setDrill] = useState(events.some(fromHL) ? HL : used[used.length - 1] || DRILLS[0]);
   const [custom, setCustom] = useState('');
   const { taps } = useMemo(() => replay(events), [events]);
-  const count = n => { const t = taps.filter(e => e.player === n && e.skill === 'drill:' + drill); const made = t.filter(e => e.result === 'made').length, ok = t.filter(e => e.result === 'ok').length;
+  // Who is libero / setter in hitting lines, remembered for this practice on this phone
+  const hlKey = 'ovc-hl-' + sess.id;
+  const [roles, setRolesState] = useState(() => {
+    try { const r = JSON.parse(localStorage.getItem(hlKey) || 'null'); if (r) return r; } catch {}
+    return { libero: players.find(n => pos?.get(n)?.position === 'Libero') || '', setter: players.find(n => pos?.get(n)?.position === 'Setter') || '' };
+  });
+  const setRoles = r => { setRolesState(r); try { localStorage.setItem(hlKey, JSON.stringify(r)); } catch {} };
+  const hl = drill === HL;
+  const jobOf = n => (n === roles.libero ? 'libero' : n === roles.setter ? 'setter' : 'hitter');
+  const skillFor = n => 'drill:' + (hl ? HL_SKILL[jobOf(n)] : drill);
+  const count = n => { const sk = skillFor(n); const t = taps.filter(e => e.player === n && e.skill === sk && (!hl || fromHL(e))); const made = t.filter(e => e.result === 'made').length, ok = t.filter(e => e.result === 'ok').length;
     return t.length ? { made, ok, miss: t.length - made - ok, tries: t.length, score: Math.round((made + ok / 2) / t.length * 100) } : null; };
-  const names = [...new Set([...DRILLS, ...used])];
+  const tapDrill = (n, result) => add([{ player: n, skill: skillFor(n), result, ...(hl ? { data: { from: HL } } : {}) }]);
+  const names = [...new Set([HL, ...DRILLS, ...used])];
+  const pick = (job, n) => setRoles({ ...roles, [job]: roles[job] === n ? '' : n, ...(roles[job === 'libero' ? 'setter' : 'libero'] === n ? { [job === 'libero' ? 'setter' : 'libero']: '' } : {}) });
   return wrap(<>
     <div style={{ display: 'flex', alignItems: 'center' }}><Back to="practice" extra={{ id: sess.id }} text="Practice" /><div className="st-sync" style={{ flex: 1 }}>{sync}</div></div>
     <div style={{ padding: '4px 4px 10px' }}><div className="ltitle">Drills</div><div className="lsub">Tap for every try: ✓ good, – okay, ✗ missed. – counts as half in the %.</div></div>
@@ -794,13 +815,21 @@ function Drills({ sess, events, players, wrap, Back, add, undo, sync }) {
       <input className="inp" placeholder="Other drill name" value={custom} onChange={e => setCustom(e.target.value)} />
       <button className="btn-outline" onClick={() => { const d = custom.trim().slice(0, 40); if (d) { setDrill(d); setCustom(''); } }}>Use</button>
     </div>
-    {players.map(n => {
+    {hl && <div className="card" style={{ padding: 12, marginBottom: 12 }}>
+      <div className="st-h" style={{ marginTop: 0 }}>Libero · counts as digging</div>
+      <div className="st-chips">{players.map(n => <button key={n} className={`st-chip teal${roles.libero === n ? ' on' : ''}`} onClick={() => pick('libero', n)}>{first(n)}</button>)}</div>
+      <div className="st-h">Setter · counts as setting</div>
+      <div className="st-chips" style={{ marginBottom: 4 }}>{players.map(n => <button key={n} className={`st-chip${roles.setter === n ? ' on' : ''}`} onClick={() => pick('setter', n)}>{first(n)}</button>)}</div>
+      <div className="lsub" style={{ fontSize: 13 }}>Everyone else is hitting: counts as attacking.</div>
+    </div>}
+    {(hl ? [...players].sort((a, b) => ['libero', 'setter', 'hitter'].indexOf(jobOf(a)) - ['libero', 'setter', 'hitter'].indexOf(jobOf(b))) : players).map(n => {
       const c = count(n);
+      const job = hl ? { libero: 'Digging', setter: 'Setting', hitter: 'Attacking' }[jobOf(n)] : '';
       return <div key={n} className="st-drill">
-        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700 }}>{n}</div><div className="lsub">{c ? drillLine(c) : 'No tries yet'}</div></div>
-        <button className="st-dbtn" style={{ background: '#e5383b' }} onClick={() => add([{ player: n, skill: 'drill:' + drill, result: 'miss' }])}>✗</button>
-        <button className="st-dbtn" style={{ background: '#f5b700', color: '#4a3500' }} onClick={() => add([{ player: n, skill: 'drill:' + drill, result: 'ok' }])}>–</button>
-        <button className="st-dbtn" style={{ background: '#1f9d55' }} onClick={() => add([{ player: n, skill: 'drill:' + drill, result: 'made' }])}>✓</button>
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700 }}>{n}{job && <span className={`st-job ${jobOf(n)}`}>{job}</span>}</div><div className="lsub">{c ? drillLine(c) : 'No tries yet'}</div></div>
+        <button className="st-dbtn" style={{ background: '#e5383b' }} onClick={() => tapDrill(n, 'miss')}>✗</button>
+        <button className="st-dbtn" style={{ background: '#f5b700', color: '#4a3500' }} onClick={() => tapDrill(n, 'ok')}>–</button>
+        <button className="st-dbtn" style={{ background: '#1f9d55' }} onClick={() => tapDrill(n, 'made')}>✓</button>
       </div>;
     })}
     <button className="btn-outline" style={{ width: '100%', marginTop: 6 }} onClick={undo}>Undo last tap</button>
