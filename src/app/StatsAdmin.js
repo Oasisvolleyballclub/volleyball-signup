@@ -731,7 +731,6 @@ function Court({ sess, events, players, pos, label, wrap, Back, add, undo, go, f
       <button className="st-mb" onClick={() => { setSel(null); setPanel('sub'); }}>Sub</button>
       {!social && <button className="st-mb" onClick={() => setPanel('libero')}>Libero</button>}
       {social && <button className="st-mb" onClick={() => setPanel('tags')}>Notes</button>}
-      <button className="st-mb" onClick={() => add([{ skill: 'serving', result: state.serving === 'us' ? 'them' : 'us' }])}>Fix who serves</button>
       <button className="st-mb" style={{ color: '#0d1b5e' }} onClick={() => { if (confirm(`End ${social ? 'game' : 'set'} ${state.set} at ${state.us}–${state.them}?`)) add([{ skill: 'endset' }]); }}>End {social ? 'game' : 'set'}</button>
     </div>
     <div className="st-feed">
