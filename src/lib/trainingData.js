@@ -20,13 +20,25 @@ export const TABS = {
   hostGames:  { title: 'Ladies Host Credits', cols: ['date', 'player', 'source'],
                 head: ['Date', 'Player', 'Source'] },
   // Money pages
-  gameMoney:  { title: 'Game Money', cols: ['date', 'courts', 'costOverride', 'incomeOverride', 'playersOverride', 'notes'],
-                head: ['Game Date', 'Courts', 'Court Cost Override (AED)', 'Income Override (AED)', 'Paying Players Override', 'Notes'] },
+  gameMoney:  { title: 'Game Money', cols: ['date', 'courts', 'costOverride', 'incomeOverride', 'playersOverride', 'notes', 'cancelled'],
+                head: ['Game Date', 'Courts', 'Court Cost Override (AED)', 'Income Override (AED)', 'Paying Players Override', 'Notes', 'Cancelled (Y)'] },
   expenses:   { title: 'Expenses', cols: ['id', 'date', 'item', 'category', 'amount', 'paidBy', 'notes'],
                 head: ['ID', 'Date', 'Item', 'Category', 'Amount (AED)', 'Paid By', 'Notes'] },
 };
 const TRAINING_KEYS = ['players', 'sessions', 'attendance', 'packages', 'payments', 'hostGames'];
 const MONEY_KEYS = ['gameMoney', 'expenses'];
+
+// Mark a social game as cancelled (or not). It stays listed but counts as 0 in the money.
+export async function setGameCancelled(s, date, on) {
+  const data = await readAll(s, { money: true });
+  const rows = data.gameMoney;
+  const idx = rows.findIndex(r => r.date === date);
+  const rec = { ...(idx >= 0 ? rows[idx] : { date, courts: '', costOverride: '', incomeOverride: '', playersOverride: '', notes: '' }), cancelled: on ? 'Y' : '' };
+  if (idx >= 0) rows[idx] = rec; else rows.push(rec);
+  rows.sort((a, b) => a.date.localeCompare(b.date));
+  await writeTab(s, 'gameMoney', rows);
+  await s.spreadsheets.values.update({ spreadsheetId: SHEET, range: rng(TABS.gameMoney.title, 'G1'), valueInputOption: 'RAW', requestBody: { values: [['Cancelled (Y)']] } }).catch(() => {});
+}
 
 export const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -51,7 +63,8 @@ const toRow = (tab, o) => tab.cols.map(c => (o[c] === undefined || o[c] === null
 // opts.money: also read the money tabs and every social-game sign-up row
 export async function readAll(s, opts = {}) {
   const have = await ensureTabs(s);
-  const keys = opts.money ? [...TRAINING_KEYS, ...MONEY_KEYS] : TRAINING_KEYS;
+  // Game Money is always read: cancelled games give no host credit
+  const keys = opts.money ? [...TRAINING_KEYS, ...MONEY_KEYS] : [...TRAINING_KEYS, 'gameMoney'];
   const ranges = keys.map(k => rng(TABS[k].title, 'A1:Z'));
   const archives = [...have].filter(t => t === 'Sessions' || t.startsWith('Archive_'));
   ranges.push(...archives.map(t => rng(t, 'A1:K')));
@@ -62,6 +75,7 @@ export async function readAll(s, opts = {}) {
 
   // Host credits from the social-games app (Host = Yes), from HOST_AUTO_FROM onwards
   const seen = new Set(data.hostGames.map(h => h.date + '|' + nameKey(h.player)));
+  const cancelled = new Set((data.gameMoney || []).filter(g => String(g.cancelled || '').toUpperCase() === 'Y').map(g => g.date));
   const auto = [];
   const signups = [];
   vr.slice(keys.length).forEach(v => {
@@ -70,7 +84,7 @@ export async function readAll(s, opts = {}) {
       if (opts.money && /^\d{4}-\d{2}-\d{2}$/.test(d) && name) {
         signups.push({ date: d, amount: r[2], paid: (r[3] || '').trim(), name, type: (r[5] || '').trim(), attended: (r[8] || '').trim(), host: (r[9] || '').trim() });
       }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < HOST_AUTO_FROM || !name) continue;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < HOST_AUTO_FROM || !name || cancelled.has(d)) continue;
       if (String(r[9] || '').trim().toLowerCase() !== 'yes') continue;
       const key = d + '|' + nameKey(name);
       if (seen.has(key)) continue;

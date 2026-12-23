@@ -210,15 +210,16 @@ export default function MoneyAdmin() {
               {list.map(g => {
                 const open = openGame === g.date;
                 return (
-                  <div key={g.date} className={`mn-game${g.upcoming ? ' up' : ''}`} onClick={() => { if (!open) { setOpenGame(g.date); setGameEdit({ courts: g.courts === 1 ? '' : String(g.courts), cost: g.costIsDefault ? '' : String(g.cost), notes: g.notes }); } }}>
+                  <div key={g.date} className={`mn-game${g.upcoming ? ' up' : ''}`} style={g.cancelled ? { opacity: open ? 1 : .6 } : undefined} onClick={() => { if (!open) { setOpenGame(g.date); setGameEdit({ courts: g.courts === 1 ? '' : String(g.courts), cost: g.costIsDefault ? '' : String(g.cost), notes: g.notes }); } }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                      <b style={{ fontSize: 15 }}>{fmtDay(g.date)}{g.upcoming && <span className="pill-blue" style={{ marginLeft: 6 }}>upcoming</span>}</b>
-                      <b style={{ color: col(g.net) }}>{signed(g.net)}</b>
+                      <b style={{ fontSize: 15 }}>{fmtDay(g.date)}{g.cancelled ? <span className="pill-red" style={{ marginLeft: 6 }}>cancelled</span> : g.upcoming && <span className="pill-blue" style={{ marginLeft: 6 }}>upcoming</span>}</b>
+                      <b style={{ color: g.cancelled ? '#8e8e93' : col(g.net) }}>{g.cancelled ? '–' : signed(g.net)}</b>
                     </div>
+                    {g.cancelled ? <div style={{ fontSize: 13, color: '#6e6e73', marginTop: 3 }}>Not counted · no court cost, no income</div> :
                     <div style={{ fontSize: 13, color: '#6e6e73', marginTop: 3 }}>
                       {g.paying} paid · {n0(g.income)} in · court {n0(g.cost)}{g.courts !== 1 ? ` (${g.courts} courts)` : ''}{g.costIsDefault ? '' : ' (edited)'}
                       {g.hosts.length > 0 && ` · hosts ${g.hosts.join(' & ')}`}
-                    </div>
+                    </div>}
                     {g.unpaid.length > 0 && <div style={{ fontSize: 13, color: '#e5383b', marginTop: 3 }}>Unpaid: {g.unpaid.join(', ')}</div>}
                     {g.noShowCash.length > 0 && <div style={{ fontSize: 13, color: '#d97706', marginTop: 3 }}>Cash no-shows (not counted): {g.noShowCash.join(', ')}</div>}
                     {g.notes && !open && <div style={{ fontSize: 13, color: '#8e8e93', marginTop: 3 }}>{g.notes}</div>}
@@ -236,6 +237,10 @@ export default function MoneyAdmin() {
                           }}>{busy.g ? 'Saving…' : 'Save'}</button>
                           <button className="btn-outline" onClick={() => setOpenGame(null)}>Close</button>
                         </div>
+                        <button className="btn-ghost" style={{ width: '100%', marginTop: 8, color: g.cancelled ? '#0d1b5e' : '#e5383b' }} disabled={busy.g} onClick={async () => {
+                          if (!g.cancelled && !confirm(`Mark ${fmtDay(g.date)} as cancelled? It won't count in the money.`)) return;
+                          if (await act('g', { action: 'cancel_game', date: g.date, cancelled: !g.cancelled })) setOpenGame(null);
+                        }}>{g.cancelled ? 'Undo cancel · count this game again' : 'Game was cancelled · don\'t count it'}</button>
                       </div>
                     )}
                   </div>

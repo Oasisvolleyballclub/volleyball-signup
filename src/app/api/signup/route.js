@@ -2,6 +2,7 @@ import { google } from 'googleapis';
 import { NextResponse } from 'next/server';
 import { getMe, can } from '@/lib/auth';
 import { logActivity } from '@/lib/sheets';
+import { setGameCancelled } from '@/lib/trainingData';
 
 // VERSION: 14-SEP-2026-v3
 
@@ -215,7 +216,7 @@ const STAFF_ACTIONS = {
   update_signup: ['admin', 'host'], rate_player: ['admin', 'host'], mark_host: ['admin', 'host'],
   bump_to_waitlist: ['admin', 'host'], promote_waitlist: ['admin', 'host'],
   save_teams: ['admin', 'host'], load_teams: ['admin', 'host'],
-  archive: ['admin'], debug_date: ['admin'],
+  archive: ['admin'], debug_date: ['admin'], cancel_session: ['admin'],
 };
 const NOT_LOGGED = new Set(['load_teams', 'debug_date', 'version']);
 
@@ -297,6 +298,17 @@ export async function POST(req) {
     if (body.action === 'close') {
       const sessions = await getSessions(s);
       await saveSessions(s, sessions.filter(x => x.id !== body.sessionId));
+      return NextResponse.json({ success: true });
+    }
+
+    // ── cancel: off the sign-up page, and the game counts as 0 in the money (no court cost, no income, no host credit)
+    if (body.action === 'cancel_session') {
+      const sessions = await getSessions(s);
+      const sess = sessions.find(x => x.id === body.sessionId);
+      const date = sess?.date || body.date;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return NextResponse.json({ error: 'Session not found' }, { status: 400 });
+      await saveSessions(s, sessions.filter(x => x.id !== body.sessionId));
+      await setGameCancelled(s, date, true);
       return NextResponse.json({ success: true });
     }
 

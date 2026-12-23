@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSheets, logActivity } from '@/lib/sheets';
 import { getMe, can } from '@/lib/auth';
 import { computeTraining, isoToday } from '@/lib/training';
-import { readAll, writeTab, appendTab, genId } from '@/lib/trainingData';
+import { readAll, writeTab, appendTab, genId, setGameCancelled } from '@/lib/trainingData';
 import { buildGames } from '@/lib/money';
 import { readKids } from '@/lib/kidsData';
 import { kidsMoney } from '@/lib/kids';
@@ -73,6 +73,13 @@ export async function POST(req) {
         rows.sort((a, b) => a.date.localeCompare(b.date));
         await writeTab(s, 'gameMoney', rows);
         log = `${date} · courts ${rec.courts || 1} · cost ${rec.costOverride === '' ? 'usual' : rec.costOverride}`;
+        break;
+      }
+
+      case 'cancel_game': {
+        if (!isISO(body.date)) return bad('Date is required');
+        await setGameCancelled(s, body.date, body.cancelled !== false);
+        log = `${body.date} · ${body.cancelled !== false ? 'cancelled' : 'cancel undone'}`;
         break;
       }
 

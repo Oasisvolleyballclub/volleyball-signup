@@ -550,6 +550,19 @@ export default function App() {
     if(tmSess?.id===id) setTmSess(null);
   };
 
+  // Cancel a game night: comes off the sign-up page and counts as 0 in the money
+  const doCancel=async(g)=>{
+    if(!confirm(`Cancel ${g.title||'this session'} on ${fmtLong(g.date)}?\n\nIt comes off the sign-up page and won't count in the money (no court cost, no income, no host credit). Remember to tell the players.`)) return;
+    const res=await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'cancel_session',sessionId:g.id,date:g.date})}).catch(()=>null);
+    if(!res||!res.ok){ const d=res?await res.json().catch(()=>({})):{}; alert(d.error||'Could not cancel the session. Please try again.'); return; }
+    if(game?.id===g.id){ setGame(null); setAv('social'); }
+    loadAll();
+    if(selId===g.id) setSelId(null);
+    if(gnSess?.id===g.id) setGnSess(null);
+    if(tmSess?.id===g.id) setTmSess(null);
+  };
+
   // ── Game Night ───────────────────────────────────────────────
   const loadGn=useCallback(async(s)=>{
     if(!s) return;
@@ -1257,6 +1270,12 @@ export default function App() {
                     <>
                       <button className="btn-primary" onClick={()=>{setDraft({...game});setEditId(game.id);goSection('setup');}}>Edit session</button>
                       <button className="btn-danger" style={{width:'100%',marginTop:10,minHeight:52}} onClick={async()=>{await doClose(game.id);}}>Close sign-ups</button>
+                    </>
+                  )}
+                  {tabsFor.includes('money')&&(
+                    <>
+                      <button className="btn-outline" style={{width:'100%',marginTop:10,minHeight:52,color:'#e5383b'}} onClick={()=>doCancel(game)}>Cancel this session</button>
+                      <div style={{fontSize:13,color:'#8e8e93',textAlign:'center',marginTop:6}}>Cancelled sessions don't count in the money.</div>
                     </>
                   )}
                 </div>

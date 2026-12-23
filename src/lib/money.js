@@ -60,6 +60,13 @@ export function buildGames(signups, settings, today) {
     const paying = num(s.playersOverride) ?? appPaying;
     const cost = num(s.costOverride) ?? defaultGameCost(g.date, courts);
     const upcoming = g.date > today;
+    // Cancelled: still listed, but no money in or out
+    if (String(s.cancelled || '').toUpperCase() === 'Y') return {
+      date: g.date, upcoming, cancelled: true, courts, income: 0, paying: 0, cost: 0, net: 0,
+      costIsDefault: num(s.costOverride) === null, incomeFromApp: true,
+      players: people.filter(p => !p.host).length, hosts: g.hosts, unpaid: [], unpaidAmount: 0, noShowCash: [],
+      notes: s.notes || '', defaultCost: defaultGameCost(g.date, courts),
+    };
     return {
       date: g.date, upcoming, courts, income, paying, cost, net: income - cost,
       costIsDefault: num(s.costOverride) === null, incomeFromApp: num(s.incomeOverride) === null,
