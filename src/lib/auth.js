@@ -3,12 +3,13 @@ import crypto from 'crypto';
 import { SHEET, rng, ensureTabs } from './sheets';
 
 export const ROLES = {
-  admin:  { label: 'Admin', tabs: ['dash', 'setup', 'night', 'teams', 'players', 'history', 'ladies', 'kids', 'money', 'schools', 'team'] },
-  host:   { label: 'Host',  tabs: ['setup', 'night', 'teams', 'players'] },
-  ladies: { label: 'Ladies team coach', tabs: ['ladies'] },
-  kids:   { label: 'Kids coach', tabs: ['kids'] },
-  growth: { label: 'Growth coordinator', tabs: ['dash', 'money', 'schools'] },   // sees the numbers, changes nothing in Money
-  schools: { label: 'School calls', tabs: ['schools'] },
+  admin:  { label: 'Admin', tabs: ['dash', 'todo', 'setup', 'night', 'teams', 'players', 'history', 'ladies', 'kids', 'money', 'schools', 'team'] },
+  host:   { label: 'Host',  tabs: ['todo', 'setup', 'night', 'teams', 'players'] },
+  ladies: { label: 'Ladies team coach', tabs: ['todo', 'ladies'] },
+  kids:   { label: 'Kids coach', tabs: ['todo', 'kids'] },
+  growth: { label: 'Growth coordinator', tabs: ['dash', 'todo', 'money', 'schools'] },   // sees the numbers, changes nothing in Money
+  schools: { label: 'School calls', tabs: ['todo', 'schools'] },
+  volunteer: { label: 'Volunteer', tabs: ['todo'] },   // weekly to-do list only
 };
 // A login can have several roles, saved as "host,ladies". The old "coach" role = ladies + kids.
 export function rolesOf(role) {
@@ -19,7 +20,7 @@ export function rolesOf(role) {
   return out.has('admin') ? ['admin'] : [...out];
 }
 
-const USERS = { title: 'Admin Users', head: ['Name', 'Roles (admin / host, ladies, kids, growth, schools)', 'Password (hashed)', 'Active (Y/N)', 'Created', 'Last Login'] };
+const USERS = { title: 'Admin Users', head: ['Name', 'Roles (admin / host, ladies, kids, growth, schools, volunteer)', 'Password (hashed)', 'Active (Y/N)', 'Created', 'Last Login'] };
 export const COOKIE = 'ovc_session';
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 

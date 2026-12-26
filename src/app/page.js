@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import LadiesAdmin from './LadiesAdmin';
 import StatsAdmin from './StatsAdmin';
 import SchoolsAdmin from './SchoolsAdmin';
+import TodoAdmin from './TodoAdmin';
 import Dashboard, { LinksCard } from './Dashboard';
 import MoneyAdmin from './MoneyAdmin';
 import KidsAdmin from './KidsAdmin';
@@ -22,13 +23,14 @@ const SOCIAL = [
 ];
 const SOCIAL_KEYS = SOCIAL.map(x=>x.key);
 const AREAS = [
+  {key:'todo',   label:'To do',        short:'To do',  icon:'check',  color:'#12a89b', sub:'This week\'s jobs. Pick one and tick it off'},
   {key:'social', label:'Social games', short:'Social', icon:'ball',   color:'#0d1b5e', sub:'Tonight, sessions, teams, players'},
   {key:'ladies', label:'Ladies',       short:'Ladies', icon:'users',  color:'#d4537e', sub:'Attendance and packages'},
   {key:'kids',   label:'Kids',         short:'Kids',   icon:'youth',  color:'#0a9e91', sub:'BISAD groups, attendance, parents'},
   {key:'money',  label:'Money',        short:'Money',  icon:'wallet', color:'#1f9d55', sub:'Income, costs and profit'},
   {key:'schools',label:'Schools',      short:'Schools',icon:'phone',  color:'#3d5afe', sub:'Calling list for school outreach'},
 ];
-const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', sstats:'Game stats', ladies:'Ladies training', kids:'Kids', money:'Money', schools:'School calls', team:'Logins'};
+const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', sstats:'Game stats', ladies:'Ladies training', kids:'Kids', money:'Money', schools:'School calls', todo:'To do', team:'Logins'};
 
 const WA_GROUP    = 'https://chat.whatsapp.com/GD7I8r3fnTNLAEN6s6q2b7';
 const AANI_NUM    = '+971501986469';
@@ -1326,6 +1328,7 @@ export default function App() {
             {/* ── MONEY (admin) ── */}
             {av==='money'&&tabsFor.includes('money')&&<MoneyAdmin readOnly={!String(me.role||'').split(',').includes('admin')}/>}
             {av==='schools'&&tabsFor.includes('schools')&&<SchoolsAdmin/>}
+            {av==='todo'&&tabsFor.includes('todo')&&<TodoAdmin/>}
 
             {/* ── LOGINS & ACTIVITY (admin) ── */}
             {av==='team'&&tabsFor.includes('team')&&<TeamAdmin me={me}/>}

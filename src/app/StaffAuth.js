@@ -4,21 +4,23 @@ import { useState, useEffect } from 'react';
 
 // Must match ROLES in src/lib/auth.js (the server enforces it; this only decides which tabs show)
 export const ROLE_TABS = {
-  admin:  ['dash', 'setup', 'night', 'teams', 'players', 'history', 'sstats', 'ladies', 'kids', 'money', 'schools', 'team'],
-  host:   ['setup', 'night', 'teams', 'players', 'sstats'],
-  ladies: ['ladies'],
-  kids:   ['kids'],
-  coach:  ['ladies', 'kids'],   // older logins
-  growth: ['dash', 'money', 'schools'],
-  schools: ['schools'],
+  admin:  ['dash', 'todo', 'setup', 'night', 'teams', 'players', 'history', 'sstats', 'ladies', 'kids', 'money', 'schools', 'team'],
+  host:   ['todo', 'setup', 'night', 'teams', 'players', 'sstats'],
+  ladies: ['todo', 'ladies'],
+  kids:   ['todo', 'kids'],
+  coach:  ['todo', 'ladies', 'kids'],   // older logins
+  growth: ['dash', 'todo', 'money', 'schools'],
+  schools: ['todo', 'schools'],
+  volunteer: ['todo'],
 };
 const ROLE_INFO = {
   admin:  { label: 'Admin', what: 'Everything, including money and logins' },
   host:   { label: 'Host',  what: 'Social games: sessions, tonight, teams, players, stats' },
   ladies: { label: 'Ladies team coach', what: 'Ladies roll call and stats, no money' },
   kids:   { label: 'Kids coach', what: 'Kids groups: attendance, players, notes, no fees' },
-  growth: { label: 'Growth coordinator', what: 'Dashboard and all the numbers (view only), school calls' },
-  schools: { label: 'School calls', what: 'Only the school calling list' },
+  growth: { label: 'Growth coordinator', what: 'Dashboard, all the numbers (view only), school calls, plans the to-do list' },
+  schools: { label: 'School calls', what: 'The school calling list' },
+  volunteer: { label: 'Volunteer', what: 'Only the weekly to-do list' },
 };
 // A login can have several roles ("host,ladies"); "coach" from before = ladies + kids
 export const rolesOf = role => { const r = String(role || '').split(/[,\s]+/).filter(Boolean).flatMap(x => (x === 'coach' ? ['ladies', 'kids'] : [x])); return r.includes('admin') ? ['admin'] : [...new Set(r)]; };
