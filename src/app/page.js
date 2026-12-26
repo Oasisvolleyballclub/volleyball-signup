@@ -2,6 +2,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import LadiesAdmin from './LadiesAdmin';
 import StatsAdmin from './StatsAdmin';
+import SchoolsAdmin from './SchoolsAdmin';
+import Dashboard, { LinksCard } from './Dashboard';
 import MoneyAdmin from './MoneyAdmin';
 import KidsAdmin from './KidsAdmin';
 import { LoginCard, SetPasswordCard, UserBar, TeamAdmin, tabsForRole } from './StaffAuth';
@@ -23,9 +25,10 @@ const AREAS = [
   {key:'social', label:'Social games', short:'Social', icon:'ball',   color:'#0d1b5e', sub:'Tonight, sessions, teams, players'},
   {key:'ladies', label:'Ladies',       short:'Ladies', icon:'users',  color:'#d4537e', sub:'Attendance and packages'},
   {key:'kids',   label:'Kids',         short:'Kids',   icon:'youth',  color:'#0a9e91', sub:'BISAD groups, attendance, parents'},
-  {key:'money',  label:'Money',        short:'Money',  icon:'wallet', color:'#1f9d55', sub:'Finances, admin only'},
+  {key:'money',  label:'Money',        short:'Money',  icon:'wallet', color:'#1f9d55', sub:'Income, costs and profit'},
+  {key:'schools',label:'Schools',      short:'Schools',icon:'phone',  color:'#3d5afe', sub:'Calling list for school outreach'},
 ];
-const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', sstats:'Game stats', ladies:'Ladies training', kids:'Kids', money:'Money', team:'Logins'};
+const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', sstats:'Game stats', ladies:'Ladies training', kids:'Kids', money:'Money', schools:'School calls', team:'Logins'};
 
 const WA_GROUP    = 'https://chat.whatsapp.com/GD7I8r3fnTNLAEN6s6q2b7';
 const AANI_NUM    = '+971501986469';
@@ -1181,6 +1184,7 @@ export default function App() {
                     <div className="lsub" style={{marginTop:0,marginBottom:2}}>{new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</div>
                     <div className="ltitle">Good {hour<12?'morning':hour<18?'afternoon':'evening'}, {me.name}</div>
                   </div>
+                  {tabsFor.includes('dash')&&<Dashboard isAdmin={String(me.role||'').split(',').includes('admin')} hasKids={tabsFor.includes('kids')} go={goSection}/>}
                   <div className="dash">
                     {AREAS.filter(a=>hasArea(a.key)).map(a=>(
                       <button key={a.key} className="dtile" onClick={()=>goSection(a.key)}>
@@ -1190,6 +1194,7 @@ export default function App() {
                       </button>
                     ))}
                   </div>
+                  <LinksCard isAdmin={String(me.role||'').split(',').includes('admin')}/>
                   <div className="sec" style={{marginTop:28}}>Your account</div>
                   {tabsFor.includes('team')&&(
                     <div className="glist">
@@ -1319,7 +1324,8 @@ export default function App() {
             {av==='sstats'&&tabsFor.includes('sstats')&&<StatsAdmin role={me.role} group="social"/>}
 
             {/* ── MONEY (admin) ── */}
-            {av==='money'&&tabsFor.includes('money')&&<MoneyAdmin/>}
+            {av==='money'&&tabsFor.includes('money')&&<MoneyAdmin readOnly={!String(me.role||'').split(',').includes('admin')}/>}
+            {av==='schools'&&tabsFor.includes('schools')&&<SchoolsAdmin/>}
 
             {/* ── LOGINS & ACTIVITY (admin) ── */}
             {av==='team'&&tabsFor.includes('team')&&<TeamAdmin me={me}/>}

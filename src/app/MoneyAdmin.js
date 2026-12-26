@@ -36,7 +36,7 @@ const CSS = `
 .mn-x:hover{color:#e5383b;}
 `;
 
-export default function MoneyAdmin() {
+export default function MoneyAdmin({ readOnly = false }) {
   const [sub, setSub] = useState('dash');
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
@@ -100,7 +100,7 @@ export default function MoneyAdmin() {
       </div>
       <div className="pad">
         {err && <div className="alert-err" style={{ marginTop: 0, marginBottom: 12 }}>{err}</div>}
-        {d.needsImport && <ImportCard busy={busy.imp} onImport={data => act('imp', { action: 'import', data })} />}
+        {d.needsImport && !readOnly && <ImportCard busy={busy.imp} onImport={data => act('imp', { action: 'import', data })} />}
 
         {/* ═════ OVERVIEW ═════ */}
         {sub === 'dash' && (
@@ -210,7 +210,7 @@ export default function MoneyAdmin() {
               {list.map(g => {
                 const open = openGame === g.date;
                 return (
-                  <div key={g.date} className={`mn-game${g.upcoming ? ' up' : ''}`} style={g.cancelled ? { opacity: open ? 1 : .6 } : undefined} onClick={() => { if (!open) { setOpenGame(g.date); setGameEdit({ courts: g.courts === 1 ? '' : String(g.courts), cost: g.costIsDefault ? '' : String(g.cost), notes: g.notes }); } }}>
+                  <div key={g.date} className={`mn-game${g.upcoming ? ' up' : ''}`} style={g.cancelled ? { opacity: open ? 1 : .6 } : undefined} onClick={() => { if (!open && !readOnly) { setOpenGame(g.date); setGameEdit({ courts: g.courts === 1 ? '' : String(g.courts), cost: g.costIsDefault ? '' : String(g.cost), notes: g.notes }); } }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                       <b style={{ fontSize: 15 }}>{fmtDay(g.date)}{g.cancelled ? <span className="pill-red" style={{ marginLeft: 6 }}>cancelled</span> : g.upcoming && <span className="pill-blue" style={{ marginLeft: 6 }}>upcoming</span>}</b>
                       <b style={{ color: g.cancelled ? '#8e8e93' : col(g.net) }}>{g.cancelled ? '–' : signed(g.net)}</b>
@@ -254,7 +254,7 @@ export default function MoneyAdmin() {
         {/* ═════ EXPENSES ═════ */}
         {sub === 'exp' && (
           <>
-            {!exp && <button className="btn-primary btn-teal" onClick={() => setExp({ date: today, item: '', category: 'Equipment', amount: '', paidBy: 'Club funds', notes: '' })}>+ Add an expense</button>}
+            {!exp && !readOnly && <button className="btn-primary btn-teal" onClick={() => setExp({ date: today, item: '', category: 'Equipment', amount: '', paidBy: 'Club funds', notes: '' })}>+ Add an expense</button>}
             {exp && (
               <div className="card" style={{ border: '1.5px solid #0d1b5e' }}>
                 <div style={{ fontSize: 15, fontWeight: 700, color: '#0d1b5e', marginBottom: 12 }}>{exp.id ? 'Edit expense' : 'New expense'}</div>
@@ -287,12 +287,12 @@ export default function MoneyAdmin() {
                   <div className="card" style={{ padding: '2px 14px' }}>
                     {rows.map(e => (
                       <div key={e.id} className="mn-line" style={{ alignItems: 'center' }}>
-                        <span style={{ cursor: 'pointer', flex: 1 }} onClick={() => setExp({ ...e, amount: String(e.amount) })}>
+                        <span style={{ cursor: readOnly ? 'default' : 'pointer', flex: 1 }} onClick={() => !readOnly && setExp({ ...e, amount: String(e.amount) })}>
                           <b>{e.item}</b> <span style={{ color: '#8e8e93' }}>· {fmt(e.date)} · {e.category}</span>
                           {e.notes && <div style={{ fontSize: 12, color: '#8e8e93' }}>{e.notes}</div>}
                         </span>
                         <b style={{ marginRight: 8 }}>{n0(e.amount)}</b>
-                        <button className="mn-x" title="Delete" onClick={() => confirm(`Delete "${e.item}" (${n0(e.amount)} AED)?`) && act('d' + e.id, { action: 'delete_expense', id: e.id })}><Icon n="x" size={18} /></button>
+                        {!readOnly && <button className="mn-x" title="Delete" onClick={() => confirm(`Delete "${e.item}" (${n0(e.amount)} AED)?`) && act('d' + e.id, { action: 'delete_expense', id: e.id })}><Icon n="x" size={18} /></button>}
                       </div>
                     ))}
                   </div>

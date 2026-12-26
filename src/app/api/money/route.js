@@ -35,7 +35,8 @@ export async function GET(req) {
   try {
     const s = getSheets();
     const me = await getMe(s, req);
-    if (!can(me, 'admin')) return NextResponse.json({ error: 'Admins only' }, { status: 401 });
+    // Growth coordinator can read the numbers; only admin changes them (POST below)
+    if (!can(me, 'growth')) return NextResponse.json({ error: 'Admins only' }, { status: 401 });
     const [data, kidsData] = await Promise.all([readAll(s, { money: true }), readKids(s).catch(() => null)]);
     return NextResponse.json(payload(data, kidsData));
   } catch (e) {

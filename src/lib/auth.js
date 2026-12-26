@@ -3,10 +3,12 @@ import crypto from 'crypto';
 import { SHEET, rng, ensureTabs } from './sheets';
 
 export const ROLES = {
-  admin:  { label: 'Admin', tabs: ['setup', 'night', 'teams', 'players', 'history', 'ladies', 'kids', 'money', 'team'] },
+  admin:  { label: 'Admin', tabs: ['dash', 'setup', 'night', 'teams', 'players', 'history', 'ladies', 'kids', 'money', 'schools', 'team'] },
   host:   { label: 'Host',  tabs: ['setup', 'night', 'teams', 'players'] },
   ladies: { label: 'Ladies team coach', tabs: ['ladies'] },
   kids:   { label: 'Kids coach', tabs: ['kids'] },
+  growth: { label: 'Growth coordinator', tabs: ['dash', 'money', 'schools'] },   // sees the numbers, changes nothing in Money
+  schools: { label: 'School calls', tabs: ['schools'] },
 };
 // A login can have several roles, saved as "host,ladies". The old "coach" role = ladies + kids.
 export function rolesOf(role) {
@@ -17,7 +19,7 @@ export function rolesOf(role) {
   return out.has('admin') ? ['admin'] : [...out];
 }
 
-const USERS = { title: 'Admin Users', head: ['Name', 'Roles (admin / host, ladies, kids)', 'Password (hashed)', 'Active (Y/N)', 'Created', 'Last Login'] };
+const USERS = { title: 'Admin Users', head: ['Name', 'Roles (admin / host, ladies, kids, growth, schools)', 'Password (hashed)', 'Active (Y/N)', 'Created', 'Last Login'] };
 export const COOKIE = 'ovc_session';
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
