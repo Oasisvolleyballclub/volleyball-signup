@@ -59,7 +59,7 @@ export async function clearJob(s, o, all = []) {
 function starter(week, admin, growth) {
   const j = (title, details, area, who) => ({ id: newId(), week, title, details, area, for: who || 'Anyone', status: '', weekly: true, created: 'Starter list' });
   return [
-    j('Call 10 schools', 'Use the Schools tab. Add notes after each call.', 'Schools'),
+    j('Call 5 schools', 'Use the Schools tab. Add a short note after each call.', 'Schools'),
     j('Film clips at a social game', 'Short clips of rallies and smiles for Instagram. Drop them in the media folder.', 'Marketing'),
     j('Post 3 times on Instagram', 'One reel, one post, stories on game nights.', 'Marketing'),
     j('Reply to families waiting', 'Kids → Interested families.', 'Kids', admin),
