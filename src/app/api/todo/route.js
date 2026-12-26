@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server';
 import { getSheets, logActivity } from '@/lib/sheets';
 import { getMe, can, readUsers, rolesOf } from '@/lib/auth';
 import { isoToday } from '@/lib/training';
-import { readJobs, appendJobs, writeJob, clearJob, newId, AREAS } from '@/lib/todoData';
+import { readJobs, appendJobs, writeJob, clearJob, newId, AREAS, mondayOf } from '@/lib/todoData';
 
 export const dynamic = 'force-dynamic';
 const clip = (v, n = 200) => String(v ?? '').trim().slice(0, n);
 
 // Anyone with a login sees the list and can pick up jobs. Admin and the growth coordinator plan it.
-const planner = me => can(me, 'growth');
+const planner = me => can(me, 'growth', 'planner');
 
 async function people(s) {
   const users = (await readUsers(s)).filter(u => u.active);
@@ -20,8 +20,8 @@ async function payload(s, me) {
   const ppl = await people(s);
   const { week, jobs } = await readJobs(s, ppl);
   // This week's jobs, plus anything older that isn't done yet
-  const list = jobs.filter(x => x.week === week || (x.week < week && x.status !== 'Done'))
-    .map(({ row, series, ...x }) => ({ ...x, old: x.week < week }));
+  const list = jobs.filter(x => x.week === week || (x.week < week && x.status !== 'Done') || (x.week > week && planner(me)))
+    .map(({ row, series, ...x }) => ({ ...x, old: x.week < week, next: x.week > week }));
   return { week, today: isoToday(), jobs: list, me: me.name, planner: planner(me), people: planner(me) ? ppl.names : [], areas: AREAS };
 }
 
@@ -73,7 +73,11 @@ export async function POST(req) {
           for: ppl.names.includes(b.for) ? b.for : 'Anyone', weekly: !!b.weekly,
         };
         if (x) await writeJob(s, { ...x, ...fields });
-        else { const id = newId(); await appendJobs(s, [{ id, week, ...fields, status: '', series: id, created: me.name }]); }
+        else {
+          // A job can be planned for next week (the Sunday planner does this)
+          const wk = /^\d{4}-\d{2}-\d{2}$/.test(b.week || '') && b.week >= week ? mondayOf(b.week) : week;
+          const id = newId(); await appendJobs(s, [{ id, week: wk, ...fields, status: '', series: id, created: me.name }]);
+        }
         await logActivity(s, me, 'To do', `${x ? 'Edited' : 'Added'}: ${title}`);
       }
     } else return NextResponse.json({ error: 'Unknown action' }, { status: 400 });

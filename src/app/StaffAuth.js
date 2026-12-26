@@ -12,6 +12,7 @@ export const ROLE_TABS = {
   growth: ['dash', 'todo', 'money', 'schools'],
   schools: ['todo', 'schools'],
   volunteer: ['todo'],
+  planner: ['todo'],
 };
 const ROLE_INFO = {
   admin:  { label: 'Admin', what: 'Everything, including money and logins' },
@@ -21,6 +22,7 @@ const ROLE_INFO = {
   growth: { label: 'Growth coordinator', what: 'Dashboard, all the numbers (view only), school calls, plans the to-do list' },
   schools: { label: 'School calls', what: 'The school calling list' },
   volunteer: { label: 'Volunteer', what: 'Only the weekly to-do list' },
+  planner: { label: 'To-do planner', what: 'Adds and edits to-do jobs (for the Sunday planner agent)' },
 };
 // A login can have several roles ("host,ladies"); "coach" from before = ladies + kids
 export const rolesOf = role => { const r = String(role || '').split(/[,\s]+/).filter(Boolean).flatMap(x => (x === 'coach' ? ['ladies', 'kids'] : [x])); return r.includes('admin') ? ['admin'] : [...new Set(r)]; };

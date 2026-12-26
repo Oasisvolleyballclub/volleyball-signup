@@ -72,7 +72,8 @@ export default function TodoAdmin() {
 
   if (!d) return <div className="card" style={{ padding: 20 }}><style>{CSS}</style>{err || 'Loading…'}</div>;
 
-  const jobs = d.jobs;
+  const later = d.jobs.filter(j => j.next);
+  const jobs = d.jobs.filter(j => !j.next);
   const done = jobs.filter(j => j.status === 'Done').length;
   const forMe = j => j.for === d.me || j.by === d.me;
   const lists = {
@@ -83,7 +84,7 @@ export default function TodoAdmin() {
   const TABS = [['open', 'Up for grabs'], ['mine', 'Mine'], ['all', 'Whole week']];
   const shown = [...lists[tab]].sort((a, b) => (a.status === 'Done') - (b.status === 'Done') || (b.old - a.old));
   const groups = tab === 'all'
-    ? [['To do', shown.filter(j => j.status !== 'Done')], ['Done', shown.filter(j => j.status === 'Done')]]
+    ? [['To do', shown.filter(j => j.status !== 'Done')], ['Done', shown.filter(j => j.status === 'Done')], ['Planned for next week', later]]
     : [['', shown]];
 
   const save = async () => { if (await act({ action: 'save', ...form }, 'form')) setForm(null); };
@@ -132,7 +133,7 @@ export default function TodoAdmin() {
         {TABS.map(([k, l]) => <button key={k} className={`td-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l}<em>{lists[k].length}</em></button>)}
       </div>
 
-      {shown.length === 0 && (
+      {shown.length === 0 && !(tab === 'all' && later.length) && (
         <div className="td-empty">{tab === 'open' ? 'Nothing left to pick up this week. Thank you!' : tab === 'mine' ? 'Nothing on your list. Pick one from Up for grabs.' : 'No jobs yet.'}</div>
       )}
 
@@ -167,7 +168,7 @@ function Job({ j, me, planner, busy, act, edit }) {
         {j.old && !isDone && <span className="td-pill" style={{ background: '#fde7cc', color: '#8a4b00' }}>From {nice(j.week)}</span>}
       </div>
 
-      {!j.status && (
+      {!j.status && !j.next && (
         <div className="td-acts">
           <button className="td-btn td-go" disabled={busy} onClick={() => act({ action: 'take', id: j.id })}>{busy ? '…' : "I'll do it"}</button>
           <button className="td-btn td-soft" disabled={busy} onClick={() => act({ action: 'done', id: j.id })}>Already done</button>
