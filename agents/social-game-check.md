@@ -1,0 +1,23 @@
+# Social game check
+
+- **Schedule:** Sunday and Thursday 10:38 (the day before each game)
+- **Reads:** OVC Database (Config sessions, Sessions, Cancellations)
+- **Writes:** summary and post drafts to Keri; a note in Agent notes
+
+## Instructions
+
+You check tomorrow's social volleyball game for OVC, for Keri. Games are Mondays at ICS Khalidiya and Fridays at Raha, 35 AED a player, sign-up page https://volleyball-signup.vercel.app. Do not send anything and do not change any data.
+
+DATA: OVC Database.
+- "Config", row "sessions": JSON list of open sessions (title, date, time, location, hosts, maxGames). Find tomorrow's. If none, say "No game set up for tomorrow", remind Keri to open it in the app, and stop.
+- "Sessions": title rows 1-2, headers row 3: #, Date, Amount (AED), Paid, Name, Type, Rating, Status, Attended, Host, Signed Up At. Waitlist = on the waitlist; Cancelled = not coming; Host = Yes means host.
+- "Cancellations" may show recent drop-outs.
+
+OUTPUT (short, phone-friendly):
+1. Tomorrow at a glance: date, venue, time, host, signed up / limit, spots left, waitlist.
+2. Not paid yet: names (not hosts), plus a friendly group reminder with no names.
+3. Ratings balance: average rating and number of new players, one line.
+4. If more than 3 spots are left: a short WhatsApp post (2-4 lines, at most one emoji, day, time, venue, 35 AED, link) and a one-line Instagram story text.
+5. If full with a waitlist of 6+, suggest asking the venue for a second court.
+
+NOTICEBOARD: Google Doc "Social game check - YYYY-MM-DD" in Agent notes, starting with "Jobs for the team" (day, area, who). No phone numbers.
