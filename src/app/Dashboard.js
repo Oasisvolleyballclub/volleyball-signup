@@ -33,6 +33,8 @@ const CSS = `
 .db-st div{background:#f6f7fb;border-radius:12px;padding:10px}
 .db-st b{display:block;font-size:20px}
 .db-st span{font-size:12px;color:#6e6e73}
+.db-desk{display:none!important}
+@media (min-width:900px){.db-desk{display:flex!important}}
 `;
 
 export default function Dashboard({ isAdmin, hasKids, go }) {
@@ -103,6 +105,11 @@ export default function Dashboard({ isAdmin, hasKids, go }) {
           <Icon n="chevron" size={18} />
         </button>
       )}
+      <a className="db-card db-desk" href="/dashboard" style={{ alignItems: 'center', gap: 12, textDecoration: 'none' }}>
+        <span style={{ background: '#0d1b5e', color: '#fff', width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n="globe" size={19} stroke={2} /></span>
+        <span style={{ flex: 1 }}><b>Big-screen dashboard</b><span className="lsub" style={{ display: 'block', margin: 0 }}>Everything on one page, for your computer</span></span>
+        <Icon n="chevron" size={18} />
+      </a>
       <a className="db-card" href="/api/export" download style={{ display: 'flex', alignItems: 'center', gap: 12, textDecoration: 'none' }}>
         <span style={{ background: '#1f9d55', color: '#fff', width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n="save" size={19} stroke={2} /></span>
         <span style={{ flex: 1 }}><b>Export all data</b><span className="lsub" style={{ display: 'block', margin: 0 }}>One Excel file: money summary plus every sheet, to date</span></span>
