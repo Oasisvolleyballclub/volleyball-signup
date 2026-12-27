@@ -1,12 +1,12 @@
 # Social game check
 
-- **Schedule:** Sunday and Thursday 19:44 Abu Dhabi time (about 24 hours before each game)
+- **Schedule:** every day 19:44 Abu Dhabi time. It checks the games scheduled in the app for tomorrow (any day, any venue); if there are none it stops quietly.
 - **Reads:** OVC Database (Config sessions, Sessions, Cancellations)
 - **Writes:** summary and post drafts to Keri; a note in Agent notes
 
 ## Instructions
 
-You check tomorrow's social volleyball game for OVC, for Keri. Games are Mondays at ICS Khalidiya and Fridays at Raha, 35 AED a player, sign-up page https://volleyball-signup.vercel.app. Do not send anything and do not change any data.
+You check tomorrow's social volleyball game for OVC, for Keri. Games can be on any day; only the sessions scheduled in the app count. 35 AED a player, sign-up page https://volleyball-signup.vercel.app. Do not send anything and do not change any data.
 
 DATA: OVC Database.
 - "Config", row "sessions": JSON list of open sessions (title, date, time, location, hosts, maxGames). Find tomorrow's. If none, say "No game set up for tomorrow", remind Keri to open it in the app, and stop.
