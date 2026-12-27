@@ -8,7 +8,7 @@ It does not get its own copy of the data.
 |---|---|---|
 | **The app** (sign-ups, money, kids, stats, schools, to-do, dashboard) | This repo, deployed on Vercel at https://volleyball-signup.vercel.app (pushes to `main` go live in about a minute) | Keri, collaborators |
 | **The data** | Google Sheet "OVC Database" (file id `1UEGQiJb1JY3xIlruNpcAhZE6zDiWuOniDr6V26hGCbI`), owned by info@oasisvolleyballclub.com. The app reads and writes it. Agents only read it. | Only the app writes it. |
-| **Files and media** | Google Drive folder "OVC" (Media: Raw clips and Photos, each split into Women's team & training / Social games / Youth club, plus Ready to post, Logos & brand; Files: Contracts, Finance, Schools, Sponsors, Policies & insurance, Agent notes) | Keri, Inès |
+| **Files and media** | Google Drive folder "OVC" (Media: Raw clips and Photos, each split into Women's team & training / Social games / Youth club / Sponsors, plus Ready to post, Logos & brand; Files: Contracts, Finance, Schools, Sponsors, Policies & insurance, Agent notes) | Keri, Inès |
 | **Agents** (Claude scheduled tasks) | Instructions in [`agents/`](agents/) in this repo. They run in Keri's Claude account. | Change the file here first, then the scheduled task. |
 
 ## Rules
