@@ -1,6 +1,6 @@
 # Group photo story
 
-- **Schedule:** every day at 10:41 and 23:41 Abu Dhabi time. If no new photo is waiting, it stops quietly.
+- **Schedule:** every day at 23:15 and 11:15 Abu Dhabi time. If no new photo is waiting, it stops quietly.
 - **Reads:** Drive folder "Story photo – drop the group photo here" (`1c7UbQQ-Ou54vzvrx-3Bil3-m8ULjaHEf`), OVC Database (Config sessions, Sessions)
 - **Writes:** the finished story image to "Stories posted (made by Claude)" (`1NV57nZPQVlk05rB10Us_0n5BD-XBosxn`); posts it to the Instagram story through Metricool
 - **Approval:** Keri approved posting social game group photos automatically (28 Dec 2026). Only this folder, only social games, only stories.
