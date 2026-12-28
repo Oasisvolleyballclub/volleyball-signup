@@ -10,3 +10,4 @@ Shared facts every agent uses:
 - App API (for agents that write): log in at `https://volleyball-signup.vercel.app/api/auth` with a role-limited login. Passwords are not stored here.
 - Metricool brand id: `9312863` (Instagram @oasisvolleyballclub).
 - Time zone: Asia/Dubai.
+- Group photo story: drop one photo per social game in Drive "Story photo – drop the group photo here"; see group-photo-story.md.
