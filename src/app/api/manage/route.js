@@ -7,13 +7,16 @@ import { readAll } from '@/lib/trainingData';
 import { readKids } from '@/lib/kidsData';
 import { heldSessions } from '@/lib/kids';
 import { buildLedger } from '@/lib/ledger';
+import { buildGames } from '@/lib/money';
+import { readEvents } from '@/lib/calendar';
+import { pastSessions, planDays, isTime, PLAN_TYPES } from '@/lib/agenda';
 
 export const dynamic = 'force-dynamic';
 const json = (d, status = 200) => NextResponse.json(d, { status });
 const clip = (v, n = 300) => String(v ?? '').trim().slice(0, n);
 const isISO = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
-const DATES = new Set(['since', 'given', 'start', 'end']);
-const NAME = { team: 'name', material: 'item', campaigns: 'title', upcoming: 'item' };
+const DATES = { team: ['since'], material: ['given'], campaigns: ['start', 'end'], comps: ['start', 'end'], plan: ['from', 'to'], changes: ['date'] };
+const NAME = { team: 'name', material: 'item', campaigns: 'title', upcoming: 'item', plan: 'title', changes: 'planId', comps: 'title' };
 const strip = list => list.map(({ row, ...o }) => o);
 
 // Admin and the growth coordinator
@@ -25,8 +28,21 @@ async function lists(s, me) {
   try { hub = JSON.parse((cfg.data.values || []).find(r => r[0] === 'links')?.[1] || '{}'); } catch {}
   return {
     team: strip(data.team), material: strip(data.material), campaigns: strip(data.campaigns), upcoming: strip(data.upcoming),
+    plan: strip(data.plan), changes: strip(data.changes), comps: strip(data.comps),
     links: Object.fromEntries(data.links.map(l => [l.id, l.url])), hub, today: isoToday(), me: me.name, admin: isAdmin(me), kinds: KINDS,
     admins: users.filter(u => u.active && rolesOf(u.role).some(r => r !== 'planner')).map(u => u.name),
+  };
+}
+
+// Everything the weekly agenda needs besides the plan itself: what happened, and the calendar's events
+async function agenda(s) {
+  const today = isoToday();
+  const [data, kids, manage, events] = await Promise.all([readAll(s, { money: true }), readKids(s), readManage(s), readEvents(s)]);
+  const t = computeTraining(data, today);
+  const kidsSessions = kids.groups.flatMap(g => heldSessions(kids, g).map(x => ({ date: x.date, type: /^eca$/i.test(g.type) ? 'ASA' : 'Academy', title: g.name, coach: g.coach, coachOk: true, count: kids.attendance.filter(a => a.playerId && a.groupId === g.id && a.date === x.date).length, cost: x.cost })));
+  return {
+    today, events: events.map(({ row, ...e }) => e),
+    past: pastSessions({ games: buildGames(data.signups, data.gameMoney, today), signups: data.signups, training: { sessions: t.sessions, payments: data.payments }, kidsSessions, plan: manage.plan, today }),
   };
 }
 
@@ -45,7 +61,8 @@ export async function GET(req) {
   try {
     const s = getSheets(), me = await getMe(s, req);
     if (!allowed(me)) return json({ error: 'Please log in' }, 401);
-    return json(new URL(req.url).searchParams.get('part') === 'ledger' ? await ledger(s, me) : await lists(s, me));
+    const part = new URL(req.url).searchParams.get('part');
+    return json(part === 'ledger' ? await ledger(s, me) : part === 'agenda' ? await agenda(s) : await lists(s, me));
   } catch (e) { return json({ error: e.message }, 500); }
 }
 
@@ -72,6 +89,7 @@ export async function POST(req) {
     if (b.action === 'delete') {
       if (!old) return json({ error: 'Nothing to delete' }, 400);
       if (b.list === 'team') for (const x of data.team.filter(y => y.reportsTo === old.id)) await saveRow(s, 'team', { ...x, reportsTo: old.reportsTo });
+      if (b.list === 'plan') for (const x of data.changes.filter(y => y.planId === old.id)) await clearRow(s, 'changes', x);
       await clearRow(s, b.list, old);
       await logActivity(s, me, 'Removed from ' + MTABS[b.list].title, old[NAME[b.list]]);
       return json(await lists(s, me));
@@ -79,7 +97,7 @@ export async function POST(req) {
     if (b.action !== 'save') return json({ error: 'Unknown action' }, 400);
 
     const o = { ...old, id: old?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
-    for (const c of MTABS[b.list].cols) if (c !== 'id' && c in (b.item || {})) o[c] = DATES.has(c) ? (isISO(b.item[c]) ? b.item[c] : '') : clip(b.item[c]);
+    for (const c of MTABS[b.list].cols) if (c !== 'id' && c in (b.item || {})) o[c] = DATES[b.list]?.includes(c) ? (isISO(b.item[c]) ? b.item[c] : '') : clip(b.item[c]);
     if (!o[NAME[b.list]]) return json({ error: 'Add a name' }, 400);
     if (b.list === 'team') {
       if (!KINDS.includes(o.kind)) o.kind = 'Volunteer';
@@ -93,7 +111,17 @@ export async function POST(req) {
       if (o.value !== '' && !(Number(o.value) >= 0)) return json({ error: 'The value must be a number' }, 400);
     }
     if (b.list === 'upcoming' && !(o.amount !== '' && Number(o.amount) >= 0)) return json({ error: 'Add the amount as a number' }, 400);
-    if (b.list === 'campaigns') {
+    if (b.list === 'plan' || b.list === 'changes') {
+      if ((o.start || o.end) && !(isTime(o.start) && isTime(o.end) && o.end > o.start)) return json({ error: 'Add a start time and a later end time' }, 400);
+    }
+    if (b.list === 'plan') {
+      if (!PLAN_TYPES.some(t => t[0] === o.type)) o.type = 'Other';
+      if (!planDays(o).length) return json({ error: 'Add the days, for example Tue,Thu' }, 400);
+      if (!o.from || !o.to || o.to < o.from) return json({ error: 'Add the first and last date' }, 400);
+      if (o.status !== 'Goal') o.status = 'Secured';
+    }
+    if (b.list === 'changes' && (!o.date || !data.plan.some(p => p.id === o.planId))) return json({ error: 'That activity is gone. Reload the page.' }, 400);
+    if (b.list === 'campaigns' || b.list === 'comps') {
       if (o.end && o.start && o.end < o.start) return json({ error: 'The end date must be after the start' }, 400);
       if (o.link && !/^https:\/\/\S+$/.test(o.link)) return json({ error: 'The link must start with https://' }, 400);
     }

@@ -27,9 +27,14 @@ export default function Team({ d, setD }) {
     <div className="mg-card"><h2>Benefits</h2><p className="mg-dim">To be designed.</p></div>
     {edit && <Edit title={edit.id ? 'Edit ' + edit.name : 'Add a person'} item={edit} onClose={() => setEdit(null)}
       fields={[['name', 'Name', 'text'], ['role', 'Role', 'text'], ['kind', 'Type', 'select', d.kinds], ['reportsTo', 'Reports to', 'select', [['', 'Nobody'], ...d.team.filter(p => p.id !== edit.id).map(p => [p.id, p.name])]], ['area', 'Looks after', 'text'], ['since', 'Since', 'date'], ['notes', 'Notes', 'area']]}
-      onSave={item => post({ action: 'save', id: edit.id, item })} onDelete={edit.id && (() => post({ action: 'delete', id: edit.id }))} />}
+      onSave={item => post({ action: 'save', id: edit.id, item })} onDelete={edit.id && (() => post({ action: 'delete', id: edit.id }))}>
+      {edit.id && <div className="mg-acts"><a className="mg-btn" href={`#week/${d.today}/${encodeURIComponent(edit.name)}`}>Weekly agenda</a><a className="mg-btn" href="#board">Tasks</a><a className="mg-btn" href={'#material/' + encodeURIComponent(edit.name)}>Club material held</a></div>}
+    </Edit>}
   </>;
 }
+
+// The page that goes with each to-do area
+const PAGE_OF = { Marketing: 'marketing', Admin: 'finances', 'Social games': 'week', "Women's team": 'week', Kids: 'week' };
 
 // One column per administrator. Cards are the jobs from the To do list, so there is no second list to keep.
 export function Board({ d }) {
@@ -47,7 +52,7 @@ export function Board({ d }) {
   const Card = j => {
     const state = j.status === 'Done' ? 'Done' : j.status === 'Taken' ? 'Agreed' : who(j) ? 'Assigned' : 'Open';
     return <div key={j.id} className={'mg-job ' + state.toLowerCase()}>
-      <b>{j.title}</b><small>{j.area}{j.old ? ', from an earlier week' : j.next ? ', next week' : ''}</small>{j.details && <p>{j.details}</p>}
+      <b>{j.title}</b><small>{PAGE_OF[j.area] ? <a href={'#' + PAGE_OF[j.area]}>{j.area}</a> : j.area}{j.old ? ', from an earlier week' : j.next ? ', next week' : ''}</small>{j.details && <p>{j.details}</p>}
       <div className="mg-acts"><span className="mg-pill">{state}</span>
         {!j.status && (!who(j) || who(j) === d.me) && <button className="mg-link" onClick={() => quick({ action: 'take', id: j.id })}>I’ll do it</button>}
         {j.status === 'Taken' && <button className="mg-link" onClick={() => quick({ action: 'done', id: j.id })}>Mark done</button>}
@@ -61,7 +66,7 @@ export function Board({ d }) {
     <div className="mg-board">
       {people.map(p => {
         const jobs = t.jobs.filter(j => who(j) === p).sort((a, b) => (a.status === 'Done') - (b.status === 'Done'));
-        return <section key={p} className="mg-col"><h2>{p || 'Nobody yet'} <span>{jobs.filter(j => j.status !== 'Done').length} to do</span></h2>{jobs.map(Card)}{!jobs.length && <p className="mg-dim">No tasks</p>}</section>;
+        return <section key={p} className="mg-col"><h2>{p ? <a className="mg-link" href="#team">{p}</a> : 'Nobody yet'} <span>{jobs.filter(j => j.status !== 'Done').length} to do</span></h2>{jobs.map(Card)}{!jobs.length && <p className="mg-dim">No tasks</p>}</section>;
       })}
     </div>
     {add && <Edit title={add.id ? 'Edit task' : 'Add a task'} item={add} onClose={() => setAdd(null)}

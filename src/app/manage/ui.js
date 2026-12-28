@@ -30,7 +30,7 @@ export function Tabs({ list, value, onChange, label }) {
 export const State = ({ err }) => <div className={'mg-card ' + (err ? 'neg' : 'mg-dim')} role="status">{err || 'Loading…'}</div>;
 
 /** Add / edit dialog. fields: [key, label, type, options, disabledNote] */
-export function Edit({ title, fields, item, onSave, onDelete, onClose }) {
+export function Edit({ title, fields, item, onSave, onDelete, onClose, children }) {
   const ref = useRef(null);
   const [v, setV] = useState(() => Object.fromEntries(fields.map(f => [f[0], item?.[f[0]] ?? (f[2] === 'select' ? (Array.isArray(f[3][0]) ? f[3][0][0] : f[3][0]) : '')])));
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false), [sure, setSure] = useState(false);
@@ -40,6 +40,7 @@ export function Edit({ title, fields, item, onSave, onDelete, onClose }) {
     <dialog ref={ref} className="mg-dlg" onClose={onClose} aria-label={title}>
       <form onSubmit={e => { e.preventDefault(); run(() => onSave(v)); }}>
         <h2>{title}</h2>
+        {children}
         {fields.map(([k, l, type, opts, locked]) => {
           const p = { id: 'f-' + k, value: v[k], disabled: !!locked, onChange: e => setV({ ...v, [k]: e.target.value }) };
           return <label key={k} htmlFor={p.id}>{l}

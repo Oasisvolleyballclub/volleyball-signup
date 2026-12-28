@@ -1,4 +1,5 @@
-// Program management lists: team, club material, campaigns, known future costs and links. One tab each, one row per record.
+// Program management lists: team, club material, campaigns, known future costs, weekly plan, competitions and links.
+// One tab each, one row per record.
 import { SHEET, rng, ensureTabs } from '@/lib/sheets';
 
 export const MTABS = {
@@ -9,6 +10,12 @@ export const MTABS = {
   campaigns: { title: 'Campaigns', cols: ['id', 'title', 'channels', 'start', 'end', 'status', 'owner', 'goal', 'link'],
     head: ['ID', 'Campaign', 'Channels', 'Start', 'End', 'Status (Idea / Planned / Live / Done)', 'Who', 'Goal', 'Link'] },
   upcoming: { title: 'Coming Up', cols: ['id', 'item', 'when', 'amount', 'notes'], head: ['ID', 'Item', 'When', 'Amount (AED)', 'Notes'] },
+  plan: { title: 'Weekly Plan', cols: ['id', 'title', 'type', 'days', 'start', 'end', 'venue', 'coach', 'coachOk', 'fee', 'from', 'to', 'status', 'perNight', 'players', 'breaks', 'notes'],
+    head: ['ID', 'Activity', 'Type (Social / Ladies / ASA / Academy / Other)', 'Days (Mon,Tue…)', 'Start (24h)', 'End (24h)', 'Venue', 'Coach or host', 'Coach confirmed (Y/N)', 'Fee per player', 'First date', 'Last date', 'Status (Secured / Goal)', 'Profit per session (AED)', 'Players', 'Runs in school breaks (Y/N)', 'Notes'] },
+  changes: { title: 'Plan Changes', cols: ['id', 'planId', 'date', 'start', 'end', 'venue', 'coach', 'off'],
+    head: ['ID', 'Activity ID', 'Date', 'Start', 'End', 'Venue', 'Coach or host', 'Cancelled (Y)'] },
+  comps: { title: 'Competitions', cols: ['id', 'title', 'city', 'start', 'end', 'status', 'link', 'notes'],
+    head: ['ID', 'Competition', 'City', 'First day', 'Last day', 'Status', 'Link', 'Notes'] },
   links: { title: 'Club Links', cols: ['id', 'url'], head: ['ID', 'Link'] },
 };
 export const KINDS = ['Owner', 'Administrator', 'Coach', 'Volunteer'];

@@ -67,8 +67,8 @@ export function Marketing({ d, setD }) {
 }
 
 const CATS = ['Balls', 'Nets and court', 'Sound', 'Posters and banners', 'Wristbands and bibs', 'Clothing', 'Electronics', 'First aid', 'Other'];
-export function Material({ d, setD }) {
-  const [edit, setEdit] = useState(null), [q, setQ] = useState(''), [msg, setMsg] = useState('');
+export function Material({ d, setD, arg = [] }) {
+  const [edit, setEdit] = useState(null), [q, setQ] = useState(arg[0] || ''), [msg, setMsg] = useState('');
   const post = b => api('/api/manage', { list: 'material', ...b }).then(setD);
   const worth = x => (Number(x.qty) || 1) * (Number(x.value) || 0);
   const list = d.material.filter(x => `${x.item} ${x.category} ${x.holder} ${x.serial}`.toLowerCase().includes(q.trim().toLowerCase()));
