@@ -56,7 +56,7 @@ def make(photo, out, date_label, next_label="", game=None, venue=""):
     label(d, y, f"{date_label.upper()}  |  {venue.upper()}" if venue else date_label.upper(), mid, WHITE, NAVY)
 
     if next_label:
-        y = H - 400
+        y = H - 600  # leaves room under it for a link sticker
         y = label(d, y, next_label.upper(), mid, AQUA, NAVY) + 12
         label(d, y, "SIGN UP HERE", font("Schibsted-600.ttf", 36), WHITE, NAVY, pad_y=14)
     canvas.save(out, quality=90)
