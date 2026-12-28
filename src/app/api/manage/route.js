@@ -26,7 +26,7 @@ async function lists(s, me) {
   return {
     team: strip(data.team), material: strip(data.material), campaigns: strip(data.campaigns), upcoming: strip(data.upcoming),
     links: Object.fromEntries(data.links.map(l => [l.id, l.url])), hub, today: isoToday(), me: me.name, admin: isAdmin(me), kinds: KINDS,
-    admins: users.filter(u => u.active && rolesOf(u.role).some(r => r === 'admin' || r === 'growth')).map(u => u.name),
+    admins: users.filter(u => u.active && rolesOf(u.role).some(r => r !== 'planner')).map(u => u.name),
   };
 }
 
@@ -35,7 +35,7 @@ async function ledger(s, me) {
   const [data, kids] = await Promise.all([readAll(s, { money: true }), readKids(s)]);
   const t = computeTraining(data, today);
   const sessions = [
-    ...t.sessions.filter(x => x.held && x.date <= today).map(x => ({ date: x.date, area: "Women's team", title: "Women's team training", count: x.count, cost: x.cost })),
+    ...t.sessions.filter(x => x.held && x.date <= today).map(x => ({ date: x.date, area: "Women's team", title: "Women's team training", count: x.count, cost: x.cost, who: data.attendance.filter(a => a.date === x.date).map(a => a.player) })),
     ...kids.groups.flatMap(g => heldSessions(kids, g).filter(x => x.date <= today).map(x => ({ ...x, area: 'Kids & youth', title: g.name, count: kids.attendance.filter(a => a.playerId && a.groupId === g.id && a.date === x.date).length }))),
   ].sort((a, b) => b.date.localeCompare(a.date));
   return { sessions, rows: buildLedger({ signups: data.signups, gameMoney: data.gameMoney, players: t.players, kids, today, showChildren: isAdmin(me) }) };

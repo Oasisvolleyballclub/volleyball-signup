@@ -37,7 +37,10 @@ export function Board({ d }) {
   const [add, setAdd] = useState(null), [msg, setMsg] = useState('');
   if (!t) return <State err={err} />;
   const who = j => j.by || (j.for === 'Anyone' ? '' : j.for);
-  const people = [...new Set([...d.admins, ...t.jobs.map(who).filter(Boolean)])];
+  const names = [...new Set([...d.admins, ...t.jobs.map(who).filter(Boolean)])];
+  // Your own column first, then whoever has tasks, the unassigned ones, and people with none
+  const rank = p => (p === d.me ? 0 : !p ? 2 : t.jobs.some(j => who(j) === p) ? 1 : 3);
+  const people = [...names, ''].sort((a, b) => rank(a) - rank(b));
   const act = b => api('/api/todo', b).then(j => { setMsg(''); setT(j); });
   const quick = b => act(b).catch(e => setMsg(e.message));
   const save = (j, to) => act({ action: 'save', id: j.id, title: j.title, details: j.details, area: j.area, weekly: j.weekly, for: to });
@@ -56,7 +59,7 @@ export function Board({ d }) {
     <Head title="Responsibilities board" sub="“Agreed” means the person took the task on. “Assigned” means they haven’t confirmed yet."><button className="mg-btn go" onClick={() => setAdd({})}>Add task</button></Head>
     {msg && <div className="mg-card neg" role="alert">{msg}</div>}
     <div className="mg-board">
-      {[...people, ''].map(p => {
+      {people.map(p => {
         const jobs = t.jobs.filter(j => who(j) === p).sort((a, b) => (a.status === 'Done') - (b.status === 'Done'));
         return <section key={p} className="mg-col"><h2>{p || 'Nobody yet'} <span>{jobs.filter(j => j.status !== 'Done').length} to do</span></h2>{jobs.map(Card)}{!jobs.length && <p className="mg-dim">No tasks</p>}</section>;
       })}

@@ -1,6 +1,6 @@
 // Payments per player across social games, women's training and kids. Pure functions (no Google / React).
 // Uses the same rules as the Money tab, so the totals owed match the dashboard.
-import { APP_GAMES_FROM } from './money';
+import { APP_GAMES_FROM, MONEY_START } from './money';
 import { nameKey } from './training';
 import { feeStatus } from './kids';
 
@@ -8,13 +8,14 @@ const n = v => Number(v) || 0;
 
 export function buildLedger({ signups, gameMoney, players, kids, today, showChildren }) {
   const rows = [];
-  const push = r => rows.push({ due: 0, paid: 0, owed: 0, method: '', ...r });
+  const push = r => rows.push({ due: 0, paid: 0, owed: 0, early: 0, method: '', ...r });
 
-  // Social games: one line per person per game
+  // Social games: one line per person per game. Sign-ups before APP_GAMES_FROM are the old records:
+  // an unpaid one goes in `early`, not in `owed`, so the total owed still matches the Money tab.
   const off = new Set((gameMoney || []).filter(g => String(g.cancelled || '').toUpperCase() === 'Y').map(g => g.date));
   const seen = new Set();
   for (const r of signups || []) {
-    if (!r.name || r.date < APP_GAMES_FROM || r.date > today || off.has(r.date) || /^waitlist$/i.test(r.type)) continue;
+    if (!r.name || r.date < MONEY_START || r.date > today || off.has(r.date) || /^waitlist$/i.test(r.type)) continue;
     const k = r.date + '|' + nameKey(r.name);
     if (seen.has(k)) continue;
     seen.add(k);
@@ -24,7 +25,8 @@ export function buildLedger({ signups, gameMoney, players, kids, today, showChil
     const due = n(r.amount);
     if (paid === 'yes' || (paid === 'cash' && here)) push({ ...base, due, paid: due, method: paid === 'cash' ? 'Cash' : '', status: 'Paid' });
     else if (paid === 'cash') push({ ...base, status: 'Cash, did not come' });
-    else push({ ...base, due, owed: due, status: 'Not paid' });
+    else if (r.date < APP_GAMES_FROM) push({ ...base, due, early: due, status: 'Not marked as paid' });
+    else push({ ...base, due, owed: due, status: here ? 'Not paid' : 'Not paid, did not come' });
   }
 
   // Women's team: payments received, plus one line for any balance still owed
@@ -52,16 +54,16 @@ export function buildLedger({ signups, gameMoney, players, kids, today, showChil
   return rows.sort((a, b) => b.date.localeCompare(a.date) || a.who.localeCompare(b.who));
 }
 
-/** One line per person: paid and owed in each area. */
+/** One line per person: paid in each area, owed, and early games never marked as paid. */
 export function byPlayer(rows) {
   const m = new Map();
   for (const r of rows) {
     const k = nameKey(r.who);
-    if (!m.has(k)) m.set(k, { who: r.who, areas: {}, paid: 0, owed: 0, last: '' });
+    if (!m.has(k)) m.set(k, { who: r.who, areas: {}, paid: 0, owed: 0, early: 0, last: '' });
     const x = m.get(k);
     x.areas[r.area] = (x.areas[r.area] || 0) + r.paid;
-    x.paid += r.paid; x.owed += r.owed;
+    x.paid += r.paid; x.owed += r.owed; x.early += r.early;
     if (r.paid && r.date > x.last) x.last = r.date;
   }
-  return [...m.values()].sort((a, b) => b.owed - a.owed || b.paid - a.paid || a.who.localeCompare(b.who));
+  return [...m.values()].sort((a, b) => b.owed - a.owed || b.early - a.early || b.paid - a.paid || a.who.localeCompare(b.who));
 }

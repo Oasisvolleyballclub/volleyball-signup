@@ -14,10 +14,10 @@ export default function Finances({ d, setD }) {
   const [tab, setTab] = useState('pnl');
   const [m, err] = useLoad('/api/money');
   const [l, lerr] = useLoad('/api/manage?part=ledger');
-  const needs = tab === 'training' || tab === 'players' ? [l, lerr] : [m, err];
+  const needs = tab === 'training' || tab === 'players' ? [l, lerr] : tab === 'games' ? [m && l, err || lerr] : [m, err];
   return <>
     <Head title="Finances" sub="All amounts in AED"><Tabs list={TABS} value={tab} onChange={setTab} label="Finance pages" /></Head>
-    {!needs[0] ? <State err={needs[1]} /> : tab === 'pnl' ? <Pnl m={m} /> : tab === 'games' ? <Games m={m} /> : tab === 'training' ? <Training l={l} /> : tab === 'players' ? <Players l={l} /> : <Forecast m={m} d={d} setD={setD} />}
+    {!needs[0] ? <State err={needs[1]} /> : tab === 'pnl' ? <Pnl m={m} /> : tab === 'games' ? <Games m={m} l={l} /> : tab === 'training' ? <Training l={l} /> : tab === 'players' ? <Players l={l} /> : <Forecast m={m} d={d} setD={setD} />}
   </>;
 }
 const total = (m, from) => summarise({ games: m.games, training: m.training, kids: m.kids, expenses: m.expenses, from, to: SEASON_END, today: m.today });
@@ -39,22 +39,47 @@ function Pnl({ m }) {
   </div>;
 }
 
-function Games({ m }) {
+/** Table row that opens to show its people. */
+function Fold({ label, cells, cols, open, onOpen, children }) {
+  return <>
+    <tr><th scope="row"><button className="mg-link" aria-expanded={open} onClick={onOpen}>{label}</button></th>{cells}</tr>
+    {open && <tr className="det"><td colSpan={cols}>{children}</td></tr>}
+  </>;
+}
+
+function Games({ m, l }) {
+  const [open, setOpen] = useState('');
   const list = m.games.filter(g => !g.upcoming);
-  return <div className="mg-card"><h2>Every game <span>{list.length} played</span></h2><div className="mg-scroll"><table className="mg-t">
-    <thead><tr><th>Date</th><th>Paid</th><th>In</th><th>Court</th><th>Profit</th><th className="l">Not paid yet</th></tr></thead>
-    <tbody>{list.map(g => <tr key={g.date}><th scope="row">{fmt(g.date)}</th><td>{g.cancelled ? 'Cancelled' : g.paying}</td><td>{aed(g.income)}</td><td>{aed(g.cost)}</td><td className={tone(g.net)}>{aed(g.net)}</td><td className="l">{g.unpaid.join(', ')}</td></tr>)}</tbody>
-  </table></div></div>;
+  const people = date => l.rows.filter(r => r.area === AREAS[0] && r.date === date);
+  return <div className="mg-card"><h2>Every game <span>{list.length} played</span></h2>
+    <p className="mg-dim">Press a date to see who signed up and what each person paid. Before 30 November 2026 the totals come from the checked game list, so they can differ a little from the sign-ups.</p>
+    <div className="mg-scroll"><table className="mg-t">
+      <thead><tr><th>Date</th><th>Paying players</th><th>In</th><th>Court</th><th>Profit</th></tr></thead>
+      <tbody>{list.map(g => {
+        const who = open === g.date ? people(g.date) : [];
+        return <Fold key={g.date} label={fmt(g.date)} cols={5} open={open === g.date} onOpen={() => setOpen(open === g.date ? '' : g.date)}
+          cells={<><td>{g.cancelled ? 'Cancelled' : g.paying}</td><td>{aed(g.income)}</td><td>{aed(g.cost)}</td><td className={tone(g.net)}>{aed(g.net)}</td></>}>
+          {who.length ? <ul>{who.map(r => <li key={r.who}><span>{r.who}</span><span>{r.status}{r.method ? `, ${r.method.toLowerCase()}` : ''}</span><b className={r.owed || r.early ? 'neg' : ''}>{aed(r.due)}</b></li>)}</ul> : 'No sign-ups were recorded for this game.'}
+        </Fold>;
+      })}</tbody>
+      <tfoot><tr className="tot"><th scope="row">Total</th><td>{list.reduce((t, g) => t + g.paying, 0)}</td><td>{aed(list.reduce((t, g) => t + g.income, 0))}</td><td>{aed(list.reduce((t, g) => t + g.cost, 0))}</td><td>{aed(list.reduce((t, g) => t + g.net, 0))}</td></tr></tfoot>
+    </table></div></div>;
 }
 
 function Training({ l }) {
-  const [area, setArea] = useState('All');
+  const [area, setArea] = useState('All'), [open, setOpen] = useState('');
   const list = l.sessions.filter(x => area === 'All' || x.area === area);
   return <div className="mg-card"><h2>Every session <Tabs label="Team" value={area} onChange={setArea} list={[['All', 'All'], [AREAS[1], AREAS[1]], [AREAS[2], AREAS[2]]]} /></h2>
-    <p className="mg-dim">Training is paid by package or by term, so income is in the P&amp;L and under each player, not per session.</p>
+    <p className="mg-dim">Press a date to see who came. Training is paid by package or by term, so income is in the P&amp;L and under each player, not per session.</p>
     <div className="mg-scroll"><table className="mg-t">
       <thead><tr><th>Date</th><th className="l">Session</th><th>Came</th><th>Cost</th><th>Cost per person</th></tr></thead>
-      <tbody>{list.map(x => <tr key={x.date + x.title}><th scope="row">{fmt(x.date)}</th><td className="l">{x.title}</td><td>{x.count || '–'}</td><td>{aed(x.cost)}</td><td>{x.count ? aed(x.cost / x.count) : ''}</td></tr>)}</tbody>
+      <tbody>{list.map(x => {
+        const k = x.date + x.title;
+        return <Fold key={k} label={fmt(x.date)} cols={5} open={open === k} onOpen={() => setOpen(open === k ? '' : k)}
+          cells={<><td className="l">{x.title}</td><td>{x.count || '–'}</td><td>{aed(x.cost)}</td><td>{x.count ? aed(x.cost / x.count) : ''}</td></>}>
+          {x.who?.length ? x.who.join(', ') : x.area === AREAS[2] ? 'Children’s names stay in the Kids pages.' : 'No names were recorded.'}
+        </Fold>;
+      })}</tbody>
       <tfoot><tr className="tot"><th scope="row">Total</th><td /><td /><td>{aed(list.reduce((t, x) => t + x.cost, 0))}</td><td /></tr></tfoot>
     </table></div></div>;
 }
@@ -62,16 +87,16 @@ function Training({ l }) {
 function Players({ l }) {
   const [q, setQ] = useState(''), [owing, setOwing] = useState(false), [open, setOpen] = useState('');
   const all = useMemo(() => byPlayer(l.rows), [l]);
-  const list = all.filter(p => (!owing || p.owed > 0) && p.who.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = all.filter(p => (!owing || p.owed + p.early > 0) && p.who.toLowerCase().includes(q.trim().toLowerCase()));
   return <div className="mg-card">
     <h2>Payments per player <span>{aed(all.reduce((t, p) => t + p.owed, 0))} still owed</span></h2>
-    <div className="mg-acts"><input type="search" aria-label="Search a player" placeholder="Search a player" value={q} onChange={e => setQ(e.target.value)} /><Tabs label="Show" value={owing} onChange={setOwing} list={[[false, 'Everyone'], [true, 'Owes money']]} /></div>
-    <p className="mg-dim">Press a name to see each payment. Social games are per player from 30 November 2026, when the app started counting them.</p>
+    <div className="mg-acts"><input type="search" aria-label="Search a player" placeholder="Search a player" value={q} onChange={e => setQ(e.target.value)} /><Tabs label="Show" value={owing} onChange={setOwing} list={[[false, 'Everyone'], [true, 'Not paid']]} /></div>
+    <p className="mg-dim">Press a name to see each payment, since June 2026. “Old unpaid” is a game before 30 November that was never marked as paid. It may have been paid in cash, so it isn’t counted in the amount owed.</p>
     <div className="mg-scroll"><table className="mg-t">
-      <thead><tr><th>Player</th>{AREAS.map(a => <th key={a}>{a}</th>)}<th>Paid</th><th>Owed</th><th>Last payment</th></tr></thead>
+      <thead><tr><th>Player</th>{AREAS.map(a => <th key={a}>{a}</th>)}<th>Paid</th><th>Owed</th><th>Old unpaid</th><th>Last payment</th></tr></thead>
       <tbody>{list.map(p => [
-        <tr key={p.who}><th scope="row"><button className="mg-link" aria-expanded={open === p.who} onClick={() => setOpen(open === p.who ? '' : p.who)}>{p.who}</button></th>{AREAS.map(a => <td key={a}>{p.areas[a] ? aed(p.areas[a]) : '–'}</td>)}<td>{aed(p.paid)}</td><td className={p.owed ? 'neg' : ''}>{p.owed ? aed(p.owed) : '–'}</td><td>{fmt(p.last, { day: 'numeric', month: 'short' })}</td></tr>,
-        open === p.who && <tr key={p.who + '-d'} className="det"><td colSpan={7}><ul>{l.rows.filter(r => r.who === p.who).map((r, i) => <li key={i}><span>{fmt(r.date)}</span><span>{r.area}: {r.what}</span><span>{r.status}{r.method ? `, ${r.method}` : ''}</span><b>{aed(r.paid || r.owed)}</b></li>)}</ul></td></tr>,
+        <tr key={p.who}><th scope="row"><button className="mg-link" aria-expanded={open === p.who} onClick={() => setOpen(open === p.who ? '' : p.who)}>{p.who}</button></th>{AREAS.map(a => <td key={a}>{p.areas[a] ? aed(p.areas[a]) : '–'}</td>)}<td>{aed(p.paid)}</td><td className={p.owed ? 'neg' : ''}>{p.owed ? aed(p.owed) : '–'}</td><td>{p.early ? aed(p.early) : '–'}</td><td>{fmt(p.last, { day: 'numeric', month: 'short' })}</td></tr>,
+        open === p.who && <tr key={p.who + '-d'} className="det"><td colSpan={8}><ul>{l.rows.filter(r => r.who === p.who).map((r, i) => <li key={i}><span>{fmt(r.date)}</span><span>{r.area}: {r.what}</span><span>{r.status}{r.method ? `, ${r.method}` : ''}</span><b>{aed(r.paid || r.due)}</b></li>)}</ul></td></tr>,
       ])}</tbody>
     </table></div>
     {!list.length && <p className="mg-dim">Nobody matches.</p>}

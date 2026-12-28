@@ -81,6 +81,7 @@ const CSS = `
 @media(max-width:1100px){.mg-week{grid-template-columns:repeat(2,minmax(0,1fr))}.mg-week .mg-card{min-height:0}}
 @media(max-width:860px){.mg-side{position:fixed;z-index:50;left:0;box-shadow:0 0 0 100vw rgba(13,27,94,.4)}.mg-side .mg-close{display:flex}.mg-page{padding:16px 14px 48px}.mg-bar{padding:12px 14px 0}.mg-three,.mg-week{grid-template-columns:minmax(0,1fr)}.mg-t li{grid-template-columns:1fr 1fr}.mg-card{padding:16px}}
 .mg-close{display:none;align-items:center;min-height:44px;border:0;background:none;color:#fff;font:inherit;font-weight:600;padding:0 12px;cursor:pointer}
+@media(max-width:700px){.mg-org{width:auto}.mg-org ul{flex-direction:column;gap:10px}.mg-org li{align-items:stretch}.mg-org ul ul{margin:10px 0 0 10px;padding:0 0 0 14px;border-left:2px solid #c7c7cc}.mg-org ul::before,.mg-org ul>li::before,.mg-org ul>li::after{display:none!important}.mg-person{width:100%}}
 @media print{.mg-side,.mg-bar{display:none}}
 `;
 
