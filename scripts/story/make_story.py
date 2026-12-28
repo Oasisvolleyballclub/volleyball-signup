@@ -58,7 +58,7 @@ def make(photo, out, date_label, next_label="", game=None, venue=""):
     if next_label:
         y = H - 400
         y = label(d, y, next_label.upper(), mid, AQUA, NAVY) + 12
-        label(d, y, "SIGN UP: LINK IN BIO", font("Schibsted-600.ttf", 36), WHITE, NAVY, pad_y=14)
+        label(d, y, "Sign up: volleyball-signup.vercel.app", font("Schibsted-600.ttf", 36), WHITE, NAVY, pad_y=14)
     canvas.save(out, quality=90)
 
 if __name__ == "__main__":
