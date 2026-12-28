@@ -7,6 +7,7 @@ import TodoAdmin from './TodoAdmin';
 import Dashboard, { LinksCard } from './Dashboard';
 import MoneyAdmin from './MoneyAdmin';
 import KidsAdmin from './KidsAdmin';
+import GroupPhoto from './GroupPhoto';
 import { LoginCard, SetPasswordCard, UserBar, TeamAdmin, tabsForRole } from './StaffAuth';
 import Icon from './Icons';
 import { buildTeams, friendPairs } from '@/lib/teams';
@@ -1587,6 +1588,8 @@ export default function App() {
                         {gnList.filter(s=>s.type!=='Waitlist'&&s.host!=='Yes').reduce((a,s)=>a+(parseFloat(s.amount)||0),0)} AED
                       </span>
                     </div>
+
+                    <GroupPhoto date={gnSess.date}/>
 
                     {/* Admin who list with remove */}
                     <div className="sec sec-line" style={{marginTop:20}}>Full List</div>
