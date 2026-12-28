@@ -2,7 +2,7 @@
 // Small shared pieces for the program management pages.
 import { useEffect, useRef, useState } from 'react';
 
-export const aed = v => (v < 0 ? '−' : '') + Math.abs(Math.round(Number(v) || 0)).toLocaleString('en-US');
+export const aed = v => (v <= -0.5 ? '−' : '') + Math.round(Math.abs(Number(v) || 0)).toLocaleString('en-US');
 export const fmt = (d, o = { weekday: 'short', day: 'numeric', month: 'short' }) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-GB', o) : '');
 export const tone = v => (v < 0 ? 'neg' : v > 0 ? 'pos' : '');
 

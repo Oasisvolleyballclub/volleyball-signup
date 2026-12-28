@@ -13,7 +13,7 @@ const json = (d, status = 200) => NextResponse.json(d, { status });
 const clip = (v, n = 300) => String(v ?? '').trim().slice(0, n);
 const isISO = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
 const DATES = new Set(['since', 'given', 'start', 'end']);
-const NAME = { team: 'name', material: 'item', campaigns: 'title' };
+const NAME = { team: 'name', material: 'item', campaigns: 'title', upcoming: 'item' };
 const strip = list => list.map(({ row, ...o }) => o);
 
 // Admin and the growth coordinator
@@ -24,7 +24,7 @@ async function lists(s, me) {
   let hub = {};
   try { hub = JSON.parse((cfg.data.values || []).find(r => r[0] === 'links')?.[1] || '{}'); } catch {}
   return {
-    team: strip(data.team), material: strip(data.material), campaigns: strip(data.campaigns),
+    team: strip(data.team), material: strip(data.material), campaigns: strip(data.campaigns), upcoming: strip(data.upcoming),
     links: Object.fromEntries(data.links.map(l => [l.id, l.url])), hub, today: isoToday(), me: me.name, admin: isAdmin(me), kinds: KINDS,
     admins: users.filter(u => u.active && rolesOf(u.role).some(r => r === 'admin' || r === 'growth')).map(u => u.name),
   };
@@ -36,7 +36,7 @@ async function ledger(s, me) {
   const t = computeTraining(data, today);
   const sessions = [
     ...t.sessions.filter(x => x.held && x.date <= today).map(x => ({ date: x.date, area: "Women's team", title: "Women's team training", count: x.count, cost: x.cost })),
-    ...kids.groups.flatMap(g => heldSessions(kids, g).filter(x => x.date <= today).map(x => ({ ...x, area: 'Kids & youth', title: g.name, count: kids.attendance.filter(a => a.groupId === g.id && a.date === x.date).length }))),
+    ...kids.groups.flatMap(g => heldSessions(kids, g).filter(x => x.date <= today).map(x => ({ ...x, area: 'Kids & youth', title: g.name, count: kids.attendance.filter(a => a.playerId && a.groupId === g.id && a.date === x.date).length }))),
   ].sort((a, b) => b.date.localeCompare(a.date));
   return { sessions, rows: buildLedger({ signups: data.signups, gameMoney: data.gameMoney, players: t.players, kids, today, showChildren: isAdmin(me) }) };
 }
@@ -92,6 +92,7 @@ export async function POST(req) {
       if (!isAdmin(me)) o.value = old?.value || '';
       if (o.value !== '' && !(Number(o.value) >= 0)) return json({ error: 'The value must be a number' }, 400);
     }
+    if (b.list === 'upcoming' && !(o.amount !== '' && Number(o.amount) >= 0)) return json({ error: 'Add the amount as a number' }, 400);
     if (b.list === 'campaigns') {
       if (o.end && o.start && o.end < o.start) return json({ error: 'The end date must be after the start' }, 400);
       if (o.link && !/^https:\/\/\S+$/.test(o.link)) return json({ error: 'The link must start with https://' }, 400);

@@ -91,7 +91,7 @@ export function Material({ d, setD }) {
       {!list.length && <p className="mg-dim">{d.material.length ? 'Nothing matches.' : 'Add the first item: balls, speakers, posters, wristbands.'}</p>}
     </div>
     {edit && <Edit title={edit.id ? 'Edit ' + edit.item : 'Add an item'} item={edit} onClose={() => setEdit(null)}
-      fields={[['item', 'Item', 'text'], ['category', 'Category', 'select', CATS], ['qty', 'Quantity', 'number'], ['value', 'Value each, AED', 'number', null, d.admin ? '' : 'Only the owner can set the value.'], ['holder', 'Given to', 'text', d.team.map(p => p.name)], ['given', 'Given on', 'date'], ['place', 'Kept at', 'text'], ['condition', 'Condition', 'select', ['Good', 'Worn', 'Broken', 'Lost or stolen']], ['serial', 'Serial number or mark', 'text'], ['notes', 'Notes', 'area']]}
+      fields={[['item', 'Item', 'text'], ['category', 'Category', 'select', CATS], ['qty', 'Quantity', 'number'], ['value', 'Value each, AED', 'number', null, d.admin ? '' : 'Only the owner can set the value.'], ['holder', 'Given to', 'text', d.team.map(p => p.name)], ['given', 'Given on', 'date'], ['place', 'Kept at', 'text'], ['condition', 'Condition', 'select', ['Not checked', 'Good', 'Worn', 'Broken', 'Lost or stolen']], ['serial', 'Serial number or mark', 'text'], ['notes', 'Notes', 'area']]}
       onSave={item => post({ action: 'save', id: edit.id, item })} onDelete={edit.id && (() => post({ action: 'delete', id: edit.id }))} />}
   </>;
 }

@@ -4,31 +4,31 @@ import { useMemo, useState } from 'react';
 import { summarise, projectSeason, SEASON_START, MONEY_START } from '@/lib/money';
 import { SEASON_END } from '@/lib/training';
 import { byPlayer } from '@/lib/ledger';
-import { Head, State, Tabs, useLoad, aed, fmt, tone } from './ui';
+import { Head, State, Tabs, Edit, useLoad, api, aed, fmt, tone } from './ui';
 
 const TABS = [['pnl', 'P&L'], ['games', 'Games'], ['training', 'Training'], ['players', 'Payments per player'], ['forecast', 'KPI forecasts']];
 const AREAS = ['Social games', "Women's team", 'Kids & youth'];
 const month = m => fmt(m + '-01', { month: 'short', year: '2-digit' });
 
-export default function Finances() {
+export default function Finances({ d, setD }) {
   const [tab, setTab] = useState('pnl');
   const [m, err] = useLoad('/api/money');
   const [l, lerr] = useLoad('/api/manage?part=ledger');
   const needs = tab === 'training' || tab === 'players' ? [l, lerr] : [m, err];
   return <>
     <Head title="Finances" sub="All amounts in AED"><Tabs list={TABS} value={tab} onChange={setTab} label="Finance pages" /></Head>
-    {!needs[0] ? <State err={needs[1]} /> : tab === 'pnl' ? <Pnl m={m} /> : tab === 'games' ? <Games m={m} /> : tab === 'training' ? <Training l={l} /> : tab === 'players' ? <Players l={l} /> : <Forecast m={m} />}
+    {!needs[0] ? <State err={needs[1]} /> : tab === 'pnl' ? <Pnl m={m} /> : tab === 'games' ? <Games m={m} /> : tab === 'training' ? <Training l={l} /> : tab === 'players' ? <Players l={l} /> : <Forecast m={m} d={d} setD={setD} />}
   </>;
 }
 const total = (m, from) => summarise({ games: m.games, training: m.training, kids: m.kids, expenses: m.expenses, from, to: SEASON_END, today: m.today });
 
 function Pnl({ m }) {
-  const [from, setFrom] = useState(SEASON_START);
+  const [from, setFrom] = useState(MONEY_START);
   const s = useMemo(() => total(m, from), [m, from]);
   const now = m.today.slice(0, 7);
   const Line = (name, f, cls) => <tr key={name} className={cls}><th scope="row">{name}</th>{s.months.map(r => <td key={r.month} className={(r.month === now ? 'now ' : '') + (cls === 'net' ? tone(f(r)) : '')}>{aed(f(r))}</td>)}<td className={'sum ' + (cls === 'net' ? tone(s.net) : '')}>{aed(s.months.reduce((t, r) => t + f(r), 0))}</td></tr>;
   return <div className="mg-card">
-    <h2>Profit and loss by month <Tabs label="Period" value={from} onChange={setFrom} list={[[SEASON_START, 'This season'], [MONEY_START, 'Since June 2026']]} /></h2>
+    <h2>Profit and loss by month <Tabs label="Period" value={from} onChange={setFrom} list={[[MONEY_START, 'Since June 2026'], [SEASON_START, 'This season']]} /></h2>
     <div className="mg-scroll"><table className="mg-t">
       <thead><tr><th /> {s.months.map(r => <th key={r.month} className={r.month === now ? 'now' : ''}>{month(r.month)}{r.month === now ? ' so far' : ''}</th>)}<th>Total</th></tr></thead>
       <tbody>
@@ -54,7 +54,7 @@ function Training({ l }) {
     <p className="mg-dim">Training is paid by package or by term, so income is in the P&amp;L and under each player, not per session.</p>
     <div className="mg-scroll"><table className="mg-t">
       <thead><tr><th>Date</th><th className="l">Session</th><th>Came</th><th>Cost</th><th>Cost per person</th></tr></thead>
-      <tbody>{list.map(x => <tr key={x.date + x.title}><th scope="row">{fmt(x.date)}</th><td className="l">{x.title}</td><td>{x.count}</td><td>{aed(x.cost)}</td><td>{x.count ? aed(x.cost / x.count) : ''}</td></tr>)}</tbody>
+      <tbody>{list.map(x => <tr key={x.date + x.title}><th scope="row">{fmt(x.date)}</th><td className="l">{x.title}</td><td>{x.count || '–'}</td><td>{aed(x.cost)}</td><td>{x.count ? aed(x.cost / x.count) : ''}</td></tr>)}</tbody>
       <tfoot><tr className="tot"><th scope="row">Total</th><td /><td /><td>{aed(list.reduce((t, x) => t + x.cost, 0))}</td><td /></tr></tfoot>
     </table></div></div>;
 }
@@ -78,19 +78,37 @@ function Players({ l }) {
   </div>;
 }
 
-function Forecast({ m }) {
+function Forecast({ m, d, setD }) {
   const [pct, setPct] = useState({ Low: 80, Expected: 100, High: 120 });
+  const [edit, setEdit] = useState(null);
   const s = useMemo(() => total(m, SEASON_START), [m]);
   const p = projectSeason(s, m.today);
-  if (!p) return <div className="mg-card mg-dim">A forecast needs at least one complete month.</div>;
-  const last = s.months.filter(r => r.month < m.today.slice(0, 7)).slice(-3), avg = f => last.reduce((t, r) => t + f(r), 0) / last.length;
+  const coming = d.upcoming.reduce((t, x) => t + (Number(x.amount) || 0), 0), owed = s.owedKids + s.owedTraining + s.unpaidSocial;
+  const post = b => api('/api/manage', { list: 'upcoming', ...b }).then(setD);
+  const last = s.months.filter(r => r.month < m.today.slice(0, 7)).slice(-3), avg = f => last.reduce((t, r) => t + f(r), 0) / (last.length || 1);
   const inn = avg(r => r.in), out = avg(r => r.out - r.otherOut);
   return <>
-    <div className="mg-three">{Object.entries(pct).map(([k, v]) => {
-      const rest = (inn * v / 100 - out) * p.monthsLeft;
-      return <div key={k} className="mg-card"><h2>{k}</h2><p className={'mg-big ' + tone(s.net + rest)}>{aed(s.net + rest)}</p><p className="mg-dim">season result by 15 June 2027</p>
+    {p ? <div className="mg-three">{Object.entries(pct).map(([k, v]) => {
+      const end = s.net + (inn * v / 100 - out) * p.monthsLeft + owed - coming;
+      return <div key={k} className="mg-card"><h2>{k}</h2><p className={'mg-big ' + tone(end)}>{aed(end)}</p><p className="mg-dim">season result by 15 June 2027</p>
         <label>Income, % of the recent average<input id={'pct-' + k} type="number" min="0" max="500" value={v} onChange={e => setPct({ ...pct, [k]: Math.max(0, Number(e.target.value) || 0) })} /></label></div>;
-    })}</div>
-    <div className="mg-card"><h2>How this is worked out</h2><p>So far the season stands at {aed(s.net)}. An average month brings in {aed(inn)} and costs {aed(out)}, based on {last.map(r => month(r.month)).join(', ')}. There are {p.monthsLeft} months left after this one. The rest of this month and one-off costs are not included.</p><p className="mg-dim">This is a placeholder until the club’s objectives are agreed and the Excel is connected.</p></div>
+    })}</div> : <div className="mg-card mg-dim">A forecast needs at least one complete month.</div>}
+    {p && <div className="mg-card"><h2>How this is worked out</h2>
+      <div className="mg-scroll"><table className="mg-t"><tbody>
+        <tr><th scope="row">Season so far</th><td>{aed(s.net)}</td></tr>
+        <tr><th scope="row">Usual income a month, average of {last.map(r => month(r.month)).join(', ')}</th><td>{aed(inn)}</td></tr>
+        <tr><th scope="row">Usual courts and coaches a month</th><td>{aed(-out)}</td></tr>
+        <tr><th scope="row">Months left after this one</th><td>{p.monthsLeft}</td></tr>
+        <tr><th scope="row">Still owed to the club</th><td>{aed(owed)}</td></tr>
+        <tr><th scope="row">Known costs coming up</th><td>{aed(-coming)}</td></tr>
+      </tbody></table></div>
+      <p className="mg-dim">New youth and school sign-ups are not included yet. This is a placeholder until the club’s objectives are agreed and the KPI Excel is connected.</p></div>}
+    <div className="mg-card"><h2>Known costs coming up <button className="mg-btn" onClick={() => setEdit({})}>Add cost</button></h2>
+      <p className="mg-dim">Delete a line once it has been paid and logged as an expense, so it isn’t counted twice.</p>
+      <div className="mg-scroll"><table className="mg-t"><thead><tr><th>Item</th><th className="l">When</th><th>Amount</th><th className="l">Notes</th></tr></thead>
+        <tbody>{d.upcoming.map(x => <tr key={x.id}><th scope="row"><button className="mg-link" onClick={() => setEdit(x)}>{x.item}</button></th><td className="l">{x.when}</td><td>{aed(x.amount)}</td><td className="l">{x.notes}</td></tr>)}</tbody>
+        <tfoot><tr className="tot"><th scope="row">Total</th><td /><td>{aed(coming)}</td><td /></tr></tfoot></table></div></div>
+    {edit && <Edit title={edit.id ? 'Edit ' + edit.item : 'Add a known cost'} item={edit} onClose={() => setEdit(null)} fields={[['item', 'Item', 'text'], ['when', 'When', 'text'], ['amount', 'Amount, AED', 'number'], ['notes', 'Notes', 'area']]}
+      onSave={item => post({ action: 'save', id: edit.id, item })} onDelete={edit.id && (() => post({ action: 'delete', id: edit.id }))} />}
   </>;
 }

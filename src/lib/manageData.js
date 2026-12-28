@@ -1,4 +1,4 @@
-// Program management lists: team, club material, campaigns and links. One tab each, one row per record.
+// Program management lists: team, club material, campaigns, known future costs and links. One tab each, one row per record.
 import { SHEET, rng, ensureTabs } from '@/lib/sheets';
 
 export const MTABS = {
@@ -8,6 +8,7 @@ export const MTABS = {
     head: ['ID', 'Item', 'Category', 'Quantity', 'Value each (AED)', 'Serial or mark', 'Condition', 'Given to', 'Given on', 'Kept at', 'Notes'] },
   campaigns: { title: 'Campaigns', cols: ['id', 'title', 'channels', 'start', 'end', 'status', 'owner', 'goal', 'link'],
     head: ['ID', 'Campaign', 'Channels', 'Start', 'End', 'Status (Idea / Planned / Live / Done)', 'Who', 'Goal', 'Link'] },
+  upcoming: { title: 'Coming Up', cols: ['id', 'item', 'when', 'amount', 'notes'], head: ['ID', 'Item', 'When', 'Amount (AED)', 'Notes'] },
   links: { title: 'Club Links', cols: ['id', 'url'], head: ['ID', 'Link'] },
 };
 export const KINDS = ['Owner', 'Administrator', 'Coach', 'Volunteer'];
