@@ -38,6 +38,7 @@ It does not get its own copy of the data.
 - Google Sheets is the database (`src/lib/sheets.js`). Each feature owns its tabs (for example `src/lib/todoData.js` owns "To Do"). New tabs are created automatically with headers.
 - Logins and roles: `src/lib/auth.js` (`ROLES`) and `src/app/StaffAuth.js` (`ROLE_TABS`). Roles: admin, host, ladies, kids, growth, schools, volunteer, planner.
 - Money logic: `src/lib/money.js` (`summarise`), used by the Money tab, the dashboard and the export.
+- Program management: `/manage` (admin and growth coordinator). Left menu with the big-screen dashboard, weekly agenda, team, responsibilities, finances, marketing, workflow links and club material. Its own tabs are in `src/lib/manageData.js`.
 - Big-screen dashboard: `/dashboard`. Export of all data: `/api/export`.
 - Secrets (Google service account, session secret, later the WhatsApp and Anthropic keys) live in Vercel environment variables, never in the repo.
 

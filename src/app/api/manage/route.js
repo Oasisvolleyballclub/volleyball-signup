@@ -1,0 +1,103 @@
+import { NextResponse } from 'next/server';
+import { getSheets, logActivity, SHEET } from '@/lib/sheets';
+import { getMe, can, isAdmin, readUsers, rolesOf } from '@/lib/auth';
+import { MTABS, KINDS, readManage, saveRow, clearRow, makesLoop } from '@/lib/manageData';
+import { computeTraining, isoToday } from '@/lib/training';
+import { readAll } from '@/lib/trainingData';
+import { readKids } from '@/lib/kidsData';
+import { heldSessions } from '@/lib/kids';
+import { buildLedger } from '@/lib/ledger';
+
+export const dynamic = 'force-dynamic';
+const json = (d, status = 200) => NextResponse.json(d, { status });
+const clip = (v, n = 300) => String(v ?? '').trim().slice(0, n);
+const isISO = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+const DATES = new Set(['since', 'given', 'start', 'end']);
+const NAME = { team: 'name', material: 'item', campaigns: 'title' };
+const strip = list => list.map(({ row, ...o }) => o);
+
+// Admin and the growth coordinator
+const allowed = me => me && !me.mustChange && can(me, 'growth');
+
+async function lists(s, me) {
+  const [data, users, cfg] = await Promise.all([readManage(s), readUsers(s), s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B500' })]);
+  let hub = {};
+  try { hub = JSON.parse((cfg.data.values || []).find(r => r[0] === 'links')?.[1] || '{}'); } catch {}
+  return {
+    team: strip(data.team), material: strip(data.material), campaigns: strip(data.campaigns),
+    links: Object.fromEntries(data.links.map(l => [l.id, l.url])), hub, today: isoToday(), me: me.name, admin: isAdmin(me), kinds: KINDS,
+    admins: users.filter(u => u.active && rolesOf(u.role).some(r => r === 'admin' || r === 'growth')).map(u => u.name),
+  };
+}
+
+async function ledger(s, me) {
+  const today = isoToday();
+  const [data, kids] = await Promise.all([readAll(s, { money: true }), readKids(s)]);
+  const t = computeTraining(data, today);
+  const sessions = [
+    ...t.sessions.filter(x => x.held && x.date <= today).map(x => ({ date: x.date, area: "Women's team", title: "Women's team training", count: x.count, cost: x.cost })),
+    ...kids.groups.flatMap(g => heldSessions(kids, g).filter(x => x.date <= today).map(x => ({ ...x, area: 'Kids & youth', title: g.name, count: kids.attendance.filter(a => a.groupId === g.id && a.date === x.date).length }))),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  return { sessions, rows: buildLedger({ signups: data.signups, gameMoney: data.gameMoney, players: t.players, kids, today, showChildren: isAdmin(me) }) };
+}
+
+export async function GET(req) {
+  try {
+    const s = getSheets(), me = await getMe(s, req);
+    if (!allowed(me)) return json({ error: 'Please log in' }, 401);
+    return json(new URL(req.url).searchParams.get('part') === 'ledger' ? await ledger(s, me) : await lists(s, me));
+  } catch (e) { return json({ error: e.message }, 500); }
+}
+
+export async function POST(req) {
+  try {
+    const s = getSheets(), me = await getMe(s, req);
+    if (!allowed(me)) return json({ error: 'Please log in' }, 401);
+    const b = await req.json();
+    const data = await readManage(s);
+
+    if (b.action === 'link') {
+      const id = clip(b.id, 40), url = clip(b.url, 500);
+      if (!/^[a-z]+$/.test(id)) return json({ error: 'Unknown link' }, 400);
+      if (url && !/^https:\/\/\S+$/.test(url)) return json({ error: 'The link must start with https://' }, 400);
+      await saveRow(s, 'links', { ...data.links.find(l => l.id === id), id, url });
+      await logActivity(s, me, 'Club link', id);
+      return json(await lists(s, me));
+    }
+
+    if (!NAME[b.list]) return json({ error: 'Unknown list' }, 400);
+    const old = b.id ? data[b.list].find(x => x.id === b.id) : null;
+    if (b.id && !old) return json({ error: 'That entry is gone. Reload the page.' }, 404);
+
+    if (b.action === 'delete') {
+      if (!old) return json({ error: 'Nothing to delete' }, 400);
+      if (b.list === 'team') for (const x of data.team.filter(y => y.reportsTo === old.id)) await saveRow(s, 'team', { ...x, reportsTo: old.reportsTo });
+      await clearRow(s, b.list, old);
+      await logActivity(s, me, 'Removed from ' + MTABS[b.list].title, old[NAME[b.list]]);
+      return json(await lists(s, me));
+    }
+    if (b.action !== 'save') return json({ error: 'Unknown action' }, 400);
+
+    const o = { ...old, id: old?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
+    for (const c of MTABS[b.list].cols) if (c !== 'id' && c in (b.item || {})) o[c] = DATES.has(c) ? (isISO(b.item[c]) ? b.item[c] : '') : clip(b.item[c]);
+    if (!o[NAME[b.list]]) return json({ error: 'Add a name' }, 400);
+    if (b.list === 'team') {
+      if (!KINDS.includes(o.kind)) o.kind = 'Volunteer';
+      if (o.reportsTo && !data.team.some(x => x.id === o.reportsTo)) o.reportsTo = '';
+      if (makesLoop(data.team, o.id, o.reportsTo)) return json({ error: 'That would put someone above themselves' }, 400);
+    }
+    if (b.list === 'material') {
+      o.qty = String(Math.max(1, Math.round(Number(o.qty)) || 1));
+      // Only an admin (the owner) sets the insurance value
+      if (!isAdmin(me)) o.value = old?.value || '';
+      if (o.value !== '' && !(Number(o.value) >= 0)) return json({ error: 'The value must be a number' }, 400);
+    }
+    if (b.list === 'campaigns') {
+      if (o.end && o.start && o.end < o.start) return json({ error: 'The end date must be after the start' }, 400);
+      if (o.link && !/^https:\/\/\S+$/.test(o.link)) return json({ error: 'The link must start with https://' }, 400);
+    }
+    await saveRow(s, b.list, o);
+    await logActivity(s, me, (old ? 'Edited ' : 'Added to ') + MTABS[b.list].title, o[NAME[b.list]]);
+    return json(await lists(s, me));
+  } catch (e) { return json({ error: e.message }, 500); }
+}
