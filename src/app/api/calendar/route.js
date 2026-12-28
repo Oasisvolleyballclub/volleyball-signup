@@ -5,7 +5,10 @@ import { computeTraining, isoToday } from '@/lib/training';
 import { readAll } from '@/lib/trainingData';
 import { buildGames } from '@/lib/money';
 import { readKids } from '@/lib/kidsData';
-import { readEvents, appendEvents, removeEvent, buildCalendar, newEventId, CAL_TYPES } from '@/lib/calendar';
+import { readEvents, appendEvents, removeEvent, buildCalendar, spanDays, newEventId, CAL_TYPES } from '@/lib/calendar';
+import { readManage } from '@/lib/manageData';
+import { expandPlan } from '@/lib/agenda';
+import { addDays } from '@/lib/training';
 
 export const dynamic = 'force-dynamic';
 const isISO = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
@@ -13,11 +16,12 @@ const clip = (v, n = 120) => String(v ?? '').trim().slice(0, n);
 
 async function payload(s) {
   const today = isoToday();
-  const [data, kids, events, cfg] = await Promise.all([
+  const [data, kids, events, cfg, manage] = await Promise.all([
     readAll(s, { money: true }),
     readKids(s).catch(() => null),
     readEvents(s),
     s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B500' }),
+    readManage(s).catch(() => null),
   ]);
   const row = (cfg.data.values || []).find(r => r[0] === 'sessions');
   let configSessions = [];
@@ -25,6 +29,18 @@ async function payload(s) {
   const games = buildGames(data.signups, data.gameMoney, today);
   const training = computeTraining(data, today).sessions.map(t => ({ date: t.date, held: t.held, cancelled: t.cancelled }));
   const items = buildCalendar({ games, configSessions, training, kids, events, today });
+  // From the weekly plan: social games to come, KPI goals, and competitions with dates (a whole-season league is left out)
+  if (manage) {
+    const plan = expandPlan({ plan: manage.plan, changes: manage.changes, events, from: addDays(today, 1), to: addDays(today, 400) });
+    for (const x of plan) {
+      if (x.goal) items.push({ date: x.date, type: 'Goal', title: `KPI goal: ${x.title}`, planned: true });
+      else if (x.type === 'Social' && !items.some(i => i.type === 'Social' && i.date === x.date)) items.push({ date: x.date, type: 'Social', title: `Social game · ${x.venue}`, planned: true });
+    }
+    for (const c of manage.comps) {
+      const days = c.start ? spanDays({ date: c.start, end: c.end }) : [];
+      if (days.length < 32) for (const d of days) items.push({ date: d, type: 'Competition', title: c.title, planned: d > today });
+    }
+  }
   return { today, items, events: events.map(({ row, ...e }) => e), types: CAL_TYPES };
 }
 
