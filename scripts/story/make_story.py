@@ -46,11 +46,11 @@ def make(photo, out, date_label, next_label="", game=None, venue=""):
     d = ImageDraw.Draw(canvas)
 
     logo = Image.open(os.path.join(HERE, "logo-white.png")).convert("RGBA")
-    logo = logo.resize((150, round(logo.height * 150 / logo.width)))
-    canvas.paste(logo, ((W - logo.width) // 2, 170), logo)
+    logo = logo.resize((250, round(logo.height * 250 / logo.width)))
+    canvas.paste(logo, ((W - logo.width) // 2, 150), logo)
 
     big, mid = font("BigShoulders-900.ttf", 74), font("BigShoulders-800.ttf", 50)
-    y = 170 + logo.height + 36
+    y = 150 + logo.height + 30
     y = label(d, y, f"GAME NIGHT {game:03d}" if game else "GAME NIGHT", big, AQUA, NAVY) + 12
     y = label(d, y, "THANK YOU FOR PLAYING.", mid, WHITE, NAVY) + 12
     label(d, y, f"{date_label.upper()}  |  {venue.upper()}" if venue else date_label.upper(), mid, WHITE, NAVY)
