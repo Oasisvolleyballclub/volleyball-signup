@@ -46,3 +46,7 @@ It does not get its own copy of the data.
 - **Marketing tab** in the app: Inès's content agents put planned posts (Drive file, caption, platform, time) into the app; Keri approves or rejects there; approved posts go to the publishing tool (Metricool or similar). Agents use a "marketing" role login.
 - **WhatsApp sending** (Meta WhatsApp Business API): instant welcome messages and payment reminders from the app.
 - **Noor** on the website as a real AI assistant (needs an Anthropic API key in Vercel).
+
+## Calendar
+
+The big-screen dashboard (/dashboard) has a year-at-a-glance calendar. Programme days come from the app by themselves (social games set up in the app, women's team Tuesday/Thursday to the end of the season, kids groups by term). Tournaments, school breaks and one-off events live in the "Calendar Events" tab and can be added from the dashboard. Colours: pink women's training, deep pink tournaments, money green social games, turquoise ASA (ECAs), deep blue teen academy, grey breaks.

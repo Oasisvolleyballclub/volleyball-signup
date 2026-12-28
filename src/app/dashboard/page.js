@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { summarise, SEASON_START } from '@/lib/money';
 import { SEASON_END } from '@/lib/training';
+import YearCalendar from './YearCalendar';
 
 const GOAL = 20000;
 const aed = n => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -137,6 +138,8 @@ export default function BigDashboard() {
           <Kpi k="Owed to the club" v={aed(s.owed)} color={s.owed > 0 ? '#c2410c' : undefined} sub={`Kids ${aed(s.season.owedKids)} · Women ${aed(s.season.owedTraining)} · Social ${aed(s.season.unpaidSocial)}`} />
           <Kpi k="Families waiting" v={isAdmin ? families.length : '–'} color={families.length ? '#c2410c' : undefined} sub="Youth interest, no reply yet" />
         </div>}
+
+        <YearCalendar />
 
         {s && <div className="c s7">
           <h2>Profit by month <span>AED · season to date</span></h2>
