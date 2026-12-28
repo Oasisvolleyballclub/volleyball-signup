@@ -1589,7 +1589,7 @@ export default function App() {
                       </span>
                     </div>
 
-                    <GroupPhoto date={gnSess.date}/>
+                    <GroupPhoto/>
 
                     {/* Admin who list with remove */}
                     <div className="sec sec-line" style={{marginTop:20}}>Full List</div>
