@@ -3,7 +3,52 @@ import { tabColour } from './colors';
 
 export const SHEET = process.env.SPREADSHEET_ID;
 
+// One Sheets client per server, with a short cache of reads.
+// Google allows about 60 reads a minute for the app's account. One page in program management reads
+// several tabs, so without a cache a few quick clicks hit the limit ("Quota exceeded"). Reads are kept
+// for 20 seconds and any write empties the cache, so nobody sees old data after saving.
+// If Google still says "too many requests", it waits and tries again.
+const TTL = 20000;
+const cache = new Map();
+let client = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function retry(fn) {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (e) {
+      const quota = e?.code === 429 || e?.status === 429 || /quota|rate limit/i.test(e?.message || '');
+      if (!quota || i >= 3) throw e;
+      await sleep(1500 * (i + 1) + Math.random() * 500);
+    }
+  }
+}
+function wrap(api) {
+  const v = api.spreadsheets.values;
+  const read = (name, fn) => async args => {
+    const k = name + JSON.stringify(args), hit = cache.get(k);
+    if (hit && Date.now() - hit.at < TTL) return hit.res;
+    const res = await retry(() => fn(args));
+    cache.set(k, { at: Date.now(), res });
+    if (cache.size > 500) cache.delete(cache.keys().next().value);
+    return res;
+  };
+  const write = fn => async args => { cache.clear(); try { return await retry(() => fn(args)); } finally { cache.clear(); } };
+  return {
+    spreadsheets: {
+      get: read('meta', a => api.spreadsheets.get(a)),
+      batchUpdate: write(a => api.spreadsheets.batchUpdate(a)),
+      values: {
+        get: read('get', a => v.get(a)),
+        batchGet: read('batch', a => v.batchGet(a)),
+        update: write(a => v.update(a)),
+        append: write(a => v.append(a)),
+        clear: write(a => v.clear(a)),
+        batchUpdate: write(a => v.batchUpdate(a)),
+      },
+    },
+  };
+}
 export function getSheets() {
+  if (client) return client;
   const auth = new google.auth.GoogleAuth({
     credentials: {
       client_email: process.env.GOOGLE_CLIENT_EMAIL,
@@ -11,7 +56,8 @@ export function getSheets() {
     },
     scopes: ['https://www.googleapis.com/auth/spreadsheets'],
   });
-  return google.sheets({ version: 'v4', auth });
+  client = wrap(google.sheets({ version: 'v4', auth }));
+  return client;
 }
 
 export const rng = (title, a1) => `'${title}'!${a1}`;

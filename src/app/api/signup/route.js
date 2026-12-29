@@ -1,7 +1,6 @@
-import { google } from 'googleapis';
 import { NextResponse } from 'next/server';
 import { getMe, can } from '@/lib/auth';
-import { logActivity } from '@/lib/sheets';
+import { logActivity, getSheets } from '@/lib/sheets';
 import { setGameCancelled } from '@/lib/trainingData';
 import { loyaltyFor } from '@/lib/loyalty';
 
@@ -9,16 +8,6 @@ import { loyaltyFor } from '@/lib/loyalty';
 
 const SHEET = process.env.SPREADSHEET_ID;
 
-function getSheets() {
-  const auth = new google.auth.GoogleAuth({
-    credentials: {
-      client_email: process.env.GOOGLE_CLIENT_EMAIL,
-      private_key: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-    },
-    scopes: ['https://www.googleapis.com/auth/spreadsheets'],
-  });
-  return google.sheets({ version: 'v4', auth });
-}
 
 // Convert YYYY-MM-DD to "07 Sep 2026"
 function toSheetDate(dateStr) {
