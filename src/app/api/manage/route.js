@@ -19,10 +19,13 @@ const DATES = { team: ['since'], material: ['given'], campaigns: ['start', 'end'
 const NAME = { team: 'name', material: 'item', campaigns: 'title', upcoming: 'item', plan: 'title', changes: 'planId', comps: 'title' };
 const strip = list => list.map(({ row, ...o }) => o);
 
-// Admin and the growth coordinator
-const allowed = me => me && !me.mustChange && can(me, 'growth');
+// Admin and the growth coordinator see everything; a Social media login only the Marketing page
+const allowed = me => me && !me.mustChange && can(me, 'growth', 'social');
+const mediaOnly = me => !can(me, 'growth');
+const MEDIA_LINKS = ['instagram','linkedin','whatsapp','tiktok','youtube','facebook','canva','metricool'];
 
 async function lists(s, me) {
+  if (mediaOnly(me)) return mediaLists(s, me);
   const [data, users, cfg] = await Promise.all([readManage(s), readUsers(s), s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B500' })]);
   let hub = {};
   try { hub = JSON.parse((cfg.data.values || []).find(r => r[0] === 'links')?.[1] || '{}'); } catch {}
@@ -32,6 +35,18 @@ async function lists(s, me) {
     links: Object.fromEntries(data.links.map(l => [l.id, l.url])), hub, today: isoToday(), me: me.name, admin: isAdmin(me), kinds: KINDS,
     admins: users.filter(u => u.active && rolesOf(u.role).some(r => r !== 'planner')).map(u => u.name),
     logins: users.filter(u => u.active && rolesOf(u.role).some(r => r !== 'planner')).map(u => ({ name: u.name, roles: rolesOf(u.role) })),
+  };
+}
+
+// Only what the Marketing page needs: campaigns, the social and marketing links, team names for "Who"
+async function mediaLists(s, me) {
+  const [data, cfg] = await Promise.all([readManage(s), s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B500' })]);
+  let hub = {};
+  try { hub = JSON.parse((cfg.data.values || []).find(r => r[0] === 'links')?.[1] || '{}'); } catch {}
+  return {
+    mediaOnly: true, campaigns: strip(data.campaigns), team: data.team.map(p => ({ id: p.id, name: p.name })),
+    links: Object.fromEntries(data.links.filter(l => MEDIA_LINKS.includes(l.id)).map(l => [l.id, l.url])),
+    hub: { instagram: hub.instagram }, today: isoToday(), me: me.name, admin: false,
   };
 }
 
@@ -73,6 +88,7 @@ export async function GET(req) {
     const s = getSheets(), me = await getMe(s, req);
     if (!allowed(me)) return json({ error: 'Please log in' }, 401);
     const part = new URL(req.url).searchParams.get('part');
+    if (part && mediaOnly(me)) return json({ error: 'Not allowed' }, 403);
     return json(part === 'ledger' ? await ledger(s, me) : part === 'agenda' ? await agenda(s) : await lists(s, me));
   } catch (e) { return json({ error: e.message }, 500); }
 }
@@ -82,6 +98,7 @@ export async function POST(req) {
     const s = getSheets(), me = await getMe(s, req);
     if (!allowed(me)) return json({ error: 'Please log in' }, 401);
     const b = await req.json();
+    if (mediaOnly(me) && !(b.list === 'campaigns' || (b.action === 'link' && MEDIA_LINKS.includes(b.id)))) return json({ error: 'Not allowed' }, 403);
     const data = await readManage(s);
 
     if (b.action === 'link') {

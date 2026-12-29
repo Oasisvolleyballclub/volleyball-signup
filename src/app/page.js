@@ -34,6 +34,7 @@ const AREAS = [
   {key:'kids',   label:'Kids',         short:'Kids',   icon:'youth',  color:'#12cdbd', sub:'BISAD groups, attendance, parents'},
   {key:'money',  label:'Money',        short:'Money',  icon:'wallet', color:'#c9a227', sub:'Income, costs and profit'},
   {key:'schools',label:'Schools',      short:'Schools',icon:'phone',  color:'#3d5afe', sub:'Calling list for school outreach'},
+  {key:'media',  label:'Social media', short:'Social media', icon:'image', color:'#3d5afe', sub:'Campaigns, accounts and marketing agents'},
 ];
 const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', sstats:'Game stats', packs:'Game packs', ladies:'Ladies training', kids:'Kids', money:'Money', schools:'School calls', todo:'To do', team:'Logins'};
 
@@ -438,7 +439,7 @@ export default function App() {
   const [histSearched, setHistSearched] = useState(false);
 
   const sess = selId ? sessions.find(s=>s.id===selId)||null : null;
-  const goSection = k => { setAv(k); if(k==='history'&&!histSearched) loadHist(); window.scrollTo(0,0); };
+  const goSection = k => { if(k==='media'){ window.location.href='/manage#marketing'; return; } setAv(k); if(k==='history'&&!histSearched) loadHist(); window.scrollTo(0,0); };
 
   // ── Load ─────────────────────────────────────────────────────
   const loadAll = useCallback(() => {

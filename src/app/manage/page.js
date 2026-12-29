@@ -1,6 +1,6 @@
 'use client';
 // Program management: Keri's dashboard plus team, finances, marketing and workflow, behind one left menu.
-// Admin and growth coordinator only. The existing /dashboard page is reused as it is.
+// Admin and growth coordinator; a Social media login sees only the Marketing page. The existing /dashboard page is reused as it is.
 import { useEffect, useState } from 'react';
 import Icon from '../Icons';
 import BigDashboard from '../dashboard/page';
@@ -108,17 +108,20 @@ const CSS = `
 @media print{.mg-side{display:none}}
 `;
 
-function Body({ page, arg }) {
-  const [d, err, setD] = useLoad('/api/manage');
+function Body({ page, arg, d, err, setD }) {
+  if (!d) return <div className="mg-page"><State err={err} />{/log in/i.test(err) && <a href="/">Open the app to log in</a>}</div>;
+  if (d.mediaOnly && page !== 'marketing') page = 'marketing';
   if (page === 'kpis') return <BigDashboard linked />;
   if (page === 'agents') return <div className="mg-page"><Agents /></div>;
-  if (!d) return <div className="mg-page"><State err={err} />{/log in/i.test(err) && <a href="/">Open the app to log in</a>}</div>;
   const P = { week: Agenda, team: Team, board: Board, finances: Finances, marketing: Marketing, workflow: Workflow, material: Workflow }[page];
   return <div className="mg-page"><P d={d} setD={setD} arg={arg} /></div>;
 }
 
 export default function Manage() {
   const [[page, ...arg], setAt] = useState(['kpis']), [open, setOpen] = useState(true);
+  const [d, err, setD] = useLoad('/api/manage');
+  useEffect(() => { if (d?.mediaOnly && page !== 'marketing') window.location.hash = 'marketing'; }, [d, page]);
+  const menu = d?.mediaOnly ? MENU.filter(m => m[0] === 'marketing').map(m => [m[0], 'Social media', m[2]]) : MENU;
   useEffect(() => {
     // Addresses look like #finances/games/2026-12-21, so any page can link to any other
     let at = '';
@@ -136,10 +139,11 @@ export default function Manage() {
     <nav id="mg-side" className={'mg-side' + (open ? '' : ' shut')} aria-label="Program management">
       <button className="mg-burger" aria-label={open ? 'Close the menu' : 'Open the menu'} aria-expanded={open} onClick={toggle}><svg width="18" height="14" viewBox="0 0 18 14" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M0 1h18M0 7h18M0 13h18" /></svg></button>
       <img src="/logo-white.png" alt="Oasis Volleyball Club" />
-      {MENU.map(m => [item(m), ...(m[3] || []).map(s => item(s, true))])}
+      {menu.map(m => [item(m), ...(m[3] || []).map(s => item(s, true))])}
+      {d?.mediaOnly && <a href="/" title="Back to the app"><Icon n="back" size={18} /><span>Back to the app</span></a>}
     </nav>
     <main className="mg-main">
-      <Body page={page} arg={arg} />
+      <Body page={page} arg={arg} d={d} err={err} setD={setD} />
     </main>
   </div>;
 }

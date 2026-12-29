@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 
 // Must match ROLES in src/lib/auth.js (the server enforces it; this only decides which tabs show)
 export const ROLE_TABS = {
-  admin:  ['dash', 'todo', 'setup', 'night', 'teams', 'players', 'history', 'sstats', 'ladies', 'kids', 'money', 'schools', 'team'],
+  admin:  ['dash', 'todo', 'setup', 'night', 'teams', 'players', 'packs', 'history', 'sstats', 'ladies', 'kids', 'money', 'schools', 'team'],
   host:   ['todo', 'setup', 'night', 'teams', 'players', 'sstats'],
   ladies: ['todo', 'ladies'],
   kids:   ['todo', 'kids'],
@@ -13,6 +13,7 @@ export const ROLE_TABS = {
   schools: ['todo', 'schools'],
   volunteer: ['todo'],
   planner: ['todo'],
+  social: ['todo', 'media'],
 };
 const ROLE_INFO = {
   admin:  { label: 'Admin', what: 'Everything, including money and logins' },
@@ -21,6 +22,7 @@ const ROLE_INFO = {
   kids:   { label: 'Kids coach', what: 'Kids groups: attendance, players, notes, no fees' },
   growth: { label: 'Growth coordinator', what: 'Dashboard, all the numbers (view only), school calls, plans the to-do list' },
   schools: { label: 'School calls', what: 'The school calling list' },
+  social: { label: 'Social media', what: 'Marketing: campaigns, social accounts, marketing agents' },
   volunteer: { label: 'Volunteer', what: 'Only the weekly to-do list' },
   planner: { label: 'To-do planner', what: 'Adds and edits to-do jobs (for the Sunday planner agent)' },
 };

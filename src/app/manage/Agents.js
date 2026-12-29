@@ -88,11 +88,11 @@ function Bubbles({ list, d, onOpen }) {
 
 // The agents that work in one section, in the same round style as the links on Marketing and Club tools.
 // Tap one for the same details as on the Agents page.
-export function AgentStrip({ ids }) {
+export function AgentStrip({ ids, all = true }) {
   const [d, , , reload] = useLoad('/api/agents');
   const [open, setOpen] = useState(null);
   if (!d) return null;
   const list = ids.map(id => d.agents.find(a => a.id === id)).filter(Boolean);
-  return <div className="mg-card"><h2>Agents for this page <a className="mg-link" href="#agents">All agents</a></h2><Bubbles list={list} d={d} onOpen={setOpen} />
+  return <div className="mg-card"><h2>Agents for this page {all && <a className="mg-link" href="#agents">All agents</a>}</h2><Bubbles list={list} d={d} onOpen={setOpen} />
     {open && <Agent a={open} d={d} reload={reload} onClose={() => setOpen(null)} />}</div>;
 }
