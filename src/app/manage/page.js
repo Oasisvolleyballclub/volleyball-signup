@@ -22,10 +22,7 @@ const MENU = [
 const PAGES = [...MENU.flatMap(m => [m[0], ...(m[3] || []).map(s => s[0])]), 'material'];
 
 const CSS = `
-@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url('/fonts/barlow-400.woff2') format('woff2')}
-@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url('/fonts/barlow-600.woff2') format('woff2')}
-@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url('/fonts/barlow-700.woff2') format('woff2')}
-.mg{--navy:#0d1b5e;--aqua:#12cdbd;--line:#e5e5ea;--dim:#6e6e73;display:flex;min-height:100vh;background:#f2f3f7;color:#1c1c1e;font:15px/1.5 Bahnschrift,Optima,Barlow,'Segoe UI',sans-serif}
+.mg{--navy:#0d1b5e;--aqua:#12cdbd;--line:#e5e5ea;--dim:#6e6e73;display:flex;min-height:100vh;background:#f2f3f7;color:#1c1c1e;font:15px/1.5 -apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',system-ui,'Segoe UI',Roboto,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
 .mg *{box-sizing:border-box}
 .mg-side{width:212px;flex:none;background:var(--navy);color:#fff;padding:10px 8px;position:sticky;top:0;height:100vh;overflow-y:auto}
 .mg-side img{width:116px;display:block;margin:6px 10px 18px}
