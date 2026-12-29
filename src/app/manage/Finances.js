@@ -32,7 +32,7 @@ function Pnl({ m }) {
   return <div className="mg-card">
     <h2>Profit and loss by month <Tabs label="Period" value={from} onChange={setFrom} list={[[MONEY_START, 'Since June 2026'], [SEASON_START, 'This season']]} /></h2>
     <div className="mg-scroll"><table className="mg-t">
-      <thead><tr><th /> {s.months.map(r => <th key={r.month} className={r.month === now ? 'now' : ''}>{month(r.month)}{r.month === now ? ' so far' : ''}</th>)}<th>Total</th></tr></thead>
+      <thead><tr><th />{s.months.map(r => <th key={r.month} className={r.month === now ? 'now' : ''}>{month(r.month)}{r.month === now ? ' so far' : ''}</th>)}<th>Total</th></tr></thead>
       <tbody>
         {Line('Social games', r => r.socialIn)}{Line("Women's team", r => r.trainIn)}{Line('Kids & youth', r => r.kidsIn)}{Line('Money in', r => r.in, 'tot')}
         {Line('Social game courts', r => r.socialOut)}{Line("Women's team court and coach", r => r.trainOut)}{Line('Kids coaches and halls', r => r.kidsOut)}{Line('Other costs', r => r.otherOut)}{Line('Money out', r => r.out, 'tot')}

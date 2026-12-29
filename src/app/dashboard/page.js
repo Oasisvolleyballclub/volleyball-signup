@@ -61,6 +61,8 @@ tr.tot td{font-weight:800;border-top:1.5px solid #d1d1d6}
 
 // linked: inside the program management area, where each card opens its page
 export default function BigDashboard({ linked }) {
+  // The big-screen dashboard now lives in program management (2027 KPIs). Old links still work.
+  useEffect(() => { if (!linked) window.location.replace('/manage'); }, [linked]);
   const [d, setD] = useState({});
   const [err, setErr] = useState('');
   const [me, setMe] = useState(undefined);
@@ -121,7 +123,6 @@ export default function BigDashboard({ linked }) {
           <div className="sub">{s ? new Date(s.t + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : ''} · updates every 2 minutes</div>
         </div>
         <div className="dd-btns">
-          <a className="dd-btn" href="/agents">Agents</a>
           <a className="dd-btn" href="/api/export" download>Export all data</a>
           <a className="dd-btn dark" href="/?admin=1">Open the app</a>
         </div>

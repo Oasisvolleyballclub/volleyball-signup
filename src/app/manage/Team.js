@@ -24,6 +24,18 @@ export default function Team({ d, setD }) {
       {d.team.length ? <div className="mg-scroll"><div className="mg-org"><Branch list={tops} all={d.team} onPick={setEdit} /></div></div>
         : <p className="mg-dim">Start with the owner, then add each person and who they report to.</p>}
     </div>
+    {(() => {
+      // One list of people: everyone with an app login should also be in the team, so they can be picked everywhere
+      const inTeam = n => d.team.some(p => p.name.trim().toLowerCase() === n.trim().toLowerCase());
+      const kindOf = r => (r.includes('admin') || r.includes('growth') ? 'Administrator' : r.includes('ladies') || r.includes('kids') ? 'Coach' : 'Volunteer');
+      const ROLE = { admin: 'Admin', growth: 'Growth', host: 'Host', ladies: "Women's coach", kids: 'Kids coach', schools: 'School calls', volunteer: 'Volunteer' };
+      const logins = d.logins || [], missing = logins.filter(u => !inTeam(u.name));
+      return logins.length > 0 && <div className="mg-card"><h2>App logins <span>{missing.length ? `${missing.length} not in the team yet` : 'everyone is in the team'}</span></h2>
+        <div className="mg-scroll"><table className="mg-t"><tbody>{logins.map(u => <tr key={u.name}><th scope="row">{u.name}</th><td className="l">{u.roles.map(r => ROLE[r] || r).join(', ')}</td>
+          <td>{inTeam(u.name) ? <span className="mg-dim">In the team</span> : <button className="mg-link" onClick={() => setEdit({ name: u.name, kind: kindOf(u.roles), role: u.roles.map(r => ROLE[r] || r).join(', ') })}>Add to the team</button>}</td></tr>)}</tbody></table></div>
+        <p className="mg-dim" style={{ marginTop: 8 }}>The team list is the one list of people: coaches in the agenda, who holds club material and campaign owners are picked from it.</p>
+      </div>;
+    })()}
     <div className="mg-card"><h2>Benefits</h2><p className="mg-dim">To be designed.</p></div>
     {edit && <Edit title={edit.id ? 'Edit ' + edit.name : 'Add a person'} item={edit} onClose={() => setEdit(null)}
       fields={[['name', 'Name', 'text'], ['role', 'Role', 'text'], ['kind', 'Type', 'select', d.kinds], ['reportsTo', 'Reports to', 'select', [['', 'Nobody'], ...d.team.filter(p => p.id !== edit.id).map(p => [p.id, p.name])]], ['area', 'Looks after', 'text'], ['since', 'Since', 'date'], ['notes', 'Notes', 'area']]}

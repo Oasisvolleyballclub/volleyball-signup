@@ -1,5 +1,6 @@
 'use client';
-// Workflow: the club's connected accounts, club material, and marketing campaigns.
+// Workflow: the club's tools and accounts (one list of links, also shown on the app's home screen),
+// club material, and marketing campaigns with the social media accounts.
 import { useState } from 'react';
 import Icon from '../Icons';
 import { BRANDS } from './brands';
@@ -18,6 +19,8 @@ const SERVICES = [
   ['youtube', 'YouTube', 'Social media', 'Match videos and highlights for sponsors'],
   ['facebook', 'Facebook page', 'Social media', 'Parents’ groups, and needed for Instagram ads'],
   ['website', 'Website', 'Public pages and tools', 'oasisvolleyballclub.com', h => h.website || 'https://www.oasisvolleyballclub.com', 'globe'],
+  ['signup', 'Sign-up page', 'Public pages and tools', 'Where players sign up for games', h => h.signup || 'https://volleyball-signup.vercel.app', 'link'],
+  ['links', 'Links page', 'Public pages and tools', 'The link in the Instagram bio', () => 'https://www.oasisvolleyballclub.com/links', 'link'],
   ['google', 'Google Business Profile', 'Public pages and tools', 'Shows the club on Maps, with reviews'],
   ['canva', 'Canva', 'Public pages and tools', 'Posters and post designs', () => 'https://www.canva.com'],
   ['metricool', 'Metricool', 'Public pages and tools', 'Schedules posts and tracks results', () => 'https://app.metricool.com', 'chart'],
@@ -45,8 +48,8 @@ function Bubbles({ d, setD, groups }) {
 }
 
 export default function Workflow({ d, setD }) {
-  const on = SERVICES.filter(s => linkOf(d, s)).length;
-  return <><Head title="Workflow" sub={`${on} of ${SERVICES.length} club accounts linked`} /><Bubbles d={d} setD={setD} groups={['Office', 'Social media', 'Public pages and tools']} /></>;
+  const WORK = SERVICES.filter(s => s[2] !== 'Social media'), on = WORK.filter(s => linkOf(d, s)).length;
+  return <><Head title="Workflow" sub={`${on} of ${WORK.length} club tools linked. Social media accounts are on the Marketing page. These links also show on the app's home screen.`} /><Bubbles d={d} setD={setD} groups={['Office', 'Public pages and tools']} /></>;
 }
 
 const STATUS = ['Idea', 'Planned', 'Live', 'Done'];

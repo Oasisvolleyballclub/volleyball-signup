@@ -31,6 +31,7 @@ async function lists(s, me) {
     plan: strip(data.plan), changes: strip(data.changes), comps: strip(data.comps),
     links: Object.fromEntries(data.links.map(l => [l.id, l.url])), hub, today: isoToday(), me: me.name, admin: isAdmin(me), kinds: KINDS,
     admins: users.filter(u => u.active && rolesOf(u.role).some(r => r !== 'planner')).map(u => u.name),
+    logins: users.filter(u => u.active && rolesOf(u.role).some(r => r !== 'planner')).map(u => ({ name: u.name, roles: rolesOf(u.role) })),
   };
 }
 

@@ -93,6 +93,8 @@ export default function MoneyAdmin({ readOnly = false }) {
   return (
     <div>
       <style>{CSS}</style>
+      <a href="/manage#finances" style={{ display: 'block', margin: '0 0 12px', padding: '10px 14px', borderRadius: 12, background: '#eef0fb', color: '#0d1b5e', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>
+        Full finances (profit by month, payments per player, forecasts) are in Program management on your computer →</a>
       <div className="mn-sub">
         <button className={`mn-sb${sub === 'dash' ? ' on' : ''}`} onClick={() => setSub('dash')}>Overview</button>
         <button className={`mn-sb${sub === 'games' ? ' on' : ''}`} onClick={() => setSub('games')}>Games</button>
