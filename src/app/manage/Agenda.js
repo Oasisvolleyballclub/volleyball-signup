@@ -49,7 +49,6 @@ export default function Agenda({ d, setD, arg = [] }) {
       <input type="date" aria-label="Go to a date" value={day} onChange={e => e.target.value && go(e.target.value)} />
       <span className="mg-nav"><button aria-label="Previous week" onClick={() => go(addDays(from, -7))}>‹</button><button onClick={() => go(a.today)}>Today</button><button aria-label="Next week" onClick={() => go(addDays(from, 7))}>›</button></span>
     </Head>
-    <AgentStrip ids={['social-game-check', 'lapsed-players']} />
     {view !== 'comps' && <div className="ag-key">
       {[['social', 'Social games'], ['ladies', "Women's team"], ['asa', 'After-school'], ['academy', 'Youth club']].map(([k, l]) => <span key={k}><i className={'ag-' + k} />{l}</span>)}
       <button aria-pressed={goals} onClick={() => setGoals(!goals)}><i className="ag-goal" />KPI goals {goals ? 'shown' : 'hidden'}</button>
@@ -60,6 +59,7 @@ export default function Agenda({ d, setD, arg = [] }) {
       : view === 'coaches' ? <Coaches {...{ days, items: all.filter(x => !x.past), people, onOpen: setOpen, d }} /> : <Competitions {...{ d, post, go }} />}
     {open && <Details x={open} d={d} onClose={() => setOpen(null)} onEdit={e => { setOpen(null); setEdit(e); }} />}
     {edit && <PlanEdit edit={edit} d={d} post={post} onClose={() => setEdit(null)} />}
+    <AgentStrip ids={['social-game-check', 'lapsed-players']} />
   </>;
 }
 

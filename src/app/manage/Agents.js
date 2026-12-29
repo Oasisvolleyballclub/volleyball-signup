@@ -3,6 +3,7 @@
 // its last runs and its tasks, or to give it a new task.
 import { useEffect, useRef, useState } from 'react';
 import { AREA_COLORS, AREAS } from '@/lib/agents';
+import Icon from '../Icons';
 import { Head, State, useLoad, api } from './ui';
 
 const short = t => (t || '').slice(5).replace('-', '/');   // "2026-12-29 10:50" -> "12/29 10:50"
@@ -54,39 +55,31 @@ export default function Agents() {
   const [d, err, , reload] = useLoad('/api/agents');
   const [open, setOpen] = useState(null);
   if (!d) return <State err={err} />;
-  const last = id => d.runs.find(r => r.agent === id);
-  const openTasks = id => d.tasks.filter(t => t.agent === id && t.status === 'Open').length;
   return <>
     <Head title="Agents" sub={`${d.agents.length} agents. Tap one to see what it did or give it a task.`} />
-    <div className="mg-board">{AREAS.map(area => {
-      const list = d.agents.filter(a => a.area === area), [bd, bg, fg] = AREA_COLORS[area];
-      if (!list.length) return null;
-      return <section key={area} className="mg-col">
-        <h2><span className="ag-tag" style={{ background: bg, borderColor: bd, color: fg, fontSize: 'inherit' }}>{area}</span> <span>{list.length}</span></h2>
-        {list.map(a => { const r = last(a.id), n = openTasks(a.id);
-          return <button key={a.id} className="mg-job" style={{ borderLeft: `3px solid ${bd}` }} onClick={() => setOpen(a)}>
-            <b>{a.name}{n > 0 && <span className="mg-pill" style={{ marginLeft: 6, background: '#fdf0c4', color: '#6b4e00' }}>{n} task{n > 1 ? 's' : ''}</span>}</b>
-            <small>{a.when}</small>
-            <p>{r ? <><span className="mg-dim">{short(r.time)} · </span>{r.summary}</> : <span className="mg-dim">No runs recorded yet</span>}</p>
-          </button>; })}
-      </section>;
-    })}</div>
+    {AREAS.map(area => { const list = d.agents.filter(a => a.area === area);
+      return list.length > 0 && <div key={area} className="mg-card"><h2>{area}</h2><Bubbles list={list} d={d} onOpen={setOpen} /></div>; })}
     {open && <Agent a={open} d={d} reload={reload} onClose={() => setOpen(null)} />}
   </>;
 }
 
-// The agents that work in one section, at the top of that section's page. Tap one for the same details as on the Agents page.
+// Agents as round buttons, the same style as the links on Marketing and Club tools
+function Bubbles({ list, d, onOpen }) {
+  return <div className="mg-bubs">{list.map(a => {
+    const [bd] = AREA_COLORS[a.area] || AREA_COLORS.Admin, r = d.runs.find(x => x.agent === a.id), n = d.tasks.filter(t => t.agent === a.id && t.status === 'Open').length;
+    return <div key={a.id}><button onClick={() => onOpen(a)} title={r ? r.summary : ''}>
+      <span className="mg-bub" style={{ borderColor: bd, borderWidth: 2, color: bd, position: 'relative' }}><Icon n={a.icon || 'chat'} size={30} />{n > 0 && <i className="mg-badge" aria-label={`${n} open tasks`}>{n}</i>}</span>
+      <b>{a.name}</b><small>{a.when}</small><small>{r ? `Last run ${short(r.time)}` : 'No runs yet'}</small></button></div>;
+  })}</div>;
+}
+
+// The agents that work in one section, in the same round style as the links on Marketing and Club tools.
+// Tap one for the same details as on the Agents page.
 export function AgentStrip({ ids }) {
   const [d, , , reload] = useLoad('/api/agents');
   const [open, setOpen] = useState(null);
   if (!d) return null;
   const list = ids.map(id => d.agents.find(a => a.id === id)).filter(Boolean);
-  return <div className="mg-strip" aria-label="Agents for this page">
-    <span className="mg-dim">Agents here:</span>
-    {list.map(a => { const [bd, bg, fg] = AREA_COLORS[a.area] || AREA_COLORS.Admin, r = d.runs.find(x => x.agent === a.id), n = d.tasks.filter(t => t.agent === a.id && t.status === 'Open').length;
-      return <button key={a.id} className="mg-chipbtn" style={{ background: bg, borderColor: bd, color: fg }} onClick={() => setOpen(a)} title={r ? `${short(r.time)} · ${r.summary}` : 'No runs recorded yet'}>
-        <b>{a.name}</b>{n > 0 && <span> · {n} task{n > 1 ? 's' : ''}</span>}<small>{r ? short(r.time) : a.when}</small></button>; })}
-    <a className="mg-link" href="#agents">All agents</a>
-    {open && <Agent a={open} d={d} reload={reload} onClose={() => setOpen(null)} />}
-  </div>;
+  return <div className="mg-card"><h2>Agents for this page <a className="mg-link" href="#agents">All agents</a></h2><Bubbles list={list} d={d} onOpen={setOpen} />
+    {open && <Agent a={open} d={d} reload={reload} onClose={() => setOpen(null)} />}</div>;
 }

@@ -92,7 +92,6 @@ export function Board({ d }) {
   };
   return <>
     <Head title="Responsibilities board" sub="“Agreed” means the person took the task on. “Assigned” means they haven’t confirmed yet."><button className="mg-btn go" onClick={() => setAdd({})}>Add task</button></Head>
-    <AgentStrip ids={['daily-brief', 'todo-planner']} />
     {msg && <div className="mg-card neg" role="alert">{msg}</div>}
     <div className="mg-board">
       {people.map(p => {
@@ -103,5 +102,6 @@ export function Board({ d }) {
     {add && <Edit title={add.id ? 'Edit task' : 'Add a task'} item={add} onClose={() => setAdd(null)}
       fields={[['title', 'Task', 'text'], ['for', 'Assign to', 'select', ['Anyone', ...t.people]], ['area', 'Area', 'select', t.areas], ['details', 'Details', 'area']]}
       onSave={v => save({ ...add, ...v }, v.for)} onDelete={add.id && (() => act({ action: 'delete', id: add.id }))} />}
+    <AgentStrip ids={['daily-brief', 'todo-planner']} />
   </>;
 }

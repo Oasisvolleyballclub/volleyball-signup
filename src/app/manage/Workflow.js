@@ -61,12 +61,12 @@ export function Marketing({ d, setD }) {
   const post = b => api('/api/manage', { list: 'campaigns', ...b }).then(setD);
   return <>
     <Head title="Marketing" sub="Campaigns, social media accounts and marketing tools"><button className="mg-btn go" onClick={() => setEdit({})}>Add campaign</button></Head>
-    <AgentStrip ids={['social-media-plan', 'game-announcement', 'group-photo-story']} />
     <div className="mg-board four">{STATUS.map(st => {
       const list = d.campaigns.filter(c => c.status === st).sort((a, b) => (a.start || '9').localeCompare(b.start || '9'));
       return <section key={st} className="mg-col"><h2>{st} <span>{list.length}</span></h2>{list.map(c => <button key={c.id} className="mg-job" onClick={() => setEdit(c)}><b>{c.title}</b><small>{[c.start && fmt(c.start, { day: 'numeric', month: 'short' }) + (c.end ? ' to ' + fmt(c.end, { day: 'numeric', month: 'short' }) : ''), c.channels].filter(Boolean).join(', ')}</small>{c.goal && <p>{c.goal}</p>}{c.owner && <small>{c.owner}</small>}</button>)}{!list.length && <p className="mg-dim">None</p>}</section>;
     })}</div>
     <Bubbles d={d} setD={setD} groups={['Social media', 'Marketing tools']} />
+    <AgentStrip ids={['social-media-plan', 'game-announcement', 'group-photo-story']} />
     {edit && <Edit title={edit.id ? 'Edit campaign' : 'Add a campaign'} item={edit} onClose={() => setEdit(null)}
       fields={[['title', 'Campaign', 'text'], ['channels', 'Channels', 'text'], ['status', 'Status', 'select', STATUS], ['start', 'Start', 'date'], ['end', 'End', 'date'], ['owner', 'Who', 'text', d.team.map(p => p.name)], ['goal', 'Goal', 'text'], ['link', 'Link to the design or brief', 'url']]}
       onSave={item => post({ action: 'save', id: edit.id, item })} onDelete={edit.id && (() => post({ action: 'delete', id: edit.id }))} />}
