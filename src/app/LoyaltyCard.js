@@ -1,7 +1,7 @@
 'use client';
 // Stamp card on the sign-up form: 9 paid games, the 10th is free.
-export default function LoyaltyCard({ card, useFree, setUseFree }) {
-  const { stamps = 0, perFree = 9, available = 0, start } = card;
+export default function LoyaltyCard({ card, useFree, setUseFree, usePackGame, setUsePackGame, gamesOnly }) {
+  const { stamps = 0, perFree = 9, available = 0, start, pack } = card;
   const started = new Date().toISOString().slice(0, 10) >= start;
   const dots = Array.from({ length: perFree + 1 }, (_, i) => i);
   return (
@@ -29,6 +29,16 @@ export default function LoyaltyCard({ card, useFree, setUseFree }) {
           : available > 0 ? 'You earned a free game!'
           : `${stamps} of ${perFree} stamps. ${perFree - stamps} more paid game${perFree - stamps === 1 ? '' : 's'} until a free one.`}
       </div>
+      {pack && (
+        <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,.15)', fontSize: 14 }}>
+          <b>Game pack:</b> {pack.left} game{pack.left === 1 ? '' : 's'} left, until {new Date(pack.until + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+          {gamesOnly && !(available > 0 && useFree) && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontWeight: 700, cursor: 'pointer' }}>
+              <input type="checkbox" checked={usePackGame} onChange={e => setUsePackGame(e.target.checked)} style={{ width: 18, height: 18 }} />
+              Pay for this game from my pack
+            </label>)}
+        </div>
+      )}
       {available > 0 && (
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
           <input type="checkbox" checked={useFree} onChange={e => setUseFree(e.target.checked)} style={{ width: 18, height: 18 }} />

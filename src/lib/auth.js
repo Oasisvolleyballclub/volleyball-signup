@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { SHEET, rng, ensureTabs } from './sheets';
 
 export const ROLES = {
-  admin:  { label: 'Admin', tabs: ['dash', 'todo', 'setup', 'night', 'teams', 'players', 'history', 'ladies', 'kids', 'money', 'schools', 'team'] },
+  admin:  { label: 'Admin', tabs: ['dash', 'todo', 'setup', 'night', 'teams', 'players', 'packs', 'history', 'ladies', 'kids', 'money', 'schools', 'team'] },
   host:   { label: 'Host',  tabs: ['todo', 'setup', 'night', 'teams', 'players'] },
   ladies: { label: 'Ladies team coach', tabs: ['todo', 'ladies'] },
   kids:   { label: 'Kids coach', tabs: ['todo', 'kids'] },
