@@ -30,8 +30,8 @@ const KEYS = Object.keys(KTABS);
 export const DEFAULT_GROUPS = [
   { id: 'bisad-y13', name: 'BISAD Year 1–3', school: 'BISAD', days: 'Tue,Fri', time: 'After school', years: 'Year 1–3', coach: '', active: 'Y', notes: 'ECA via ISM', type: 'ECA', coachCost: '300', hallCost: '0' },
   { id: 'bisad-y46', name: 'BISAD Year 4–6', school: 'BISAD', days: 'Thu', time: 'After school', years: 'Year 4–6', coach: '', active: 'Y', notes: 'ECA via ISM', type: 'ECA', coachCost: '300', hallCost: '0' },
-  { id: 'bisad-u15', name: 'BISAD U15', school: 'BISAD', days: 'Tue,Thu', time: '5:00–6:30 pm', years: 'Year 7–9', coach: '', active: 'Y', notes: 'Youth club', type: 'Club', coachCost: '375', hallCost: '187.5' },
-  { id: 'bisad-u18', name: 'BISAD U18', school: 'BISAD', days: 'Tue,Thu', time: '6:30–8:00 pm', years: 'Year 10–13', coach: '', active: 'Y', notes: 'Youth club', type: 'Club', coachCost: '375', hallCost: '187.5' },
+  { id: 'bisad-u15', name: 'BISAD U15', school: 'BISAD', days: 'Tue,Thu', time: '5:00–6:20 pm', years: 'Year 7–9', coach: '', active: 'Y', notes: 'Youth club', type: 'Club', coachCost: '375', hallCost: '187.5' },
+  { id: 'bisad-u18', name: 'BISAD U18', school: 'BISAD', days: 'Tue,Thu', time: '6:25–7:45 pm', years: 'Year 10–13', coach: '', active: 'Y', notes: 'Youth club', type: 'Club', coachCost: '375', hallCost: '187.5' },
 ];
 export const DEFAULT_TERMS = [
   { id: 't2-2627', name: 'Term 2 2026–27', start: '2027-01-05', end: '2027-04-02', sessionsTwice: '24', sessionsOnce: '12', rateTwice: '75', rateOnce: '100' },

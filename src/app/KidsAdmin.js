@@ -226,7 +226,7 @@ export default function KidsAdmin({ role }) {
         </div>
         <div className="row2">
           <div className="fl"><label>Days</label><input className="inp" value={f.days} onChange={e => set('days', e.target.value)} placeholder="Mon,Wed" /></div>
-          <div className="fl"><label>Time</label><input className="inp" value={f.time} onChange={e => set('time', e.target.value)} placeholder="5:00–6:30 pm" /></div>
+          <div className="fl"><label>Time</label><input className="inp" value={f.time} onChange={e => set('time', e.target.value)} placeholder="5:00–6:20 pm" /></div>
         </div>
         <div className="fl"><label>Coach</label><input className="inp" value={f.coach} onChange={e => set('coach', e.target.value)} /></div>
         <div className="fl"><label>How parents pay</label>
@@ -327,7 +327,7 @@ export default function KidsAdmin({ role }) {
     const list = all.filter(view[2]);
     const groupOf = x => x.group || (Number(x.age) ? (Number(x.age) < 15 ? 'U15' : 'U18') : 'U18');
     // One short message for a new family (WhatsApp button and Copy)
-    const TIMES = { U15: '5:00–6:30 pm', U18: '6:30–8:00 pm' };
+    const TIMES = { U15: '5:00–6:20 pm', U18: '6:25–7:45 pm' };
     const msg = x => { const kid = first(x.child) || 'your child';
       return `Hi ${first(x.parentName) || 'there'}! Thank you for your interest in Oasis Volleyball for ${kid} 🏐 Our ${x.group || 'youth'} group trains on Tuesdays and Thursdays at BISAD${TIMES[x.group] ? `, ${TIMES[x.group]}` : ''}, starting 5 January. The first session is free. Would ${kid} like to come and try it? Just reply here and I will save a spot.`; };
     return (
