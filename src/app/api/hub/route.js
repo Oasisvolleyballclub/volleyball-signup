@@ -10,9 +10,21 @@ async function readConfig(s) {
   const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B500' });
   return r.data.values || [];
 }
+// One list of links: the "Club Links" tab, edited on the Workflow page in program management.
+// Older links saved here in Config are only a fallback.
+const FROM_WORKFLOW = { media: 'photos', files: 'drive', website: 'website', instagram: 'instagram', signup: 'signup' };
 async function getLinks(s) {
   const row = (await readConfig(s)).find(r => r[0] === 'links');
-  try { return row?.[1] ? JSON.parse(row[1]) : {}; } catch { return {}; }
+  let old = {};
+  try { old = row?.[1] ? JSON.parse(row[1]) : {}; } catch {}
+  let club = {};
+  try {
+    const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: "'Club Links'!A2:B" });
+    club = Object.fromEntries((r.data.values || []).filter(x => x[0] && x[1]).map(x => [x[0], x[1]]));
+  } catch {}
+  const links = {};
+  for (const k of KEYS) { const v = club[FROM_WORKFLOW[k]] || old[k]; if (v) links[k] = v; }
+  return links;
 }
 
 export async function GET(req) {

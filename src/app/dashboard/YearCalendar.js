@@ -3,16 +3,18 @@
 import { useEffect, useMemo, useState } from 'react';
 
 export const CAL_COLORS = {
-  Ladies: '#f472b6',     // pink: women's team training
+  Ladies: '#d6408f',     // pink: women's training (club colour code, src/lib/colors.js)
   Tournament: '#db2777', // deep pink: women's team tournaments
   Social: '#2f9e5f',     // money green: social games
   ASA: '#12cdbd',        // turquoise: after-school activities (ECAs)
   Academy: '#0d1b5e',    // deep blue: teen academy (youth club)
+  Goal: '#dfbd52',       // gold: KPI goals, not secured yet
+  Competition: '#f6bfd7', // light pink: women's competitions found or entered
   Holiday: '#c7c7cc',
   Other: '#8e8e93',
 };
-const LABELS = { Ladies: "Women's training", Tournament: 'Tournaments', Social: 'Social games', ASA: 'ASA (ECAs)', Academy: 'Teen academy', Holiday: 'Breaks', Other: 'Other' };
-const STRIPES = ['Ladies', 'Social', 'ASA', 'Academy', 'Other'];
+const LABELS = { Ladies: "Women's training", Tournament: 'Tournaments', Social: 'Social games', ASA: 'ASA (ECAs)', Academy: 'Teen academy', Goal: 'KPI goals', Competition: 'Competitions', Holiday: 'Breaks', Other: 'Other' };
+const STRIPES = ['Competition', 'Ladies', 'Social', 'ASA', 'Academy', 'Goal', 'Other'];
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const pad = n => String(n).padStart(2, '0');
 const isoOf = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
@@ -64,7 +66,7 @@ const CSS = `
 }
 `;
 
-export default function YearCalendar() {
+export default function YearCalendar({ linked }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [hide, setHide] = useState({});
@@ -153,7 +155,7 @@ export default function YearCalendar() {
               const cls = ['cal-d', i % 7 >= 5 && 'we', hol && 'hol', tour && 'tour', iso === today && 'today', iso < today && 'past'].filter(Boolean).join(' ');
               const tip = [nice(iso), ...list.map(x => `• ${x.title}${x.planned ? ' (planned)' : ''}`)].join('\n');
               return (
-                <div key={iso} className={cls} title={tip}>
+                <div key={iso} className={cls} title={tip} {...(linked ? { role: 'link', tabIndex: 0, style: { cursor: 'pointer' }, 'aria-label': 'Week of ' + nice(iso), onClick: () => { window.location.hash = '#week/' + iso; }, onKeyDown: e => { if (e.key === 'Enter') window.location.hash = '#week/' + iso; } } : {})}>
                   <div className="n">{dn}</div>
                   {label && <div className="lab" style={{ color: label.type === 'Tournament' ? '#9d174d' : '#6e6e73' }}>{label.title}</div>}
                   <div className="st">
@@ -186,7 +188,7 @@ export default function YearCalendar() {
             </span>
           ))}
         </div>}
-        <div className="cal-note noprint">Games, training and kids sessions come from the app by themselves. Faded bars are planned days that haven't happened yet. Hover a day to see what's on.</div>
+        <div className="cal-note noprint">Games, training and kids sessions come from the app by themselves. Faded bars are planned days that haven't happened yet. Hover a day to see what's on{linked ? ', or press it to open that week' : ''}.</div>
       </>}
     </div>
   );

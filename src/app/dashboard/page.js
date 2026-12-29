@@ -53,12 +53,16 @@ tr.tot td{font-weight:800;border-top:1.5px solid #d1d1d6}
 .funnel div{display:flex;align-items:center;gap:10px;font-size:14px}
 .funnel b{width:46px;text-align:right;font-variant-numeric:tabular-nums}
 .funnel span.t{height:22px;border-radius:6px;background:#3d5afe}
+.dd-go{color:inherit;text-decoration:none}a.dd-go:hover,a.c:hover .k:first-child{text-decoration:underline}a.c{color:inherit;text-decoration:none}a.hero{color:#fff}.dd a:focus-visible,.cal-d:focus-visible{outline:3px solid ${AQUA};outline-offset:2px}
 .links{display:flex;gap:10px;flex-wrap:wrap}
 .links a{background:#f6f7fb;border-radius:12px;padding:12px 16px;text-decoration:none;color:${NAVY};font-weight:600;font-size:14px}
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.s3,.s4,.s5,.s6,.s7,.s8{grid-column:span 12}}
 `;
 
-export default function BigDashboard() {
+// linked: inside the program management area, where each card opens its page
+export default function BigDashboard({ linked }) {
+  // The big-screen dashboard now lives in program management (2027 KPIs). Old links still work.
+  useEffect(() => { if (!linked) window.location.replace('/manage'); }, [linked]);
   const [d, setD] = useState({});
   const [err, setErr] = useState('');
   const [me, setMe] = useState(undefined);
@@ -119,7 +123,6 @@ export default function BigDashboard() {
           <div className="sub">{s ? new Date(s.t + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : ''} · updates every 2 minutes</div>
         </div>
         <div className="dd-btns">
-          <a className="dd-btn" href="/agents">Agents</a>
           <a className="dd-btn" href="/api/export" download>Export all data</a>
           <a className="dd-btn dark" href="/?admin=1">Open the app</a>
         </div>
@@ -128,33 +131,33 @@ export default function BigDashboard() {
 
       <div className="dd-grid">
         {s && <div className="kpis">
-          <div className="c hero">
+          <Tile className="c hero" to={linked && 'finances/pnl'}>
             <div className="k">Profit this month</div>
             <div className="v">{signed(s.month.net)} AED</div>
             <div className="bar"><i style={{ width: `${Math.max(0, Math.min(100, s.month.net / GOAL * 100))}%` }} /></div>
             <div className="k" style={{ marginTop: 8 }}>Goal {aed(GOAL)} · {Math.max(0, Math.round(s.month.net / GOAL * 100))}% · {s.daysLeft} days left</div>
-          </div>
-          <Kpi k="Money in this month" v={aed(s.month.moneyIn)} sub={`Costs ${aed(s.month.moneyOut)}`} />
-          <Kpi k="Season profit so far" v={signed(s.season.net)} color={s.season.net < 0 ? RED : GREEN} sub={`Since ${mon(SEASON_START.slice(0, 7))} ${SEASON_START.slice(0, 4)}`} />
-          <Kpi k="Owed to the club" v={aed(s.owed)} color={s.owed > 0 ? '#c2410c' : undefined} sub={`Kids ${aed(s.season.owedKids)} · Women ${aed(s.season.owedTraining)} · Social ${aed(s.season.unpaidSocial)}`} />
-          <Kpi k="Families waiting" v={isAdmin ? families.length : '–'} color={families.length ? '#c2410c' : undefined} sub="Youth interest, no reply yet" />
+          </Tile>
+          <Kpi to={linked && 'finances/pnl'} k="Money in this month" v={aed(s.month.moneyIn)} sub={`Costs ${aed(s.month.moneyOut)}`} />
+          <Kpi to={linked && 'finances/pnl'} k="Season profit so far" v={signed(s.season.net)} color={s.season.net < 0 ? RED : GREEN} sub={`Since ${mon(SEASON_START.slice(0, 7))} ${SEASON_START.slice(0, 4)}`} />
+          <Kpi to={linked && 'finances/players/owed'} k="Owed to the club" v={aed(s.owed)} color={s.owed > 0 ? '#c2410c' : undefined} sub={`Kids ${aed(s.season.owedKids)} · Women ${aed(s.season.owedTraining)} · Social ${aed(s.season.unpaidSocial)}`} />
+          <Kpi to={linked && 'board'} k="Families waiting" v={isAdmin ? families.length : '–'} color={families.length ? '#c2410c' : undefined} sub="Youth interest, no reply yet" />
         </div>}
 
-        <YearCalendar />
+        <YearCalendar linked={linked} />
 
         {s && <div className="c s7">
-          <h2>Profit by month <span>AED · season to date</span></h2>
+          <h2>{linked ? <a className="dd-go" href="#finances/pnl">Profit by month</a> : 'Profit by month'} <span>AED · season to date</span></h2>
           <MonthChart months={s.season.months.filter(r => r.month <= s.t.slice(0, 7))} />
         </div>}
 
         {s && <div className="c s5">
-          <h2>Where the money comes from <span>season to date, AED</span></h2>
+          <h2>{linked ? <a className="dd-go" href="#finances/pnl">Where the money comes from</a> : 'Where the money comes from'} <span>season to date, AED</span></h2>
           <table>
             <thead><tr><th>Area</th><th>In</th><th>Out</th><th>Profit</th></tr></thead>
             <tbody>
-              <Area n="Social games" a={s.season.social} />
-              <Area n="Women's team" a={s.season.train} />
-              <Area n="Kids & youth" a={s.season.kids} />
+              <Area to={linked && 'finances/games'} n="Social games" a={s.season.social} />
+              <Area to={linked && 'finances/training'} n="Women's team" a={s.season.train} />
+              <Area to={linked && 'finances/training'} n="Kids & youth" a={s.season.kids} />
               <tr><td>Other costs</td><td>–</td><td>{aed(s.season.other.out)}</td><td style={{ color: RED }}>{signed(-s.season.other.out)}</td></tr>
               <tr className="tot"><td>Total</td><td>{aed(s.season.moneyIn)}</td><td>{aed(s.season.moneyOut)}</td><td style={{ color: s.season.net < 0 ? RED : GREEN }}>{signed(s.season.net)}</td></tr>
             </tbody>
@@ -170,12 +173,12 @@ export default function BigDashboard() {
         </div>}
 
         <div className="c s4">
-          <h2>Next social games <span>sign-ups</span></h2>
+          <h2>{linked ? <a className="dd-go" href="#week">Next social games</a> : 'Next social games'} <span>sign-ups</span></h2>
           {upcoming.length === 0 && <div className="empty">No games open in the app yet.</div>}
           {upcoming.map(g => (
             <div key={g.date + g.title} className="row">
               <div className="main">
-                <div><b>{day(g.date)}</b> · {g.location || g.title}</div>
+                <div><b>{linked ? <a className="dd-go" href={'#week/' + g.date}>{day(g.date)}</a> : day(g.date)}</b> · {g.location || g.title}</div>
                 <div className="fill"><i style={{ width: `${g.max ? Math.min(100, g.confirmed / g.max * 100) : 0}%` }} /></div>
                 <div className="m">{g.confirmed}{g.max ? ` of ${g.max}` : ''} signed up{g.waitlist ? ` · ${g.waitlist} waitlist` : ''}{g.unpaid ? ` · ${g.unpaid} not paid` : ''}</div>
               </div>
@@ -184,7 +187,7 @@ export default function BigDashboard() {
         </div>
 
         <div className="c s4">
-          <h2>This week's to-do <span>{jobs.filter(j => j.status === 'Done').length} of {jobs.length} done</span></h2>
+          <h2>{linked ? <a className="dd-go" href="#board">This week's to-do</a> : "This week's to-do"} <span>{jobs.filter(j => j.status === 'Done').length} of {jobs.length} done</span></h2>
           {jobs.length === 0 && <div className="empty">No jobs yet.</div>}
           {[...jobs].sort((a, b) => ['', 'Taken', 'Done'].indexOf(a.status) - ['', 'Taken', 'Done'].indexOf(b.status)).slice(0, 8).map(j => (
             <div key={j.id} className="row">
@@ -220,7 +223,7 @@ export default function BigDashboard() {
         </div>}
 
         <div className={`c ${isAdmin ? 's6' : 's12'}`}>
-          <h2>Storage and links</h2>
+          <h2>{linked ? <a className="dd-go" href="#workflow">Storage and links</a> : 'Storage and links'}</h2>
           <div className="links">
             {[['media', 'Photos & videos'], ['files', 'Files & documents'], ['signup', 'Sign-up page'], ['website', 'Website'], ['instagram', 'Instagram']]
               .filter(([k]) => links[k]).map(([k, l]) => <a key={k} href={links[k]} target="_blank" rel="noreferrer">{l}</a>)}
@@ -233,11 +236,12 @@ export default function BigDashboard() {
 }
 
 function Shell({ children }) { return <div className="dd"><style>{CSS}</style>{children}</div>; }
-function Kpi({ k, v, sub, color }) {
-  return <div className="c"><div className="k">{k}</div><div className="v" style={{ color }}>{v}</div>{sub && <div className="k" style={{ marginTop: 6, fontSize: 12 }}>{sub}</div>}</div>;
+const Tile = ({ to, className = 'c', children }) => (to ? <a className={className} href={'#' + to}>{children}</a> : <div className={className}>{children}</div>);
+function Kpi({ k, v, sub, color, to }) {
+  return <Tile to={to}><div className="k">{k}</div><div className="v" style={{ color }}>{v}</div>{sub && <div className="k" style={{ marginTop: 6, fontSize: 12 }}>{sub}</div>}</Tile>;
 }
-function Area({ n, a }) {
-  return <tr><td>{n}</td><td>{aed(a.in)}</td><td>{aed(a.out)}</td><td style={{ color: a.net < 0 ? RED : GREEN }}>{signed(a.net)}</td></tr>;
+function Area({ n, a, to }) {
+  return <tr><td>{to ? <a className="dd-go" href={'#' + to}>{n}</a> : n}</td><td>{aed(a.in)}</td><td>{aed(a.out)}</td><td style={{ color: a.net < 0 ? RED : GREEN }}>{signed(a.net)}</td></tr>;
 }
 
 // Profit by month: bars around zero, with money in and out underneath.

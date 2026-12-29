@@ -14,22 +14,23 @@ import Icon from './Icons';
 import { buildTeams, friendPairs } from '@/lib/teams';
 
 const LOGO = '/logo.png';
+// Colours follow the club colour code in src/lib/colors.js (social green, women pink, kids turquoise, money gold, schools blue, admin grey)
 // Admin areas: big buttons on Home and in the bottom bar. Social games has its own page of sections.
 const SOCIAL = [
-  {key:'night',   label:'Tonight',          icon:'tonight',  color:'#0a9e91', sub:'Payments, attendance, ratings'},
-  {key:'setup',   label:'Sessions',         icon:'sessions', color:'#0d1b5e', sub:'Publish and edit games'},
-  {key:'teams',   label:'Teams',            icon:'users',    color:'#5b3cc4', sub:'Balance and share teams'},
-  {key:'players', label:'Players & levels', icon:'star',     color:'#b86e00', sub:'Ratings, attack, receive, setters'},
-  {key:'sstats',  label:'Game stats',       icon:'chart',    color:'#d4537e', sub:'Take stats, see every player\'s numbers'},
-  {key:'history', label:'History',          icon:'history',  color:'#636366', sub:'Past games and no-shows'},
+  {key:'night',   label:'Tonight',          icon:'tonight',  color:'#2f9e5f', sub:'Payments, attendance, ratings'},
+  {key:'setup',   label:'Sessions',         icon:'sessions', color:'#2f9e5f', sub:'Publish and edit games'},
+  {key:'teams',   label:'Teams',            icon:'users',    color:'#2f9e5f', sub:'Balance and share teams'},
+  {key:'players', label:'Players & levels', icon:'star',     color:'#2f9e5f', sub:'Ratings, attack, receive, setters'},
+  {key:'sstats',  label:'Game stats',       icon:'chart',    color:'#2f9e5f', sub:'Take stats, see every player\'s numbers'},
+  {key:'history', label:'History',          icon:'history',  color:'#2f9e5f', sub:'Past games and no-shows'},
 ];
 const SOCIAL_KEYS = SOCIAL.map(x=>x.key);
 const AREAS = [
-  {key:'todo',   label:'To do',        short:'To do',  icon:'check',  color:'#12a89b', sub:'This week\'s jobs. Pick one and tick it off'},
-  {key:'social', label:'Social games', short:'Social', icon:'ball',   color:'#0d1b5e', sub:'Tonight, sessions, teams, players'},
-  {key:'ladies', label:'Ladies',       short:'Ladies', icon:'users',  color:'#d4537e', sub:'Attendance and packages'},
-  {key:'kids',   label:'Kids',         short:'Kids',   icon:'youth',  color:'#0a9e91', sub:'BISAD groups, attendance, parents'},
-  {key:'money',  label:'Money',        short:'Money',  icon:'wallet', color:'#1f9d55', sub:'Income, costs and profit'},
+  {key:'todo',   label:'To do',        short:'To do',  icon:'check',  color:'#8e8e93', sub:'This week\'s jobs. Pick one and tick it off'},
+  {key:'social', label:'Social games', short:'Social', icon:'ball',   color:'#2f9e5f', sub:'Tonight, sessions, teams, players'},
+  {key:'ladies', label:'Ladies',       short:'Ladies', icon:'users',  color:'#d6408f', sub:'Attendance and packages'},
+  {key:'kids',   label:'Kids',         short:'Kids',   icon:'youth',  color:'#12cdbd', sub:'BISAD groups, attendance, parents'},
+  {key:'money',  label:'Money',        short:'Money',  icon:'wallet', color:'#c9a227', sub:'Income, costs and profit'},
   {key:'schools',label:'Schools',      short:'Schools',icon:'phone',  color:'#3d5afe', sub:'Calling list for school outreach'},
 ];
 const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', sstats:'Game stats', ladies:'Ladies training', kids:'Kids', money:'Money', schools:'School calls', todo:'To do', team:'Logins'};

@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import { tabColour } from './colors';
 
 export const SHEET = process.env.SPREADSHEET_ID;
 
@@ -14,6 +15,16 @@ export function getSheets() {
 }
 
 export const rng = (title, a1) => `'${title}'!${a1}`;
+// "#2f9e5f" -> { red, green, blue } between 0 and 1, for Sheets colours
+export const rgb = hex => { const n = parseInt(hex.slice(1), 16); return { red: (n >> 16 & 255) / 255, green: (n >> 8 & 255) / 255, blue: (n & 255) / 255 }; };
+
+// Colour every tab of the sheet by area (club colour code), so the database matches the app
+export async function colourTabs(s) {
+  const meta = await s.spreadsheets.get({ spreadsheetId: SHEET, fields: 'sheets.properties(sheetId,title)' });
+  const requests = meta.data.sheets.map(x => ({ updateSheetProperties: { properties: { sheetId: x.properties.sheetId, tabColorStyle: { rgbColor: rgb(tabColour(x.properties.title)) } }, fields: 'tabColorStyle' } }));
+  if (requests.length) await s.spreadsheets.batchUpdate({ spreadsheetId: SHEET, requestBody: { requests } });
+  return requests.length;
+}
 
 let titleCache = { at: 0, titles: null };
 
@@ -32,7 +43,7 @@ export async function ensureTabs(s, tabs) {
   if (!missing.length) return have;
   await s.spreadsheets.batchUpdate({
     spreadsheetId: SHEET,
-    requestBody: { requests: missing.map(t => ({ addSheet: { properties: { title: t.title, gridProperties: { frozenRowCount: 1 } } } })) },
+    requestBody: { requests: missing.map(t => ({ addSheet: { properties: { title: t.title, gridProperties: { frozenRowCount: 1 }, tabColorStyle: { rgbColor: rgb(tabColour(t.title)) } } } })) },
   });
   await s.spreadsheets.values.batchUpdate({
     spreadsheetId: SHEET,

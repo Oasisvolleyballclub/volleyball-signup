@@ -460,7 +460,7 @@ export default function KidsAdmin({ role }) {
             return (
               <button key={x.id} className="kd-group" onClick={() => { setGid(x.id); setSub('att'); setPid(null); setDate(defaultDay(x, data.today)); window.scrollTo(0, 0); }}
                 style={x.active === 'N' ? { opacity: .5 } : null}>
-                <span className="kd-gico" style={{ background: GROUP_COLORS[i % GROUP_COLORS.length] }}>{short}</span>
+                <span className="kd-gico" style={{ background: x.type === 'ECA' ? '#12cdbd' : x.type === 'Club' ? '#0d1b5e' : GROUP_COLORS[i % GROUP_COLORS.length] }}>{short}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span className="kd-gname" style={{ display: 'block' }}>{x.name}</span>
                   <span className="kd-gsub" style={{ display: 'block' }}>{[x.years, daysLabel(x), x.time].filter(Boolean).join(' · ')}</span>

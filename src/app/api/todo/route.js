@@ -60,6 +60,12 @@ export async function POST(req) {
     } else if (b.action === 'undo') {
       if (!mine && !planner(me)) return NextResponse.json({ error: 'Only the person who did it can undo' }, { status: 403 });
       await writeJob(s, { ...x, status: 'Taken', done: '' });
+    } else if (b.action === 'skip') {
+      // A weekly job that doesn't apply this week: it disappears and comes back next Monday
+      if (!planner(me)) return NextResponse.json({ error: 'Only Keri and the growth coordinator can skip a week' }, { status: 403 });
+      if (!x.weekly) return NextResponse.json({ error: 'Only weekly jobs can skip a week. Remove this one instead.' }, { status: 400 });
+      await writeJob(s, { ...x, status: 'Skipped', by: me.name, done: isoToday() });
+      await logActivity(s, me, 'To do', `Skipped this week: ${x.title}`);
     } else if (b.action === 'save' || b.action === 'delete') {
       if (!planner(me)) return NextResponse.json({ error: 'Only Keri and the growth coordinator can change the list' }, { status: 403 });
       if (b.action === 'delete') {
