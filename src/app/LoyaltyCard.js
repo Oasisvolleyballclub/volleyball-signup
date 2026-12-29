@@ -1,16 +1,16 @@
 'use client';
-// Stamp card on the sign-up form: 9 paid games, the 10th is free.
+// Stamp card on the sign-up form: 15 paid games, the 16th is free.
 export default function LoyaltyCard({ card, useFree, setUseFree, usePackGame, setUsePackGame, gamesOnly }) {
-  const { stamps = 0, perFree = 9, available = 0, start, pack } = card;
+  const { stamps = 0, perFree = 15, available = 0, start, pack } = card;
   const started = new Date().toISOString().slice(0, 10) >= start;
   const dots = Array.from({ length: perFree + 1 }, (_, i) => i);
   return (
     <div style={{ background: '#0d1b5e', color: '#fff', borderRadius: 14, padding: '14px 16px', marginBottom: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
         <div style={{ fontWeight: 800, fontSize: 15 }}>Your loyalty card</div>
-        <div style={{ fontSize: 13, color: '#9fe9e2' }}>Every 10th game free</div>
+        <div style={{ fontSize: 13, color: '#9fe9e2' }}>Every 16th game free</div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${perFree + 1}, 1fr)`, gap: 5 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(perFree + 1, 8)}, 1fr)`, gap: 5 }}>
         {dots.map(i => {
           const last = i === perFree, on = available > 0 || i < stamps;
           return (

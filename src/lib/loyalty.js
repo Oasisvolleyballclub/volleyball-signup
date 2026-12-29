@@ -1,10 +1,10 @@
-// Social games loyalty card: every 10th game is free.
+// Social games loyalty card: every 16th game is free (15 paid games earn 1 free).
 // A stamp = a paid social game played from LOYALTY_START (amount > 0, paid Yes/Cash,
 // not a no-show, not waitlist, not as host, date before today).
 // A free game used = a sign-up from LOYALTY_START with amount 0, paid Yes, not as host
 // (future sign-ups count too, so a free game can't be claimed twice).
 export const LOYALTY_START = '2027-01-01';
-export const PER_FREE = 9; // 9 paid games earn 1 free game (the 10th)
+export const PER_FREE = 15; // 15 paid games earn 1 free game (the 16th)
 
 const MON = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,sept:8,oct:9,nov:10,dec:11 };
 export function normDate(v) {
