@@ -5,6 +5,7 @@ import { useState } from 'react';
 import Icon from '../Icons';
 import { BRANDS } from './brands';
 import { Head, Edit, api, aed, fmt } from './ui';
+import { AgentStrip } from './Agents';
 
 // id, name, group, what it's for, default link
 const SERVICES = [
@@ -22,8 +23,8 @@ const SERVICES = [
   ['signup', 'Sign-up page', 'Public pages and tools', 'Where players sign up for games', h => h.signup || 'https://volleyball-signup.vercel.app', 'link'],
   ['links', 'Links page', 'Public pages and tools', 'The link in the Instagram bio', () => 'https://www.oasisvolleyballclub.com/links', 'link'],
   ['google', 'Google Business Profile', 'Public pages and tools', 'Shows the club on Maps, with reviews'],
-  ['canva', 'Canva', 'Public pages and tools', 'Posters and post designs', () => 'https://www.canva.com'],
-  ['metricool', 'Metricool', 'Public pages and tools', 'Schedules posts and tracks results', () => 'https://app.metricool.com', 'chart'],
+  ['canva', 'Canva', 'Marketing tools', 'Posters and post designs', () => 'https://www.canva.com'],
+  ['metricool', 'Metricool', 'Marketing tools', 'Schedules posts and tracks results', () => 'https://app.metricool.com', 'chart'],
 ];
 const linkOf = (d, s) => d.links[s[0]] || s[4]?.(d.hub) || '';
 function Logo({ s }) {
@@ -47,9 +48,11 @@ function Bubbles({ d, setD, groups }) {
   </>;
 }
 
-export default function Workflow({ d, setD }) {
-  const WORK = SERVICES.filter(s => s[2] !== 'Social media'), on = WORK.filter(s => linkOf(d, s)).length;
-  return <><Head title="Workflow" sub={`${on} of ${WORK.length} club tools linked. Social media accounts are on the Marketing page. These links also show on the app's home screen.`} /><Bubbles d={d} setD={setD} groups={['Office', 'Public pages and tools']} /></>;
+// Club tools & material: the office links and public pages (the one list of links, also shown on the app's home screen),
+// then the club's equipment. Marketing tools and social accounts are on the Marketing page.
+export default function Workflow({ d, setD, arg }) {
+  const GROUPS = ['Office', 'Public pages and tools'], WORK = SERVICES.filter(s => GROUPS.includes(s[2])), on = WORK.filter(s => linkOf(d, s)).length;
+  return <><Head title="Club tools & material" sub={`${on} of ${WORK.length} tools linked. These links also show on the app's home screen.`} /><Bubbles d={d} setD={setD} groups={GROUPS} /><Material d={d} setD={setD} arg={arg} sub /></>;
 }
 
 const STATUS = ['Idea', 'Planned', 'Live', 'Done'];
@@ -57,12 +60,13 @@ export function Marketing({ d, setD }) {
   const [edit, setEdit] = useState(null);
   const post = b => api('/api/manage', { list: 'campaigns', ...b }).then(setD);
   return <>
-    <Head title="Marketing" sub="Campaigns and social media accounts"><button className="mg-btn go" onClick={() => setEdit({})}>Add campaign</button></Head>
+    <Head title="Marketing" sub="Campaigns, social media accounts and marketing tools"><button className="mg-btn go" onClick={() => setEdit({})}>Add campaign</button></Head>
+    <AgentStrip ids={['social-media-plan', 'game-announcement', 'group-photo-story']} />
     <div className="mg-board four">{STATUS.map(st => {
       const list = d.campaigns.filter(c => c.status === st).sort((a, b) => (a.start || '9').localeCompare(b.start || '9'));
       return <section key={st} className="mg-col"><h2>{st} <span>{list.length}</span></h2>{list.map(c => <button key={c.id} className="mg-job" onClick={() => setEdit(c)}><b>{c.title}</b><small>{[c.start && fmt(c.start, { day: 'numeric', month: 'short' }) + (c.end ? ' to ' + fmt(c.end, { day: 'numeric', month: 'short' }) : ''), c.channels].filter(Boolean).join(', ')}</small>{c.goal && <p>{c.goal}</p>}{c.owner && <small>{c.owner}</small>}</button>)}{!list.length && <p className="mg-dim">None</p>}</section>;
     })}</div>
-    <Bubbles d={d} setD={setD} groups={['Social media']} />
+    <Bubbles d={d} setD={setD} groups={['Social media', 'Marketing tools']} />
     {edit && <Edit title={edit.id ? 'Edit campaign' : 'Add a campaign'} item={edit} onClose={() => setEdit(null)}
       fields={[['title', 'Campaign', 'text'], ['channels', 'Channels', 'text'], ['status', 'Status', 'select', STATUS], ['start', 'Start', 'date'], ['end', 'End', 'date'], ['owner', 'Who', 'text', d.team.map(p => p.name)], ['goal', 'Goal', 'text'], ['link', 'Link to the design or brief', 'url']]}
       onSave={item => post({ action: 'save', id: edit.id, item })} onDelete={edit.id && (() => post({ action: 'delete', id: edit.id }))} />}
@@ -70,7 +74,7 @@ export function Marketing({ d, setD }) {
 }
 
 const CATS = ['Balls', 'Nets and court', 'Sound', 'Posters and banners', 'Wristbands and bibs', 'Clothing', 'Electronics', 'First aid', 'Other'];
-export function Material({ d, setD, arg = [] }) {
+export function Material({ d, setD, arg = [], sub }) {
   const [edit, setEdit] = useState(null), [q, setQ] = useState(arg[0] || ''), [msg, setMsg] = useState('');
   const post = b => api('/api/manage', { list: 'material', ...b }).then(setD);
   const worth = x => (Number(x.qty) || 1) * (Number(x.value) || 0);
@@ -82,7 +86,7 @@ export function Material({ d, setD, arg = [] }) {
     navigator.clipboard.writeText(rows.map(r => r.map(safe).join('\t')).join('\n')).then(() => setMsg('Copied. Paste it into Excel or Sheets.'), () => setMsg('Your browser blocked copying.'));
   };
   return <>
-    <Head title="Club Material" sub={`Total value ${aed(d.material.reduce((t, x) => t + worth(x), 0))} AED${missing ? `, ${missing} without a value yet` : ''}`}>
+    <Head title={sub ? <span style={{ fontSize: '0.8em', fontWeight: 700 }}>Club material</span> : 'Club Material'} sub={`Total value ${aed(d.material.reduce((t, x) => t + worth(x), 0))} AED${missing ? `, ${missing} without a value yet` : ''}`}>
       <button className="mg-btn" onClick={copy}>Copy for insurance</button><button className="mg-btn go" onClick={() => setEdit({ qty: 1 })}>Add item</button></Head>
     {msg && <p role="status">{msg}</p>}
     <div className="mg-card">

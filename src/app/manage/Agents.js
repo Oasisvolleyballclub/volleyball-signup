@@ -7,7 +7,7 @@ import { Head, State, useLoad, api } from './ui';
 
 const short = t => (t || '').slice(5).replace('-', '/');   // "2026-12-29 10:50" -> "12/29 10:50"
 
-function Agent({ a, d, onClose, reload }) {
+export function Agent({ a, d, onClose, reload }) {
   const ref = useRef(null);
   const [text, setText] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   useEffect(() => { ref.current?.showModal(); }, []);
@@ -73,4 +73,20 @@ export default function Agents() {
     })}</div>
     {open && <Agent a={open} d={d} reload={reload} onClose={() => setOpen(null)} />}
   </>;
+}
+
+// The agents that work in one section, at the top of that section's page. Tap one for the same details as on the Agents page.
+export function AgentStrip({ ids }) {
+  const [d, , , reload] = useLoad('/api/agents');
+  const [open, setOpen] = useState(null);
+  if (!d) return null;
+  const list = ids.map(id => d.agents.find(a => a.id === id)).filter(Boolean);
+  return <div className="mg-strip" aria-label="Agents for this page">
+    <span className="mg-dim">Agents here:</span>
+    {list.map(a => { const [bd, bg, fg] = AREA_COLORS[a.area] || AREA_COLORS.Admin, r = d.runs.find(x => x.agent === a.id), n = d.tasks.filter(t => t.agent === a.id && t.status === 'Open').length;
+      return <button key={a.id} className="mg-chipbtn" style={{ background: bg, borderColor: bd, color: fg }} onClick={() => setOpen(a)} title={r ? `${short(r.time)} · ${r.summary}` : 'No runs recorded yet'}>
+        <b>{a.name}</b>{n > 0 && <span> · {n} task{n > 1 ? 's' : ''}</span>}<small>{r ? short(r.time) : a.when}</small></button>; })}
+    <a className="mg-link" href="#agents">All agents</a>
+    {open && <Agent a={open} d={d} reload={reload} onClose={() => setOpen(null)} />}
+  </div>;
 }

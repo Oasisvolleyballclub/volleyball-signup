@@ -7,7 +7,7 @@ import BigDashboard from '../dashboard/page';
 import Agenda from './Agenda';
 import Team, { Board } from './Team';
 import Finances from './Finances';
-import Workflow, { Marketing, Material } from './Workflow';
+import Workflow, { Marketing } from './Workflow';
 import Agents from './Agents';
 import { State, useLoad } from './ui';
 
@@ -16,10 +16,10 @@ const MENU = [
   ['team', 'Team org & benefits', 'users', [['board', 'Responsibilities board']]],
   ['finances', 'Finances', 'wallet'],
   ['marketing', 'Marketing', 'image'],
-  ['workflow', 'Workflow', 'link', [['material', 'Club Material']]],
+  ['workflow', 'Club tools & material', 'link'],
   ['agents', 'Agents', 'chat'],
 ];
-const PAGES = MENU.flatMap(m => [m[0], ...(m[3] || []).map(s => s[0])]);
+const PAGES = [...MENU.flatMap(m => [m[0], ...(m[3] || []).map(s => s[0])]), 'material'];
 
 const CSS = `
 @font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url('/fonts/barlow-400.woff2') format('woff2')}
@@ -97,7 +97,7 @@ const CSS = `
 .mg-bubs small{color:var(--dim);font-size:13px}.mg-bubs .mg-link{font-size:13px;text-align:center}.off .mg-bub{border:2px dashed #aeaeb2;box-shadow:none}.off svg{opacity:.45}
 .mg-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.mg .mg-big{font-size:34px;font-weight:800;margin:0;line-height:1.2}.mg-three label{display:grid;gap:4px;font-size:14px}
 .mg-dlg{border:0;border-radius:18px;padding:24px;width:min(480px,94vw);max-height:90vh;color:inherit;background:#fff}.mg-dlg::backdrop{background:rgba(13,27,94,.45)}
-.mg-dlg form{display:grid;gap:12px}.mg-dlg.mg-wide{width:min(880px,96vw)}.mg-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:760px){.mg-two{grid-template-columns:1fr}}.mg-dlg h2{margin:0;font-size:20px}.mg-dlg label{display:grid;gap:4px;font-weight:600;font-size:14px}.mg-dlg small{font-weight:400;color:var(--dim)}.mg-dlg .mg-acts{justify-content:flex-end}
+.mg-dlg form{display:grid;gap:12px}.mg-dlg.mg-wide{width:min(880px,96vw)}.mg-strip{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mg-chipbtn{display:inline-flex;align-items:baseline;gap:6px;border:0;border-left:3px solid;border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}.mg-chipbtn small{opacity:.75;font-size:11.5px}.mg-chipbtn:hover{box-shadow:0 2px 8px rgba(0,0,0,.12)}.mg-person[draggable=true]{cursor:grab}.mg-person.drop{outline:3px dashed var(--aqua);outline-offset:3px}.mg-droptop{border:2px dashed var(--line);border-radius:12px;padding:10px;text-align:center;color:var(--dim);margin-bottom:12px}.mg-droptop.drop{border-color:var(--aqua);color:var(--navy)}.mg-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:760px){.mg-two{grid-template-columns:1fr}}.mg-dlg h2{margin:0;font-size:20px}.mg-dlg label{display:grid;gap:4px;font-weight:600;font-size:14px}.mg-dlg small{font-weight:400;color:var(--dim)}.mg-dlg .mg-acts{justify-content:flex-end}
 @media(max-width:860px){.mg{display:block}.mg-side{position:fixed;z-index:50;left:0;width:248px;box-shadow:0 0 0 100vw rgba(13,27,94,.4)}
 .mg-side.shut{position:sticky;top:0;z-index:40;width:auto;height:52px;padding:6px 8px;box-shadow:none;display:flex;align-items:center;gap:8px;overflow:hidden}.mg-side.shut img{display:block;width:auto;height:36px;margin:0}.mg-side.shut a{display:none}
 .mg-page{padding:16px 14px 48px}.mg-three{grid-template-columns:minmax(0,1fr)}.mg-t li{grid-template-columns:1fr 1fr}.mg-card{padding:16px}}
@@ -116,7 +116,7 @@ function Body({ page, arg }) {
   if (page === 'kpis') return <BigDashboard linked />;
   if (page === 'agents') return <div className="mg-page"><Agents /></div>;
   if (!d) return <div className="mg-page"><State err={err} />{/log in/i.test(err) && <a href="/">Open the app to log in</a>}</div>;
-  const P = { week: Agenda, team: Team, board: Board, finances: Finances, marketing: Marketing, workflow: Workflow, material: Material }[page];
+  const P = { week: Agenda, team: Team, board: Board, finances: Finances, marketing: Marketing, workflow: Workflow, material: Workflow }[page];
   return <div className="mg-page"><P d={d} setD={setD} arg={arg} /></div>;
 }
 
@@ -133,7 +133,7 @@ export default function Manage() {
     return () => window.removeEventListener('hashchange', go);
   }, []);
   const toggle = () => { try { localStorage.setItem('ovc-menu', open ? 'shut' : 'open'); } catch {} setOpen(!open); };
-  const item = ([k, l, ic], sub) => <a key={k} href={'#' + k} className={sub ? 'sub' : ''} aria-current={page === k ? 'page' : undefined} onClick={() => { if (window.innerWidth <= 860) setOpen(false); }} title={l}>{!sub && <Icon n={ic} size={18} />}<span>{l}</span></a>;
+  const item = ([k, l, ic], sub) => <a key={k} href={'#' + k} className={sub ? 'sub' : ''} aria-current={page === k || (k === 'workflow' && page === 'material') ? 'page' : undefined} onClick={() => { if (window.innerWidth <= 860) setOpen(false); }} title={l}>{!sub && <Icon n={ic} size={18} />}<span>{l}</span></a>;
   return <div className="mg">
     <style>{CSS}</style>
     <nav id="mg-side" className={'mg-side' + (open ? '' : ' shut')} aria-label="Program management">

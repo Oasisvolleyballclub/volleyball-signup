@@ -2,13 +2,21 @@
 // Org chart of the team and volunteers, and the responsibilities board.
 import { useState } from 'react';
 import { Head, State, Edit, useLoad, api, fmt } from './ui';
+import { AgentStrip } from './Agents';
 
-function Branch({ list, all, onPick }) {
+// Drag a person onto someone else to make them report to that person (on a computer). Tap to edit.
+function Branch({ list, all, onPick, dnd }) {
   return <ul>{list.map(p => {
     const under = all.filter(x => x.reportsTo === p.id);
     return <li key={p.id}>
-      <button className={'mg-person ' + p.kind.toLowerCase()} onClick={() => onPick(p)}><b>{p.name}</b><span>{p.role || p.kind}</span>{p.area && <small>{p.area}</small>}<em>{p.kind}</em></button>
-      {under.length > 0 && <Branch list={under} all={all} onPick={onPick} />}
+      <button className={'mg-person ' + p.kind.toLowerCase() + (dnd.over === p.id ? ' drop' : '')} onClick={() => onPick(p)} draggable
+        onDragStart={e => { e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move'; dnd.setDrag(p.id); }}
+        onDragEnd={() => { dnd.setDrag(null); dnd.setOver(null); }}
+        onDragOver={e => { if (dnd.drag !== p.id && [...e.dataTransfer.types].includes('text/plain')) { e.preventDefault(); dnd.setOver(p.id); } }}
+        onDragLeave={() => dnd.setOver(o => (o === p.id ? null : o))}
+        onDrop={e => { e.preventDefault(); dnd.move(e.dataTransfer.getData('text/plain') || dnd.drag, p.id); }}>
+        <b>{p.name}</b><span>{p.role || p.kind}</span>{p.area && <small>{p.area}</small>}<em>{p.kind}</em></button>
+      {under.length > 0 && <Branch list={under} all={all} onPick={onPick} dnd={dnd} />}
     </li>;
   })}</ul>;
 }
@@ -18,6 +26,14 @@ export default function Team({ d, setD }) {
   const count = k => d.team.filter(p => p.kind === k).length;
   const post = b => api('/api/manage', { list: 'team', ...b }).then(setD);
   const tops = d.team.filter(p => !d.team.some(x => x.id === p.reportsTo));
+  const [drag, setDrag] = useState(null), [over, setOver] = useState(null), [moveErr, setMoveErr] = useState('');
+  const move = async (id, to) => {
+    setDrag(null); setOver(null); setMoveErr('');
+    const p = d.team.find(x => x.id === id);
+    if (!p || p.reportsTo === to || id === to) return;
+    try { await post({ action: 'save', id, item: { ...p, reportsTo: to } }); } catch (e) { setMoveErr(e.message); }
+  };
+  const dnd = { drag, setDrag, over, setOver, move };
   // One list of people: everyone with an app login should be in the chart, so they can be picked everywhere else
   const inTeam = n => d.team.some(p => p.name.trim().toLowerCase() === n.trim().toLowerCase());
   const kindOf = r => (r.includes('admin') || r.includes('growth') ? 'Administrator' : r.includes('ladies') || r.includes('kids') ? 'Coach' : 'Volunteer');
@@ -26,7 +42,10 @@ export default function Team({ d, setD }) {
   return <>
     <Head title="Team org & benefits" sub={`${d.team.length} people, ${count('Volunteer')} of them volunteers`}><button className="mg-btn go" onClick={() => setEdit({})}>Add person</button></Head>
     <div className="mg-card">
-      {d.team.length ? <div className="mg-scroll"><div className="mg-org"><Branch list={tops} all={d.team} onPick={setEdit} /></div></div>
+      {d.team.length > 1 && <p className="mg-dim" style={{ margin: '0 0 10px' }}>Drag a person onto someone to move them under that person. Tap a person to edit.</p>}
+      {drag && <div className={'mg-droptop' + (over === 'TOP' ? ' drop' : '')} onDragOver={e => { e.preventDefault(); setOver('TOP'); }} onDragLeave={() => setOver(null)} onDrop={e => { e.preventDefault(); move(e.dataTransfer.getData('text/plain') || drag, ''); }}>Drop here to put them at the top</div>}
+      {moveErr && <p className="neg" role="alert">{moveErr}</p>}
+      {d.team.length ? <div className="mg-scroll"><div className="mg-org"><Branch list={tops} all={d.team} onPick={setEdit} dnd={dnd} /></div></div>
         : <p className="mg-dim">Start with the owner, then add each person and who they report to.</p>}
       {missing.length > 0 && <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--line)' }}>
         <p className="mg-dim" style={{ margin: '0 0 10px' }}>Have an app login but are not in the chart yet. Tap to add them.</p>
@@ -73,6 +92,7 @@ export function Board({ d }) {
   };
   return <>
     <Head title="Responsibilities board" sub="“Agreed” means the person took the task on. “Assigned” means they haven’t confirmed yet."><button className="mg-btn go" onClick={() => setAdd({})}>Add task</button></Head>
+    <AgentStrip ids={['daily-brief', 'todo-planner']} />
     {msg && <div className="mg-card neg" role="alert">{msg}</div>}
     <div className="mg-board">
       {people.map(p => {

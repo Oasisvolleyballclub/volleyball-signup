@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { summarise, projectSeason, SEASON_START, MONEY_START } from '@/lib/money';
 import { SEASON_END } from '@/lib/training';
 import { byPlayer } from '@/lib/ledger';
+import { AgentStrip } from './Agents';
 import { Head, State, Tabs, Edit, useLoad, api, aed, fmt, tone } from './ui';
 
 const TABS = [['pnl', 'P&L'], ['games', 'Games'], ['training', 'Training'], ['players', 'Payments per player'], ['forecast', 'KPI forecasts']];
@@ -19,6 +20,7 @@ export default function Finances({ d, setD, arg = [] }) {
   const needs = tab === 'training' || tab === 'players' ? [l, lerr] : tab === 'games' ? [m && l, err || lerr] : [m, err];
   return <>
     <Head title="Finances" sub="All amounts in AED"><Tabs list={TABS} value={tab} onChange={setTab} label="Finance pages" /></Head>
+    <AgentStrip ids={['money-chaser', 'growth-report']} />
     {!needs[0] ? <State err={needs[1]} /> : tab === 'pnl' ? <Pnl m={m} /> : tab === 'games' ? <Games m={m} l={l} at={at} /> : tab === 'training' ? <Training l={l} at={at} /> : tab === 'players' ? <Players l={l} at={at} /> : <Forecast m={m} d={d} setD={setD} />}
   </>;
 }

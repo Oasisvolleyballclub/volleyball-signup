@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { addDays, weekday } from '@/lib/training';
 import { expandPlan, placeDay, findClashes, spanDays, mins, names, hours, PLAN_TYPES } from '@/lib/agenda';
 import { Head, State, Tabs, Edit, useLoad, api, aed, fmt, tone } from './ui';
+import { AgentStrip } from './Agents';
 
 const FIRST = 9, LAST = 23; // 9 am to 11 pm
 const monday = d => addDays(d, -((weekday(d) + 6) % 7));
@@ -48,6 +49,7 @@ export default function Agenda({ d, setD, arg = [] }) {
       <input type="date" aria-label="Go to a date" value={day} onChange={e => e.target.value && go(e.target.value)} />
       <span className="mg-nav"><button aria-label="Previous week" onClick={() => go(addDays(from, -7))}>‹</button><button onClick={() => go(a.today)}>Today</button><button aria-label="Next week" onClick={() => go(addDays(from, 7))}>›</button></span>
     </Head>
+    <AgentStrip ids={['social-game-check', 'lapsed-players']} />
     {view !== 'comps' && <div className="ag-key">
       {[['social', 'Social games'], ['ladies', "Women's team"], ['asa', 'After-school'], ['academy', 'Youth club']].map(([k, l]) => <span key={k}><i className={'ag-' + k} />{l}</span>)}
       <button aria-pressed={goals} onClick={() => setGoals(!goals)}><i className="ag-goal" />KPI goals {goals ? 'shown' : 'hidden'}</button>
