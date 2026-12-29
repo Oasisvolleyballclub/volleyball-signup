@@ -15,7 +15,7 @@ DATA: OVC Database.
 
 OUTPUT (short, phone-friendly):
 1. Tomorrow at a glance: date, venue, time, host, signed up / limit, spots left, waitlist.
-2. Ready-to-send WhatsApp group message (first item, in a code block): "See you tomorrow" with day, time and venue, then "Still to pay (35 AED)" and the first names of confirmed, non-host players who have not paid. Keri copies it into the group.
+2. Ready-to-send WhatsApp group message (first item, in a code block): "See you tomorrow" with day, time and venue, then "Still to pay (35 AED)" and the first names of confirmed, non-host players who have not paid, with a reminder to pay by bank transfer or Aani (details in the sign-up app) at least 24 hours before the game or their spot moves to the waitlist. No cash, unless Keri has agreed it privately (Paid = Cash). Players with a game pack are already marked paid. Keri copies it into the group.
 3. Ratings balance: average rating and number of new players, one line.
 4. If more than 3 spots are left: a short WhatsApp post (2-4 lines, at most one emoji, day, time, venue, 35 AED, link) and a one-line Instagram story text.
 5. If full with a waitlist of 6+, suggest asking the venue for a second court.
