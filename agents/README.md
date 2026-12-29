@@ -11,3 +11,4 @@ Shared facts every agent uses:
 - Metricool brand id: `9312863` (Instagram @oasisvolleyballclub).
 - Time zone: Asia/Dubai.
 - Group photo story: drop one photo per social game in Drive "Story photo – drop the group photo here"; see group-photo-story.md.
+- Game announcement: when a new game is published in the app, a "sign-ups are open" story and post for Keri to approve; see game-announcement.md.

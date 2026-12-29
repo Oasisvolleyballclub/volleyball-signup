@@ -1,47 +1,70 @@
-"""Turn a social-game group photo into a 1080x1920 Instagram story.
+"""Turn a social-game group photo into a 1080x1920 Instagram story,
+in a "game night" style: the whole photo, stacked label boxes.
 
-python3 make_story.py PHOTO OUT.jpg "MON 28 DEC" "Next game: Fri 1 Jan, Raha"
+python3 make_story.py PHOTO OUT.jpg "MON 28 DEC" "Next game: Mon 4 Jan, ICS" [--game 41] [--venue "ICS Khalidiya"]
 """
-import os, sys
+import argparse, os
 from PIL import Image, ImageOps, ImageFilter, ImageDraw, ImageFont, ImageEnhance
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 1080, 1920
-NAVY, AQUA = (13, 27, 94), (18, 205, 189)
+NAVY, AQUA, WHITE = (13, 27, 94), (18, 205, 189), (255, 255, 255)
 
 def font(name, size):
     return ImageFont.truetype(os.path.join(HERE, name), size)
 
-def centered(d, y, text, f, fill):
-    w = d.textlength(text, font=f)
-    d.text(((W - w) / 2, y), text, font=f, fill=fill)
+def label(d, y, text, f, bg, fg, pad_x=26, pad_y=12):
+    """A Before-9-style box: solid block behind one line of text, centred."""
+    l, t, r, b = d.textbbox((0, 0), text, font=f)
+    w, h = r - l, b - t
+    x = (W - w) // 2
+    d.rounded_rectangle((x - pad_x, y, x + w + pad_x, y + h + 2 * pad_y), radius=10, fill=bg)
+    d.text((x - l, y + pad_y - t), text, font=f, fill=fg)
+    return y + h + 2 * pad_y
 
-def make(photo, out, date_label, next_label):
+def shade(canvas, top, bottom):
+    """Soft dark fade at the top and bottom so the labels read on any photo."""
+    g = Image.new("L", (1, H))
+    for y in range(H):
+        a = 0
+        if y < top: a = int(150 * (1 - y / top))
+        if y > H - bottom: a = int(170 * (y - (H - bottom)) / bottom)
+        g.putpixel((0, y), a)
+    canvas.paste(Image.new("RGB", (W, H), (0, 0, 0)), (0, 0), g.resize((W, H)))
+
+def make(photo, out, date_label, next_label="", game=None, venue=""):
     im = ImageOps.exif_transpose(Image.open(photo)).convert("RGB")
-    # background: the photo, cover-cropped, blurred and darkened
-    bg = ImageOps.fit(im, (W, H))
-    bg = bg.resize((W // 4, H // 4)).filter(ImageFilter.GaussianBlur(12)).resize((W, H))
-    bg = ImageEnhance.Brightness(bg).enhance(0.45)
-    canvas = bg
-    # the photo itself, as big as fits under the header
-    scale = min(W / im.width, 800 / im.height)
-    ph = im.resize((round(im.width * scale), round(im.height * scale)))
-    top = 600
-    canvas.paste(ph, ((W - ph.width) // 2, top))
+    # whole photo, full width (nobody at the edges gets cut off);
+    # a blurred, darker copy fills any space above and below
+    bg = ImageOps.fit(im, (W, H)).resize((W // 4, H // 4)).filter(ImageFilter.GaussianBlur(14)).resize((W, H))
+    canvas = ImageEnhance.Brightness(bg).enhance(0.55)
+    ph = im.resize((W, round(im.height * W / im.width)))
+    if ph.height > H:
+        ph = ImageOps.fit(ph, (W, H), centering=(0.5, 0.55))
+    canvas.paste(ph, (0, (H - ph.height) // 2))
+    shade(canvas, 560, 640)
     d = ImageDraw.Draw(canvas)
-    # header (kept below Instagram's top bar)
+
     logo = Image.open(os.path.join(HERE, "logo-white.png")).convert("RGBA")
-    logo = logo.resize((170, round(logo.height * 170 / logo.width)))
-    canvas.paste(logo, ((W - logo.width) // 2, 200), logo)
-    centered(d, 335, "SOCIAL GAME", font("Schibsted-600.ttf", 38), AQUA)
-    centered(d, 385, date_label.upper(), font("BigShoulders-900.ttf", 120), "white")
-    # footer
-    y = top + ph.height + 50
-    centered(d, y, "THANK YOU FOR PLAYING", font("BigShoulders-800.ttf", 78), "white")
+    logo = logo.resize((250, round(logo.height * 250 / logo.width)))
+    canvas.paste(logo, ((W - logo.width) // 2, 150), logo)
+
+    big, mid = font("BigShoulders-900.ttf", 74), font("BigShoulders-800.ttf", 50)
+    y = 150 + logo.height + 30
+    y = label(d, y, f"GAME NIGHT {game:03d}" if game else "GAME NIGHT", big, AQUA, NAVY) + 12
+    y = label(d, y, "THANK YOU FOR PLAYING.", mid, WHITE, NAVY) + 12
+    label(d, y, f"{date_label.upper()}  |  {venue.upper()}" if venue else date_label.upper(), mid, WHITE, NAVY)
+
     if next_label:
-        centered(d, y + 105, next_label, font("Schibsted-600.ttf", 40), AQUA)
-        centered(d, y + 165, "Sign up: link in bio", font("Schibsted-600.ttf", 36), (225, 228, 240))
+        y = H - 600  # leaves room under it for a link sticker
+        y = label(d, y, next_label.upper(), mid, AQUA, NAVY) + 12
+        label(d, y, "SIGN UP HERE", font("Schibsted-600.ttf", 36), WHITE, NAVY, pad_y=14)
     canvas.save(out, quality=90)
 
 if __name__ == "__main__":
-    make(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "")
+    a = argparse.ArgumentParser()
+    a.add_argument("photo"); a.add_argument("out"); a.add_argument("date_label")
+    a.add_argument("next_label", nargs="?", default="")
+    a.add_argument("--game", type=int); a.add_argument("--venue", default="")
+    o = a.parse_args()
+    make(o.photo, o.out, o.date_label, o.next_label, o.game, o.venue)

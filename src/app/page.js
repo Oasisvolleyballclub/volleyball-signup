@@ -8,6 +8,7 @@ import Dashboard, { LinksCard } from './Dashboard';
 import MoneyAdmin from './MoneyAdmin';
 import KidsAdmin from './KidsAdmin';
 import GroupPhoto from './GroupPhoto';
+import LoyaltyCard from './LoyaltyCard';
 import { LoginCard, SetPasswordCard, UserBar, TeamAdmin, tabsForRole } from './StaffAuth';
 import Icon from './Icons';
 import { buildTeams, friendPairs } from '@/lib/teams';
@@ -497,6 +498,18 @@ export default function App() {
         && !signups.find(s=>s.name.toLowerCase()===p.name.toLowerCase())).slice(0,6)
     : [];
 
+  // ── Loyalty card (every 10th game free) ───────────────────────
+  const [card,setCard]=useState(null);
+  const [useFree,setUseFree]=useState(true);
+  const [freeUsed,setFreeUsed]=useState(false);
+  const knownName = players.find(p=>p.name.toLowerCase()===form.name.trim().toLowerCase())?.name||'';
+  useEffect(()=>{
+    if(!knownName){setCard(null);return;}
+    let live=true;
+    fetch('/api/loyalty?name='+encodeURIComponent(knownName)).then(r=>r.json()).then(d=>{if(live&&!d.error){setCard(d);setUseFree(true);}}).catch(()=>{});
+    return()=>{live=false;};
+  },[knownName]);
+
   // ── Signup ───────────────────────────────────────────────────
   const doSignup = async()=>{
     const name=form.name.trim();
@@ -510,13 +523,14 @@ export default function App() {
     try{
       const isNew=!players.find(p=>p.name.toLowerCase()===name.toLowerCase());
       const res=await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:'signup',date:sess.date,name,type:form.type,amount:getAmt(form.type),isNew,friend:form.friend.trim()})});
+        body:JSON.stringify({action:'signup',date:sess.date,name,type:form.type,amount:getAmt(form.type),isNew,friend:form.friend.trim(),useFree:!!(card?.available>0&&useFree)})});
       const d=await res.json();
       if(d.error==='duplicate'){setFormErr("This name is already signed up. If you have the same name as another player, please add an initial.");return;}
       if(d.error==='strike_block'){setFormErr(`You have ${d.strikes} no-shows in the last 3 months and can only join the waitlist.`);return;}
       if(!res.ok){setFormErr('Something went wrong. Please try again.');return;}
       setStrikes(d.strikes||0);
       setPayFirst(!!d.payFirst);
+      setFreeUsed(!!d.freeUsed);
       setSubmitted(true);
       fetchSignups(); loadAll();
     }finally{setLoading(false);}
@@ -1030,17 +1044,18 @@ export default function App() {
                     <div className="succ-sub">
                       {form.type==='Waitlist'
                         ? `We'll let you know if a spot opens, ${form.name}!`
+                        : freeUsed ? `See you on the court, ${form.name}! This one is your free game, nothing to pay.`
                         : `See you on the court, ${form.name}! Please pay within 24 hours to hold your spot.`}
                     </div>)}
-                    {form.type!=='Waitlist'&&<div className="pill-navy">{form.type} · {getAmt(form.type)} AED</div>}
+                    {form.type!=='Waitlist'&&<div className="pill-navy">{form.type} · {freeUsed?'Free game':`${getAmt(form.type)} AED`}</div>}
                     {strikes>0&&!payFirst&&<div className="alert-warn" style={{marginTop:12,textAlign:'left'}}><Icon n="alert" size={18} style={{marginTop:1}}/><span>You have {strikes} no-show{strikes>1?'s':''} in the last 3 months. Please attend or cancel in advance.</span></div>}
-                    <button onClick={()=>{setSubmitted(false);setForm({name:'',type:'',friend:''}); }}
+                    <button onClick={()=>{setSubmitted(false);setFreeUsed(false);setForm({name:'',type:'',friend:''}); }}
                       className="btn-outline" style={{marginTop:18}}>
                       Sign up another player
                     </button>
                   </div>
 
-                  {form.type!=='Waitlist'&&(
+                  {form.type!=='Waitlist'&&!freeUsed&&(
                     <div className="pay-box">
                       <div className="pay-title">Pay {getAmt(form.type)} AED</div>
                       <div className="pay-m">
@@ -1086,6 +1101,8 @@ export default function App() {
                       )}
                     </div>
                   </div>
+
+                  {card&&<LoyaltyCard card={card} useFree={useFree} setUseFree={setUseFree}/>}
 
                   <label className="lbl">I'm joining for…</label>
                   {typeOpts.map(o=>(

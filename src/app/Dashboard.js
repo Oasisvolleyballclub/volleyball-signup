@@ -105,6 +105,11 @@ export default function Dashboard({ isAdmin, hasKids, go }) {
           <Icon n="chevron" size={18} />
         </button>
       )}
+      <a className="db-card" href="/agents" style={{ display: 'flex', alignItems: 'center', gap: 12, textDecoration: 'none' }}>
+        <span style={{ background: '#12cdbd', color: '#0d1b5e', width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n="chat" size={19} stroke={2} /></span>
+        <span style={{ flex: 1 }}><b>Agents</b><span className="lsub" style={{ display: 'block', margin: 0 }}>See what each agent does, or give one a task</span></span>
+        <Icon n="chevron" size={18} />
+      </a>
       <a className="db-card db-desk" href="/dashboard" style={{ alignItems: 'center', gap: 12, textDecoration: 'none' }}>
         <span style={{ background: '#0d1b5e', color: '#fff', width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n="globe" size={19} stroke={2} /></span>
         <span style={{ flex: 1 }}><b>Big-screen dashboard</b><span className="lsub" style={{ display: 'block', margin: 0 }}>Everything on one page, for your computer</span></span>
