@@ -25,9 +25,9 @@ export default function LoyaltyCard({ card, useFree, setUseFree, usePackGame, se
         })}
       </div>
       <div style={{ fontSize: 13, color: '#c9d2f2', marginTop: 10 }}>
-        {!started ? 'Starts 1 January: every paid game gets a stamp.'
+        {!started ? 'Starts 1 January: every paid game gets a stamp. Stamps last 6 months.'
           : available > 0 ? 'You earned a free game!'
-          : `${stamps} of ${perFree} stamps. ${perFree - stamps} more paid game${perFree - stamps === 1 ? '' : 's'} until a free one.`}
+          : `${stamps} of ${perFree} stamps. ${perFree - stamps} more paid game${perFree - stamps === 1 ? '' : 's'} until a free one.${card.nextExpiry ? ` Stamps last 6 months: your first one expires ${new Date(card.nextExpiry + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.` : ''}`}
       </div>
       {pack && (
         <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,.15)', fontSize: 14 }}>
