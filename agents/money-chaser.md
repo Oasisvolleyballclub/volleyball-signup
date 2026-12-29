@@ -9,7 +9,7 @@
 Find everyone who owes OVC money and draft a WhatsApp reminder for each, for Keri to send. Do not send anything and do not change any data.
 
 Who owes:
-1. Social games (35 AED): past games where Paid is not Yes, Amount > 0, not Cancelled/Waitlist, attended or No-Show. Hosts play free. Group by player.
+1. Social games (35 AED): past games where Paid is not Yes, Amount > 0, not Cancelled/Waitlist, attended or No-Show, and the game is not marked Cancelled (Y) in Game Money. Hosts play free. Group by player.
 2. Kids: Kids Fees (Fee - Discount) minus Kids Payments, for Active players in Kids Players. Use Parent and Parent WhatsApp.
 3. Women's team: attended sessions (not free trials) not covered by a package or a single-session payment (Ladies Players rate, blank = 100; Free Y never owes). Estimate: say "check in the app's Money tab" when unsure.
 

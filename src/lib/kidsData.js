@@ -102,6 +102,17 @@ export async function readKids(s) {
     data.terms = DEFAULT_TERMS.map(t => ({ ...t }));
     await writeKids(s, 'terms', data.terms);
   }
+  // A child who left before a term started owes nothing for it: that term's fee is removed,
+  // unless a payment was recorded towards it (then it stays, so a refund can be sorted out).
+  const todayUae = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10);
+  const left = new Set(data.players.filter(p => p.status === 'Left').map(p => p.id));
+  const notStarted = new Set(data.terms.filter(t => /^\d{4}-\d{2}-\d{2}$/.test(t.start || '') && t.start > todayUae).map(t => t.id));
+  const paid = new Set(data.payments.filter(x => x.playerId).map(x => `${x.playerId}|${x.termId}`));
+  const fees = data.fees.filter(f => !(left.has(f.playerId) && notStarted.has(f.termId) && !paid.has(`${f.playerId}|${f.termId}`)));
+  if (fees.length !== data.fees.length) {
+    data.fees = fees;
+    await writeKids(s, 'fees', data.fees);
+  }
   return data;
 }
 

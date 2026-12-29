@@ -14,7 +14,7 @@ DATA (Asia/Dubai dates):
    - Women's team (Tue/Thu): "Ladies Attendance", "Ladies Payments", "Ladies Packages", "Ladies Sessions".
    - Youth club Term 2 at BISAD starts 5 January 2027 (Tue/Thu): "Youth Interest" (blank Status = waiting for a reply), "Kids Players", "Kids Fees", "Kids Payments".
    - Schools: "School Outreach" (status, follow-up date).
-   - Money: "Game Money", "Expenses", payments tabs. Month-to-date: social income (paid sign-ups x amount) minus court costs (360/court Mon, 352/court Fri, overrides in Game Money), women's team payments minus 800 per Tue / 750 per Thu night held, kids payments minus coach+hall per session, minus Expenses this month.
+   - Money: "Game Money", "Expenses", payments tabs. Month-to-date: social income (paid sign-ups x amount) minus court costs (360/court Mon, 352/court Fri, overrides in Game Money; a game marked Cancelled (Y) in Game Money counts as 0, no income and no court cost), women's team payments minus 800 per Tue / 750 per Thu night held, kids payments minus coach+hall per session, minus Expenses this month.
 2. The app's to-do list: log in as "Claude" (POST /api/auth, action login), then GET https://volleyball-signup.vercel.app/api/todo. Read only: never POST in this task.
 3. The other agents' notes from the last 24 hours in the Drive folder "Agent notes" (folder id 1lFV4UzsHifNzCp83_CMXrSV5xIA3kYki).
 

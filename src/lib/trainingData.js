@@ -38,6 +38,35 @@ export async function setGameCancelled(s, date, on) {
   rows.sort((a, b) => a.date.localeCompare(b.date));
   await writeTab(s, 'gameMoney', rows);
   await s.spreadsheets.values.update({ spreadsheetId: SHEET, range: rng(TABS.gameMoney.title, 'G1'), valueInputOption: 'RAW', requestBody: { values: [['Cancelled (Y)']] } }).catch(() => {});
+  await setSignupsCancelled(s, date, on).catch(() => {});
+}
+
+// The sign-ups of a cancelled game: Status "Cancelled", so nobody is chased for them
+// (the Sessions tab is read directly by reports and agents). Undo puts the usual status back.
+async function setSignupsCancelled(s, date, on) {
+  const meta = await s.spreadsheets.get({ spreadsheetId: SHEET, fields: 'sheets.properties.title' });
+  const tabs = ['Sessions', ...meta.data.sheets.map(x => x.properties.title).filter(t => t.startsWith('Archive_'))];
+  for (const tab of tabs) {
+    const res = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: `'${tab}'!A:K` });
+    const data = [];
+    (res.data.values || []).forEach((r, i) => {
+      if (normDate(r[1]) !== date || !String(r[4] || '').trim()) return;
+      const cur = String(r[7] || '').trim();
+      let status;
+      if (on) {
+        if (cur === 'Cancelled') return;
+        status = 'Cancelled';
+      } else {
+        if (cur !== 'Cancelled') return;
+        const paid = String(r[3] || 'No').trim();
+        status = String(r[9] || '').trim() === 'Yes' ? 'Host'
+          : String(r[8] || 'Yes').trim() === 'No' ? 'No-Show'
+          : paid === 'Yes' ? 'Confirmed' : paid === 'Cash' ? 'Cash - collect' : 'Pending';
+      }
+      data.push({ range: `'${tab}'!H${i + 1}`, values: [[status]] });
+    });
+    if (data.length) await s.spreadsheets.values.batchUpdate({ spreadsheetId: SHEET, requestBody: { valueInputOption: 'RAW', data } });
+  }
 }
 
 export const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

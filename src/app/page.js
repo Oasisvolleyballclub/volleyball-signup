@@ -545,7 +545,7 @@ export default function App() {
   };
 
   const doClose=async(id)=>{
-    if(!confirm('Close this session?')) return;
+    if(!confirm('Close this session?\n\nClose only takes it off the sign-up page: the game still counts in the money and players can still owe for it. If the game is not happening, press Cancel here and use "Cancel game" instead.')) return;
     const res=await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action:'close',sessionId:id})}).catch(()=>null);
     if(!res||!res.ok){ const d=res?await res.json().catch(()=>({})):{}; alert(d.error||'Could not close the session. Please try again.'); return; }
