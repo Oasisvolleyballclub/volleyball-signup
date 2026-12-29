@@ -19,8 +19,8 @@ export const KTABS = {
                 head: ['ID', 'Term ID', 'Group ID', 'Player ID', 'Plan', 'Day (once a week: 0=Sun…6=Sat)', 'Starts', 'Sessions', 'Rate (AED)', 'Fee (AED)', 'Discount (AED)', 'Notes'] },
   payments:   { title: 'Kids Payments',   cols: ['id', 'date', 'termId', 'groupId', 'playerId', 'amount', 'method', 'notes', 'by'],
                 head: ['ID', 'Date', 'Term ID', 'Group ID', 'Player ID (blank = ISM payout)', 'Amount (AED)', 'Method', 'Notes', 'Recorded by'] },
-  interest:   { title: 'Youth Interest',  cols: ['id', 'date', 'child', 'age', 'group', 'parentName', 'parentPhone', 'status', 'notes', 'playerId'],
-                head: ['ID', 'Date', 'Child', 'Age', 'Group', 'Parent', 'Parent WhatsApp', 'Status (blank / Contacted / Registered / Not now / Archived)', 'Notes', 'Added as player ID'] },
+  interest:   { title: 'Youth Interest',  cols: ['id', 'date', 'child', 'age', 'group', 'parentName', 'parentPhone', 'status', 'notes', 'playerId', 'area', 'canDo'],
+                head: ['ID', 'Date', 'Child', 'Age', 'Group', 'Parent', 'Parent WhatsApp', 'Status (blank / Contacted / Registered / Not now / Wrong time/place / Archived)', 'Notes', 'Added as player ID', 'Area (home or school)', 'Days and times that work'] },
   stars:      { title: 'Kids Stars',      cols: ['week', 'groupId', 'playerId', 'reason', 'by', 'sentAt', 'sentBy'],
                 head: ['Week starting (Mon)', 'Group ID', 'Player ID', 'Why', 'Chosen by', 'Sent to parent at', 'Sent by'] },
 };

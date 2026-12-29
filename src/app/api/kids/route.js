@@ -3,6 +3,7 @@ import { getSheets, logActivity, uaeNow } from '@/lib/sheets';
 import { getMe, can, isAdmin } from '@/lib/auth';
 import { readKids, writeKids, appendKids, genId } from '@/lib/kidsData';
 import { isoToday } from '@/lib/training';
+import { newFamily } from '@/lib/families';
 import { PLANS, PAY_METHODS, groupDays } from '@/lib/kids';
 import { enrolYouth, findYouthGroup } from '@/lib/youthEnrol';
 
@@ -177,9 +178,11 @@ export async function POST(req) {
         const list = data.interest || [];
         const x = list.find(i => i.id === body.id);
         if (!x) return bad('Not found');
-        const STAT = ['', 'Contacted', 'Registered', 'Not now', 'Archived', 'Not interested'];
+        const STAT = ['', 'Contacted', 'Registered', 'Not now', 'Wrong time/place', 'Archived', 'Not interested'];
         if (body.status !== undefined) x.status = STAT.includes(body.status) ? body.status : '';
         if (body.notes !== undefined) x.notes = String(body.notes).slice(0, 300);
+        if (body.area !== undefined) x.area = String(body.area).trim().slice(0, 80);
+        if (body.canDo !== undefined) x.canDo = String(body.canDo).trim().slice(0, 120);
         await writeKids(s, 'interest', list);
         detail = x.child + ' ' + x.status;
         break;
@@ -210,11 +213,9 @@ export async function POST(req) {
         // A family added by hand (e.g. from an event or a WhatsApp chat), kept to contact about new sessions
         const child = String(body.child || '').trim().slice(0, 80);
         const parentPhone = String(body.parentPhone || '').trim().slice(0, 30);
-        if (!child || !parentPhone.replace(/\D/g, '')) return bad('Add the child\'s name and a parent phone number');
-        const age = String(body.age || '').replace(/\D/g, '').slice(0, 2);
-        const n = Number(age);
-        await appendKids(s, 'interest', [{ id: genId(), date: isoToday(), child, age, group: n ? (n < 15 ? 'U15' : 'U18') : '',
-          parentName: String(body.parentName || '').trim().slice(0, 80), parentPhone, status: '', notes: String(body.notes || '').trim().slice(0, 300), playerId: '' }]);
+        if (!child) return bad('Add the child\'s name');
+        if (!parentPhone.replace(/\D/g, '') && body.status !== 'Wrong time/place') return bad('Add a parent phone number');
+        await appendKids(s, 'interest', [newFamily(body, child, parentPhone)]);
         detail = 'added ' + child;
         break;
       }

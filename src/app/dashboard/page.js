@@ -119,6 +119,7 @@ export default function BigDashboard() {
           <div className="sub">{s ? new Date(s.t + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : ''} · updates every 2 minutes</div>
         </div>
         <div className="dd-btns">
+          <a className="dd-btn" href="/agents">Agents</a>
           <a className="dd-btn" href="/api/export" download>Export all data</a>
           <a className="dd-btn dark" href="/?admin=1">Open the app</a>
         </div>
