@@ -9,6 +9,7 @@ import MoneyAdmin from './MoneyAdmin';
 import KidsAdmin from './KidsAdmin';
 import GroupPhoto from './GroupPhoto';
 import LoyaltyCard from './LoyaltyCard';
+import GamePacks from './GamePacks';
 import { LoginCard, SetPasswordCard, UserBar, TeamAdmin, tabsForRole } from './StaffAuth';
 import Icon from './Icons';
 import { buildTeams, friendPairs } from '@/lib/teams';
@@ -22,6 +23,7 @@ const SOCIAL = [
   {key:'teams',   label:'Teams',            icon:'users',    color:'#2f9e5f', sub:'Balance and share teams'},
   {key:'players', label:'Players & levels', icon:'star',     color:'#2f9e5f', sub:'Ratings, attack, receive, setters'},
   {key:'sstats',  label:'Game stats',       icon:'chart',    color:'#2f9e5f', sub:'Take stats, see every player\'s numbers'},
+  {key:'packs',   label:'Game packs',       icon:'wallet',   color:'#2f9e5f', sub:'Prepaid 5 and 10 game packs'},
   {key:'history', label:'History',          icon:'history',  color:'#2f9e5f', sub:'Past games and no-shows'},
 ];
 const SOCIAL_KEYS = SOCIAL.map(x=>x.key);
@@ -33,13 +35,14 @@ const AREAS = [
   {key:'money',  label:'Money',        short:'Money',  icon:'wallet', color:'#c9a227', sub:'Income, costs and profit'},
   {key:'schools',label:'Schools',      short:'Schools',icon:'phone',  color:'#3d5afe', sub:'Calling list for school outreach'},
 ];
-const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', sstats:'Game stats', ladies:'Ladies training', kids:'Kids', money:'Money', schools:'School calls', todo:'To do', team:'Logins'};
+const TITLES = {social:'Social games', setup:'Sessions', night:'Tonight', teams:'Teams', players:'Players & levels', history:'History', sstats:'Game stats', packs:'Game packs', ladies:'Ladies training', kids:'Kids', money:'Money', schools:'School calls', todo:'To do', team:'Logins'};
 
 const WA_GROUP    = 'https://chat.whatsapp.com/GD7I8r3fnTNLAEN6s6q2b7';
-const AANI_NUM    = '+971501986469';
+// Club business account (social games are paid by bank transfer or Aani, 24 hours ahead; no cash unless Keri agrees)
+const AANI_QR     = '/aani-qr.png';
 const BANK_NAME   = 'Wio Bank';
-const BANK_HOLDER = 'Keri Adonna Zeller';
-const BANK_IBAN   = 'AE440860000006133847628';
+const BANK_HOLDER = 'KERI ZELLER SPORTS CLUBS AND FACILITIES MANAGEMENT AND OPERATION - L.L.C - S.P.C';
+const BANK_IBAN   = 'AE77 0860 0000 0908 4715 850';
 const BANK_SWIFT  = 'WIOBAEADXXX';
 const TEAM_COLORS = ['Blue','Black','White','Green','Yellow','Red'];
 const LEVEL_MAP   = {'1':'Pro','2':'Advanced','3':'Upper Intermediate','4':'Intermediate','5':'Lower Intermediate','6':'Beginner'};
@@ -503,11 +506,13 @@ export default function App() {
   const [card,setCard]=useState(null);
   const [useFree,setUseFree]=useState(true);
   const [freeUsed,setFreeUsed]=useState(false);
+  const [usePackGame,setUsePackGame]=useState(true);
+  const [packUsed,setPackUsed]=useState(null);
   const knownName = players.find(p=>p.name.toLowerCase()===form.name.trim().toLowerCase())?.name||'';
   useEffect(()=>{
     if(!knownName){setCard(null);return;}
     let live=true;
-    fetch('/api/loyalty?name='+encodeURIComponent(knownName)).then(r=>r.json()).then(d=>{if(live&&!d.error){setCard(d);setUseFree(true);}}).catch(()=>{});
+    fetch('/api/loyalty?name='+encodeURIComponent(knownName)).then(r=>r.json()).then(d=>{if(live&&!d.error){setCard(d);setUseFree(true);setUsePackGame(true);}}).catch(()=>{});
     return()=>{live=false;};
   },[knownName]);
 
@@ -524,7 +529,7 @@ export default function App() {
     try{
       const isNew=!players.find(p=>p.name.toLowerCase()===name.toLowerCase());
       const res=await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:'signup',date:sess.date,name,type:form.type,amount:getAmt(form.type),isNew,friend:form.friend.trim(),useFree:!!(card?.available>0&&useFree)})});
+        body:JSON.stringify({action:'signup',date:sess.date,name,type:form.type,amount:getAmt(form.type),isNew,friend:form.friend.trim(),useFree:!!(card?.available>0&&useFree),usePackGame:!!(card?.pack?.left>0&&usePackGame&&form.type==='Games Only')})});
       const d=await res.json();
       if(d.error==='duplicate'){setFormErr("This name is already signed up. If you have the same name as another player, please add an initial.");return;}
       if(d.error==='strike_block'){setFormErr(`You have ${d.strikes} no-shows in the last 3 months and can only join the waitlist.`);return;}
@@ -532,6 +537,7 @@ export default function App() {
       setStrikes(d.strikes||0);
       setPayFirst(!!d.payFirst);
       setFreeUsed(!!d.freeUsed);
+      setPackUsed(d.packUsed?{left:d.packLeft}:null);
       setSubmitted(true);
       fetchSignups(); loadAll();
     }finally{setLoading(false);}
@@ -1046,41 +1052,49 @@ export default function App() {
                       {form.type==='Waitlist'
                         ? `We'll let you know if a spot opens, ${form.name}!`
                         : freeUsed ? `See you on the court, ${form.name}! This one is your free game, nothing to pay.`
-                        : `See you on the court, ${form.name}! Please pay within 24 hours to hold your spot.`}
+                        : packUsed ? `See you on the court, ${form.name}! Paid from your pack: ${packUsed.left} game${packUsed.left===1?'':'s'} left.`
+                        : `See you on the court, ${form.name}! Please pay by bank transfer or Aani at least 24 hours before the game, or your spot moves to the waitlist.`}
                     </div>)}
-                    {form.type!=='Waitlist'&&<div className="pill-navy">{form.type} · {freeUsed?'Free game':`${getAmt(form.type)} AED`}</div>}
+                    {form.type!=='Waitlist'&&<div className="pill-navy">{form.type} · {freeUsed?'Free game':packUsed?'Paid from pack':`${getAmt(form.type)} AED`}</div>}
                     {strikes>0&&!payFirst&&<div className="alert-warn" style={{marginTop:12,textAlign:'left'}}><Icon n="alert" size={18} style={{marginTop:1}}/><span>You have {strikes} no-show{strikes>1?'s':''} in the last 3 months. Please attend or cancel in advance.</span></div>}
-                    <button onClick={()=>{setSubmitted(false);setFreeUsed(false);setForm({name:'',type:'',friend:''}); }}
+                    <button onClick={()=>{setSubmitted(false);setFreeUsed(false);setPackUsed(null);setForm({name:'',type:'',friend:''}); }}
                       className="btn-outline" style={{marginTop:18}}>
                       Sign up another player
                     </button>
                   </div>
 
-                  {form.type!=='Waitlist'&&!freeUsed&&(
+                  {form.type!=='Waitlist'&&!freeUsed&&!packUsed&&(
                     <div className="pay-box">
                       <div className="pay-title">Pay {getAmt(form.type)} AED</div>
                       <div className="pay-m">
                         <div className="pay-mname">Aani (instant · free)</div>
-                        <div className="pay-detail">Open your banking app, go to Payments, then Aani<br/>Send to: <strong>{AANI_NUM}</strong></div>
+                        <div className="pay-detail">Open your banking app, choose Aani, then Scan to pay. On your phone, save this code as a photo and pick it from your gallery on the scan screen.</div>
+                        <img src={AANI_QR} alt="Aani QR code for Keri Zeller Sports Clubs" width={180} height={180} style={{display:'block',margin:'10px auto 0',borderRadius:12,background:'#fff'}}/>
+                        <a href={AANI_QR} download="OVC-Aani-QR.png" style={{display:'block',textAlign:'center',fontSize:14,fontWeight:600,color:'#0b8f84',marginTop:6}}>Save the code</a>
                       </div>
                       <div className="pay-m">
-                        <div className="pay-mname">Bank Transfer</div>
+                        <div className="pay-mname">Bank transfer</div>
                         <div className="pay-detail">
                           Bank: <strong>{BANK_NAME}</strong><br/>
                           Name: <strong>{BANK_HOLDER}</strong><br/>
-                          IBAN: <strong>{BANK_IBAN}</strong><br/>
-                          SWIFT: <strong>{BANK_SWIFT}</strong>
+                          IBAN: <strong>{BANK_IBAN}</strong>{' '}
+                          <button type="button" onClick={()=>{try{navigator.clipboard.writeText(BANK_IBAN.replace(/\s/g,''));}catch{}}} style={{border:'none',background:'none',color:'#0b8f84',fontWeight:600,font:'inherit',cursor:'pointer',padding:0}}>Copy</button><br/>
+                          SWIFT: <strong>{BANK_SWIFT}</strong><br/>
+                          Reference: <strong>your name</strong>
                         </div>
                       </div>
                       <div style={{fontSize:13,color:'#8e8e93',marginTop:10,lineHeight:1.5}}>
-                        Payment must be received within 24 hours to hold your spot.
+                        Pay at least 24 hours before the game, or your spot moves to the waitlist. No cash payments.
+                      </div>
+                      <div style={{fontSize:13,color:'#0d1b5e',marginTop:10,lineHeight:1.5,background:'#eef0fb',borderRadius:10,padding:'8px 10px'}}>
+                        <strong>Pay ahead:</strong> 5 games for 175 AED or 10 games for 350 AED, valid 3 months. Transfer the amount with "Pack" and your name as the reference; Keri adds it to your card and your games are paid automatically.
                       </div>
                     </div>
                   )}
 
                   <div className="policy">
                     <strong>Cancellation Policy</strong>
-                    Payments must be made 24 hours in advance, or you will be moved to the waitlist. If you cancel less than 24 hours before the session, you are still required to pay for the session or find a replacement for your spot. Multiple late cancellations or no-shows will result in being placed on the waitlist for future sessions.
+                    Pay by bank transfer or Aani at least 24 hours before the game, or you will be moved to the waitlist. No cash payments, unless agreed with Keri directly. If you cancel less than 24 hours before the session, you are still required to pay for the session or find a replacement for your spot. Multiple late cancellations or no-shows will result in being placed on the waitlist for future sessions.
                   </div>
 
                   <WhoList session={sess} list={signups}/>
@@ -1103,7 +1117,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  {card&&<LoyaltyCard card={card} useFree={useFree} setUseFree={setUseFree}/>}
+                  {card&&<LoyaltyCard card={card} useFree={useFree} setUseFree={setUseFree} usePackGame={usePackGame} setUsePackGame={setUsePackGame} gamesOnly={form.type==='Games Only'}/>}
 
                   <label className="lbl">I'm joining for…</label>
                   {typeOpts.map(o=>(
@@ -1145,7 +1159,7 @@ export default function App() {
                     <>
                       <div className="policy" style={{marginTop:16}}>
                         <strong>Cancellation Policy</strong>
-                        Payments must be made 24 hours in advance, or you will be moved to the waitlist. If you cancel less than 24 hours before the session, you are still required to pay for the session or find a replacement for your spot. Multiple late cancellations or no-shows will result in being placed on the waitlist for future sessions.
+                        Pay by bank transfer or Aani at least 24 hours before the game, or you will be moved to the waitlist. No cash payments, unless agreed with Keri directly. If you cancel less than 24 hours before the session, you are still required to pay for the session or find a replacement for your spot. Multiple late cancellations or no-shows will result in being placed on the waitlist for future sessions.
                       </div>
                       <WhoList session={sess} list={signups}/>
                     </>
@@ -1343,6 +1357,7 @@ export default function App() {
 
             {/* ── SOCIAL GAME STATS ── */}
             {av==='sstats'&&tabsFor.includes('sstats')&&<StatsAdmin role={me.role} group="social"/>}
+            {av==='packs'&&tabsFor.includes('packs')&&<GamePacks players={players}/>}
 
             {/* ── MONEY (admin) ── */}
             {av==='money'&&tabsFor.includes('money')&&<MoneyAdmin readOnly={!String(me.role||'').split(',').includes('admin')}/>}

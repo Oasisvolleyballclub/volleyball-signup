@@ -3,6 +3,7 @@ import { getMe, can } from '@/lib/auth';
 import { logActivity, getSheets } from '@/lib/sheets';
 import { setGameCancelled } from '@/lib/trainingData';
 import { loyaltyFor } from '@/lib/loyalty';
+import { readPacks, packFor, usePack, refundPack } from '@/lib/packs';
 
 // VERSION: 14-SEP-2026-v3
 
@@ -159,7 +160,7 @@ export async function GET() {
         receive: r[6] || '',
       }));
 
-    // Auto-bump unpaid at 18h mark
+    // Unpaid 24 hours before the game → moved to the waitlist (club rule: pay by bank transfer or Aani 24h ahead)
     for (const sess of sessions) {
       if (!sess.date || !sess.time) continue;
       try {
@@ -171,7 +172,7 @@ export async function GET() {
         const [yr, mo, dy] = sess.date.split('-').map(Number);
         const sessTime = new Date(yr, mo - 1, dy, h, m || 0);
         const diff = sessTime - Date.now();
-        if (diff >= 0 && diff <= 18 * 3600 * 1000) {
+        if (diff >= 0 && diff <= 24 * 3600 * 1000) {
           const fd = toSheetDate(sess.date);
           const sr = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Sessions!A:K' });
           for (let i = 2; i < sr.data.values.length; i++) {
@@ -304,7 +305,7 @@ export async function POST(req) {
 
     // ── signup ───────────────────────────────────────────────
     if (body.action === 'signup') {
-      const { date, name, type, amount, isNew, friend, useFree } = body;
+      const { date, name, type, amount, isNew, friend, useFree, usePackGame } = body;
       const fd = toSheetDate(date);
       const ts = nowTs();
 
@@ -335,22 +336,29 @@ export async function POST(req) {
       const isHost = hostNames.includes(name.trim().toLowerCase());
       const finalHost = isHost ? 'Yes' : 'No';
       // Missed a game recently → waitlist until they pay by bank transfer (staff then promote them)
-      const payFirst = !isHost && type !== 'Waitlist' && !can(me, 'admin', 'host') && (await getRecentNoShows(s, name, fd)) > 0;
-      const finalType = isHost ? (type === 'Waitlist' ? 'Games Only' : type) : payFirst ? 'Waitlist' : type;
       // Loyalty card: a free game (amount 0, paid) if they've earned one
       let freeUsed = false;
-      if (useFree && !isHost && finalType !== 'Waitlist') {
+      if (useFree && !isHost && type !== 'Waitlist') {
         try { freeUsed = (await loyaltyFor(s, SHEET, name)).available > 0; } catch {}
       }
+      // Game pack: paid ahead, so this game is paid (a normal 35 AED game) and one game comes off the pack
+      let pack = null;
+      if (usePackGame && !isHost && !freeUsed && type === 'Games Only') {
+        try { pack = packFor(await readPacks(s), name, date); } catch {}
+      }
+      // Missed a game recently → waitlist until they pay by bank transfer (a pack or free game counts as paid)
+      const payFirst = !isHost && !freeUsed && !pack && type !== 'Waitlist' && !can(me, 'admin', 'host') && (await getRecentNoShows(s, name, fd)) > 0;
+      const finalType = isHost ? (type === 'Waitlist' ? 'Games Only' : type) : payFirst ? 'Waitlist' : type;
       const finalAmount = isHost || freeUsed ? 0 : amount;
-      const finalPaid = isHost || freeUsed ? 'Yes' : 'No';
+      const finalPaid = isHost || freeUsed || pack ? 'Yes' : 'No';
 
       const row = await findNextRow(s);
       await s.spreadsheets.values.update({
         spreadsheetId: SHEET, range: `Sessions!A${row}:K${row}`,
         valueInputOption: 'USER_ENTERED',
-        requestBody: { values: [['', fd, finalAmount, finalPaid, name.trim(), finalType, rating, 'Pending', 'Yes', finalHost, ts]] },
+        requestBody: { values: [['', fd, finalAmount, finalPaid, name.trim(), finalType, rating, pack ? 'Confirmed' : 'Pending', 'Yes', finalHost, ts]] },
       });
+      if (pack) await usePack(s, pack, date);
 
       // Friend request
       if (friend?.trim()) {
@@ -377,7 +385,7 @@ export async function POST(req) {
         });
       }
 
-      return NextResponse.json({ success: true, strikes, isHost, payFirst, freeUsed, wanted: payFirst ? type : undefined });
+      return NextResponse.json({ success: true, strikes, isHost, payFirst, freeUsed, packUsed: !!pack, packLeft: pack ? pack.left - 1 : undefined, wanted: payFirst ? type : undefined });
     }
 
     // ── remove ───────────────────────────────────────────────
@@ -471,6 +479,10 @@ export async function POST(req) {
         }
       }
 
+      // A game paid from a pack goes back on the pack
+      let refunded = false;
+      try { refunded = await refundPack(s, name, normDate(fd) || date); } catch {}
+
       // Log cancellation
       try {
         await s.spreadsheets.values.append({
@@ -480,7 +492,7 @@ export async function POST(req) {
         });
       } catch {}
 
-      return NextResponse.json({ success: true, promoted });
+      return NextResponse.json({ success: true, promoted, refunded });
     }
 
 
