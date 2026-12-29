@@ -1,10 +1,14 @@
-// Social games loyalty card: every 10th game is free.
+// Social games loyalty card: every 16th game is free (15 paid games earn 1 free).
+// Stamps expire 6 months after the game, so the 15 paid games must fall within 6 months.
+// A full card earns a free game and starts a new card; an earned free game does not expire.
 // A stamp = a paid social game played from LOYALTY_START (amount > 0, paid Yes/Cash,
 // not a no-show, not waitlist, not as host, date before today).
 // A free game used = a sign-up from LOYALTY_START with amount 0, paid Yes, not as host
 // (future sign-ups count too, so a free game can't be claimed twice).
 export const LOYALTY_START = '2027-01-01';
-export const PER_FREE = 9; // 9 paid games earn 1 free game (the 10th)
+export const PER_FREE = 15; // 15 paid games earn 1 free game (the 16th)
+export const STAMP_MONTHS = 6;
+const minusMonths = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - n); return d.toISOString().slice(0, 10); };
 
 const MON = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,sept:8,oct:9,nov:10,dec:11 };
 export function normDate(v) {
@@ -29,7 +33,7 @@ const key = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
 // rows: Sessions-style rows starting at column B: [Date, Amount, Paid, Name, Type, Rating, Status, Attended, Host]
 export function countCard(rows, name, today = todayUAE()) {
   const who = key(name);
-  let paid = 0, used = 0;
+  let paid = 0, used = 0; const dates = [];
   for (const r of rows) {
     if (key(r[3]) !== who) continue;
     const d = normDate(r[0]);
@@ -39,10 +43,21 @@ export function countCard(rows, name, today = todayUAE()) {
     const amount = Number(String(r[1] ?? '').replace(/[^\d.]/g, '')) || 0;
     const p = (r[2] || '').trim();
     if (amount === 0 && p === 'Yes') { used++; continue; }   // a free game
-    if (amount > 0 && (p === 'Yes' || p === 'Cash') && (r[7] || '').trim() !== 'No' && d < today) paid++;
+    if (amount > 0 && (p === 'Yes' || p === 'Cash') && (r[7] || '').trim() !== 'No' && d < today) { paid++; dates.push(d); }
   }
-  const earned = Math.floor(paid / PER_FREE);
-  return { stamps: paid - earned * PER_FREE, perFree: PER_FREE, available: Math.max(0, earned - used), paid, used, start: LOYALTY_START };
+  // Fill cards in date order; stamps older than 6 months (from the latest game) fall off.
+  dates.sort();
+  let card = [], earned = 0;
+  for (const d of dates) {
+    const cut = minusMonths(d, STAMP_MONTHS);
+    card = card.filter(x => x > cut); card.push(d);
+    if (card.length === PER_FREE) { earned++; card = []; }
+  }
+  const cutNow = minusMonths(today, STAMP_MONTHS);
+  card = card.filter(x => x > cutNow);
+  // When the oldest stamp on the card expires (so the player can see the clock)
+  const nextExpiry = card.length ? (() => { const d = new Date(card[0] + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + STAMP_MONTHS); return d.toISOString().slice(0, 10); })() : null;
+  return { stamps: card.length, perFree: PER_FREE, months: STAMP_MONTHS, nextExpiry, available: Math.max(0, earned - used), paid, used, start: LOYALTY_START };
 }
 
 // Sign-ups from the Sessions tab and every Archive_ tab.

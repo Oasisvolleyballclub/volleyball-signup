@@ -502,7 +502,7 @@ export default function App() {
         && !signups.find(s=>s.name.toLowerCase()===p.name.toLowerCase())).slice(0,6)
     : [];
 
-  // ── Loyalty card (every 10th game free) ───────────────────────
+  // ── Loyalty card (every 16th game free) ───────────────────────
   const [card,setCard]=useState(null);
   const [useFree,setUseFree]=useState(true);
   const [freeUsed,setFreeUsed]=useState(false);
