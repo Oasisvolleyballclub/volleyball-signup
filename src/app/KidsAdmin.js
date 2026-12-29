@@ -3,7 +3,8 @@ import { useState, useEffect, useCallback } from 'react';
 import Icon from './Icons';
 import { suggestFee, feeStatus, heldSessions, groupDays as gDays, PAY_METHODS } from '@/lib/kids';
 
-const AANI = '+971 50 198 6469';
+// Club business account, for fee reminders to parents
+const PAY_TEXT = 'Bank transfer: Wio Bank, KERI ZELLER SPORTS CLUBS AND FACILITIES MANAGEMENT AND OPERATION - L.L.C - S.P.C, IBAN AE77 0860 0000 0908 4715 850. Or Aani: scan our QR code https://volleyball-signup.vercel.app/aani-qr.png';
 
 const DAY_KEYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -841,7 +842,7 @@ export default function KidsAdmin({ role }) {
           const sg = suggestFee(term, g, f.plan, f.day, f.start);
           const st = feeStatus(existing, payOf(kid.id));
           const kp = payOf(kid.id);
-          const wa = existing && st.balance > 0 && kid.parentPhone ? `https://wa.me/${String(kid.parentPhone).replace(/\D/g, '').replace(/^0/, '971')}?text=${encodeURIComponent(`Hi ${String(kid.parentName || '').split(' ')[0] || 'there'}, the ${term.name} volleyball fee for ${kid.name.split(' ')[0]} is ${money(st.balance)} (${existing.sessions} sessions${existing.plan === 'Once a week' ? ', once a week' : ''}). You can pay by Aani to ${AANI}, or reply here for bank transfer details. Thank you! Oasis Volleyball Club`)}` : '';
+          const wa = existing && st.balance > 0 && kid.parentPhone ? `https://wa.me/${String(kid.parentPhone).replace(/\D/g, '').replace(/^0/, '971')}?text=${encodeURIComponent(`Hi ${String(kid.parentName || '').split(' ')[0] || 'there'}, the ${term.name} volleyball fee for ${kid.name.split(' ')[0]} is ${money(st.balance)} (${existing.sessions} sessions${existing.plan === 'Once a week' ? ', once a week' : ''}). You can pay by bank transfer or Aani, with ${kid.name.split(' ')[0]}'s name as the reference:\n\n${PAY_TEXT}\n\nThank you! Oasis Volleyball Club`)}` : '';
           return (
             <>
               <button className="back-btn" style={{ marginLeft: -6, marginTop: -4 }} onClick={() => { setFeeKid(null); setFee(null); }}><Icon n="back" size={20} />All fees</button>
