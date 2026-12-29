@@ -4,8 +4,9 @@
 import { useEffect, useState } from 'react';
 
 const AREA_COL = {
-  Schools: '#3d5afe', 'Social games': '#0d1b5e', "Women's team": '#d4537e', Kids: '#0a9e91',
-  Marketing: '#e07b00', Admin: '#1f9d55', Other: '#8e8e93',
+  // club colour code (src/lib/colors.js)
+  Schools: '#12cdbd', 'Social games': '#2f9e5f', "Women's team": '#d6408f', Kids: '#0d1b5e',
+  Marketing: '#3d5afe', Admin: '#c9a227', Other: '#8e8e93',
 };
 const nice = s => { if (!s) return ''; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
 const BLANK = { id: '', title: '', details: '', area: 'Other', for: 'Anyone', weekly: true };

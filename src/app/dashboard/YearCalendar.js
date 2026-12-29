@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useState } from 'react';
 
 export const CAL_COLORS = {
-  Ladies: '#f472b6',     // pink: women's team training
+  Ladies: '#d6408f',     // pink: women's training (club colour code, src/lib/colors.js)
   Tournament: '#db2777', // deep pink: women's team tournaments
   Social: '#2f9e5f',     // money green: social games
   ASA: '#12cdbd',        // turquoise: after-school activities (ECAs)
   Academy: '#0d1b5e',    // deep blue: teen academy (youth club)
-  Goal: '#e8c866',       // light gold: KPI goals, not secured yet
-  Competition: '#f8c4da', // light pink: women's competitions found or entered
+  Goal: '#dfbd52',       // gold: KPI goals, not secured yet
+  Competition: '#f6bfd7', // light pink: women's competitions found or entered
   Holiday: '#c7c7cc',
   Other: '#8e8e93',
 };

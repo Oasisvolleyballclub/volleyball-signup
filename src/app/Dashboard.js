@@ -100,7 +100,7 @@ export default function Dashboard({ isAdmin, hasKids, go }) {
       </>}
       {isAdmin && families > 0 && (
         <button className="db-card" onClick={() => go('kids')} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span className="gi" style={{ background: '#0a9e91', color: '#fff', width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center' }}><Icon n="youth" size={19} stroke={2} /></span>
+          <span className="gi" style={{ background: '#0d1b5e', color: '#fff', width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center' }}><Icon n="youth" size={19} stroke={2} /></span>
           <span style={{ flex: 1 }}><b>{families} {families === 1 ? 'family is' : 'families are'} waiting for a reply</b><span className="lsub" style={{ display: 'block', margin: 0 }}>Interested in kids volleyball</span></span>
           <Icon n="chevron" size={18} />
         </button>

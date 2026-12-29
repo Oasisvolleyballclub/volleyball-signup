@@ -1,3 +1,4 @@
+import { C } from './colors';
 // The club's agents (scheduled Claude tasks on Keri's account). Shown on the Agents page.
 // Keep in step with agents/*.md and the scheduled tasks. Times are Abu Dhabi time.
 export const AGENTS = [
@@ -25,6 +26,6 @@ export const AGENTS = [
 ];
 // Club colour code (from the KPI calendar): social green, women pink, ASA turquoise, youth academy navy,
 // goals yellow, ads/marketing blue. [border, background, text]
-export const AREA_COLORS = { Social: ['#2f9e5f', '#dcf1e4', '#134a29'], Youth: ['#0d1b5e', '#d6dcf6', '#0d1b5e'], Women: ['#d6408f', '#f9cde2', '#701541'],
-  Marketing: ['#3d5afe', '#e8ecff', '#22319a'], Money: ['#dfbd52', '#fcf3d3', '#5c4500'], Admin: ['#8e8e93', '#ececf1', '#3a3a3c'] };
+const t = c => [c.main, c.bg, c.ink];
+export const AREA_COLORS = { Social: t(C.social), Youth: t(C.academy), Women: t(C.women), Marketing: t(C.marketing), Money: t(C.money), Admin: t(C.admin) };
 export const AREAS = ['Social', 'Youth', 'Marketing', 'Money', 'Admin'];
