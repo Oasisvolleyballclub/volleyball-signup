@@ -83,6 +83,12 @@ export async function readKids(s) {
   }
   // Dec 2026: BISAD moved to Tuesday/Thursday (ECAs Year 1–3 Tue & Fri, Year 4–6 Thu) and Term 2 starts 5 Jan.
   // Only changes values that still hold the old defaults, so later edits in the app are kept.
+  // 29 Dec 2026: youth club times changed to U15 5:00–6:20 and U18 6:25–7:45 (only if still the old default)
+  const RETIME = { 'bisad-u15': ['5:00–6:30 pm', '5:00–6:20 pm'], 'bisad-u18': ['6:30–8:00 pm', '6:25–7:45 pm'] };
+  if (data.groups.some(g => RETIME[g.id] && g.time === RETIME[g.id][0])) {
+    data.groups = data.groups.map(g => (RETIME[g.id] && g.time === RETIME[g.id][0] ? { ...g, time: RETIME[g.id][1] } : g));
+    await writeKids(s, 'groups', data.groups);
+  }
   const MOVE = { 'bisad-y13': ['Mon,Fri', 'Tue,Fri'], 'bisad-y46': ['Wed', 'Thu'], 'bisad-u15': ['Mon,Wed', 'Tue,Thu'], 'bisad-u18': ['Mon,Wed', 'Tue,Thu'] };
   if (data.groups.some(g => MOVE[g.id] && g.days === MOVE[g.id][0])) {
     data.groups = data.groups.map(g => (MOVE[g.id] && g.days === MOVE[g.id][0] ? { ...g, days: MOVE[g.id][1] } : g));

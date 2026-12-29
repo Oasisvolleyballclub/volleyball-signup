@@ -217,7 +217,7 @@ export default function KidsAdmin({ role }) {
     return (
       <div className="page pad" style={{ paddingTop: 14 }}>
         <style>{CSS}</style>
-        <button className="back-btn" style={{ marginLeft: -6 }} onClick={() => setGForm(null)}><Icon n="back" size={20} />Groups</button>
+        <button className="back-btn" style={{ marginLeft: -6 }} onClick={() => setGForm(null)}><Icon n="back" size={20} />{f.id ? f.name || 'Group' : 'Groups'}</button>
         {errBox}
         <div className="fl"><label>Group name</label><input className="inp" value={f.name} onChange={e => set('name', e.target.value)} placeholder="BISAD U15" /></div>
         <div className="row2">
@@ -603,6 +603,9 @@ export default function KidsAdmin({ role }) {
       <div style={{ padding: '0 4px 14px' }}>
         <div className="ltitle" style={{ fontSize: 28 }}>{g.name}</div>
         <div className="lsub">{[g.years, daysLabel(g), g.time].filter(Boolean).join(' · ')}</div>
+        {isAdmin && <button className="btn-ghost" style={{ minHeight: 36, padding: 0, marginTop: 2, color: '#0b8f84', fontWeight: 600 }}
+          onClick={() => { setGForm({ id: g.id, name: g.name || '', school: g.school || '', days: g.days || '', time: g.time || '', years: g.years || '', coach: g.coach || '', active: g.active || 'Y', notes: g.notes || '', type: g.type || 'Club', coachCost: g.coachCost ?? '', hallCost: g.hallCost ?? '' }); window.scrollTo(0, 0); }}>
+          Edit group (days, time, coach)</button>}
       </div>
       {isAdmin && roster.some(p => p.parentPhone) && (
         <button className="btn-primary" style={{ width: '100%', background: '#1f9d55', marginBottom: 12 }}
