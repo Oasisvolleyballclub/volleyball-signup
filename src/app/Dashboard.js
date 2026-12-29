@@ -105,19 +105,9 @@ export default function Dashboard({ isAdmin, hasKids, go }) {
           <Icon n="chevron" size={18} />
         </button>
       )}
-      <a className="db-card" href="/manage#agents" style={{ display: 'flex', alignItems: 'center', gap: 12, textDecoration: 'none' }}>
-        <span style={{ background: '#12cdbd', color: '#0d1b5e', width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n="chat" size={19} stroke={2} /></span>
-        <span style={{ flex: 1 }}><b>Agents</b><span className="lsub" style={{ display: 'block', margin: 0 }}>See what each agent does, or give one a task</span></span>
-        <Icon n="chevron" size={18} />
-      </a>
-      <a className="db-card db-desk" href="/manage" style={{ alignItems: 'center', gap: 12, textDecoration: 'none' }}>
+      <a className="db-card" href="/manage" style={{ display: 'flex', alignItems: 'center', gap: 12, textDecoration: 'none' }}>
         <span style={{ background: '#0d1b5e', color: '#fff', width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n="globe" size={19} stroke={2} /></span>
-        <span style={{ flex: 1 }}><b>Program management</b><span className="lsub" style={{ display: 'block', margin: 0 }}>KPIs, agenda, finances and more, for your computer</span></span>
-        <Icon n="chevron" size={18} />
-      </a>
-      <a className="db-card" href="/api/export" download style={{ display: 'flex', alignItems: 'center', gap: 12, textDecoration: 'none' }}>
-        <span style={{ background: '#1f9d55', color: '#fff', width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n="save" size={19} stroke={2} /></span>
-        <span style={{ flex: 1 }}><b>Export all data</b><span className="lsub" style={{ display: 'block', margin: 0 }}>One Excel file: money summary plus every sheet, to date</span></span>
+        <span style={{ flex: 1 }}><b>Program management</b><span className="lsub" style={{ display: 'block', margin: 0 }}>KPIs, agenda, finances, agents and data export</span></span>
         <Icon n="chevron" size={18} />
       </a>
       {sc && (
