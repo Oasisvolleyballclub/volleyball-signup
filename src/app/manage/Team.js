@@ -87,6 +87,7 @@ export function Board({ d }) {
         {!j.status && (!who(j) || who(j) === d.me) && <button className="mg-link" onClick={() => quick({ action: 'take', id: j.id })}>I’ll do it</button>}
         {j.status === 'Taken' && <button className="mg-link" onClick={() => quick({ action: 'done', id: j.id })}>Mark done</button>}
         {!j.status && t.planner && <button className="mg-link" onClick={() => setAdd(j)}>Edit</button>}
+        {j.weekly && j.status !== 'Done' && !j.next && t.planner && <button className="mg-link" style={{ color: 'var(--dim)' }} onClick={() => quick({ action: 'skip', id: j.id })}>Skip this week</button>}
       </div>
     </div>;
   };

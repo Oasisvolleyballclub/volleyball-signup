@@ -6,7 +6,7 @@ import { isoToday } from '@/lib/training';
 export const TTAB = {
   title: 'To Do',
   cols: ['id', 'week', 'title', 'details', 'area', 'for', 'status', 'by', 'done', 'weekly', 'series', 'created'],
-  head: ['ID', 'Week (Monday)', 'Job', 'Details', 'Area', 'For (Anyone or a name)', 'Status (blank / Taken / Done)', 'Taken by', 'Done on', 'Weekly (Y/N)', 'Series', 'Added by'],
+  head: ['ID', 'Week (Monday)', 'Job', 'Details', 'Area', 'For (Anyone or a name)', 'Status (blank / Taken / Done / Skipped)', 'Taken by', 'Done on', 'Weekly (Y/N)', 'Series', 'Added by'],
 };
 export const AREAS = ['Schools', 'Social games', "Women's team", 'Kids', 'Marketing', 'Admin', 'Other'];
 
@@ -29,7 +29,7 @@ async function readRaw(s) {
     const o = { row: i + 2 };
     TTAB.cols.forEach((c, j) => { o[c] = r[j] === undefined ? '' : String(r[j]).trim(); });
     o.weekly = o.weekly.toUpperCase() === 'Y';
-    o.status = /^done$/i.test(o.status) ? 'Done' : /^taken$/i.test(o.status) ? 'Taken' : /^removed$/i.test(o.status) ? 'Removed' : '';
+    o.status = /^done$/i.test(o.status) ? 'Done' : /^taken$/i.test(o.status) ? 'Taken' : /^removed$/i.test(o.status) ? 'Removed' : /^skipped$/i.test(o.status) ? 'Skipped' : '';
     if (!o.for) o.for = 'Anyone';
     return o;
   }).filter(o => o.id && o.title);
@@ -79,8 +79,8 @@ export async function readJobs(s, { admin, growth } = {}) {
     for (const x of jobs) { const k = x.series || x.id; if (!latest[k] || x.week >= latest[k].week) latest[k] = x; }
     for (const x of Object.values(latest)) {
       if (!x.weekly) continue;
-      // A weekly job comes back once last week's one is done (an unfinished one just stays on the list)
-      if (x.week < week && x.status === 'Done') {
+      // A weekly job comes back once last week's one is done or skipped (an unfinished one just stays on the list)
+      if (x.week < week && (x.status === 'Done' || x.status === 'Skipped')) {
         add.push({ id: newId(), week, title: x.title, details: x.details, area: x.area, for: x.for, status: '', weekly: true, series: x.series || x.id, created: x.created });
       }
     }
@@ -89,5 +89,6 @@ export async function readJobs(s, { admin, growth } = {}) {
   // If two people opened the list at the same moment of a new week, keep one copy of each weekly job
   const seen = new Set();
   jobs = jobs.filter(x => { if (!x.weekly) return true; const k = (x.series || x.id) + '|' + x.week; if (seen.has(k)) return false; seen.add(k); return true; });
-  return { week, jobs: jobs.filter(x => x.status !== 'Removed') };
+  // Skipped = a weekly job that doesn't apply this week: hidden until it comes back next Monday
+  return { week, jobs: jobs.filter(x => x.status !== 'Removed' && x.status !== 'Skipped') };
 }

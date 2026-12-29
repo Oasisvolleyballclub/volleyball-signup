@@ -202,6 +202,7 @@ function Job({ j, me, planner, busy, act, edit, open, toggle }) {
             {!j.status && !j.next && <button className="td-link grey" onClick={() => act({ action: 'done', id: j.id })}>Mark as already done</button>}
             {j.status === 'Taken' && (mine || planner) && <button className="td-link grey" onClick={() => act({ action: 'release', id: j.id })}>{mine ? "Let it go" : 'Free it up'}</button>}
             {isDone && (mine || planner) && <button className="td-link grey" onClick={() => act({ action: 'undo', id: j.id })}>Undo</button>}
+            {planner && j.weekly && !isDone && !j.next && <button className="td-link grey" onClick={() => act({ action: 'skip', id: j.id })}>Skip this week</button>}
             {planner && <button className="td-link" onClick={edit}>Edit</button>}
           </div>
         </div>

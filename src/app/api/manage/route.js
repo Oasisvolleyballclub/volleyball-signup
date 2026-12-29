@@ -38,11 +38,21 @@ async function lists(s, me) {
 // Everything the weekly agenda needs besides the plan itself: what happened, and the calendar's events
 async function agenda(s) {
   const today = isoToday();
-  const [data, kids, manage, events] = await Promise.all([readAll(s, { money: true }), readKids(s), readManage(s), readEvents(s)]);
+  const [data, kids, manage, events, cfg] = await Promise.all([readAll(s, { money: true }), readKids(s), readManage(s), readEvents(s),
+    s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Config!A1:B500' })]);
   const t = computeTraining(data, today);
+  // Games already published in the app: they fill the agenda by themselves, so nobody types them twice
+  let open = [];
+  try { open = JSON.parse((cfg.data.values || []).find(r => r[0] === 'sessions')?.[1] || '[]'); } catch {}
+  const to24 = x => { const m = String(x || '').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i); if (!m) return ''; let h = Number(m[1]) % 12; if (/pm/i.test(m[3] || '')) h += 12; if (!m[3] && Number(m[1]) === 12) h = 12; return String(h).padStart(2, '0') + ':' + (m[2] || '00'); };
+  const published = open.filter(g => g.date >= today).map(g => {
+    const [a, b] = String(g.time || '').split(/\s*[–—-]\s*/), signed = data.signups.filter(r => r.date === g.date && r.name && !/^waitlist$/i.test(r.type)).length;
+    return { key: 'app' + (g.id || g.date), date: g.date, type: 'Social', title: g.title || 'Social game', start: to24(a) || '20:00', end: to24(b) || '22:00',
+      venue: g.location || '', coach: g.hosts || '', coachOk: true, fee: String(g.prices?.games || 35), players: `${signed} signed up of ${g.maxGames || 18}`, app: true };
+  });
   const kidsSessions = kids.groups.flatMap(g => heldSessions(kids, g).map(x => ({ date: x.date, type: /^eca$/i.test(g.type) ? 'ASA' : 'Academy', title: g.name, coach: g.coach, coachOk: true, count: kids.attendance.filter(a => a.playerId && a.groupId === g.id && a.date === x.date).length, cost: x.cost })));
   return {
-    today, events: events.map(({ row, ...e }) => e),
+    today, events: events.map(({ row, ...e }) => e), published,
     past: pastSessions({ games: buildGames(data.signups, data.gameMoney, today), signups: data.signups, training: { sessions: t.sessions, payments: data.payments }, kidsSessions, plan: manage.plan, today }),
   };
 }

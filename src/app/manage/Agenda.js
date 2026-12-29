@@ -29,7 +29,11 @@ export default function Agenda({ d, setD, arg = [] }) {
   const from = monday(day), days = Array.from({ length: 7 }, (_, i) => addDays(from, i)), to = days[6];
   const past = a.past.filter(x => x.date >= from && x.date <= to);
   const done = new Set(past.map(x => x.type + x.date));
-  const coming = to < a.today ? [] : expandPlan({ plan: d.plan, changes: d.changes, events: a.events, from: from > a.today ? from : a.today, to }).filter(x => !(x.date === a.today && done.has(x.type + x.date) && !x.goal));
+  // Games published in the app replace the plan's usual social game on that date
+  const pub = (a.published || []).filter(x => x.date >= from && x.date <= to && !done.has('Social' + x.date));
+  const pubDays = new Set(pub.map(x => x.date));
+  const coming = to < a.today ? [] : [...expandPlan({ plan: d.plan, changes: d.changes, events: a.events, from: from > a.today ? from : a.today, to })
+    .filter(x => !(x.date === a.today && done.has(x.type + x.date) && !x.goal) && !(x.type === 'Social' && !x.goal && pubDays.has(x.date))), ...pub];
   const all = [...past, ...coming].filter(x => goals || !x.goal);
   const items = all.filter(x => !who || names(x.coach).includes(who));
   const people = [...new Set([...d.team.filter(p => p.kind === 'Coach').map(p => p.name), ...d.plan.flatMap(p => names(p.coach))])];
