@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { getMe, can } from '@/lib/auth';
 import { logActivity } from '@/lib/sheets';
 import { setGameCancelled } from '@/lib/trainingData';
+import { loyaltyFor } from '@/lib/loyalty';
 
 // VERSION: 14-SEP-2026-v3
 
@@ -314,7 +315,7 @@ export async function POST(req) {
 
     // ── signup ───────────────────────────────────────────────
     if (body.action === 'signup') {
-      const { date, name, type, amount, isNew, friend } = body;
+      const { date, name, type, amount, isNew, friend, useFree } = body;
       const fd = toSheetDate(date);
       const ts = nowTs();
 
@@ -343,12 +344,17 @@ export async function POST(req) {
       const sess = sessions.find(s => s.date === date);
       const hostNames = (sess?.hosts || '').split(',').map(h => h.trim().toLowerCase());
       const isHost = hostNames.includes(name.trim().toLowerCase());
-      const finalAmount = isHost ? 0 : amount;
-      const finalPaid = isHost ? 'Yes' : 'No';
       const finalHost = isHost ? 'Yes' : 'No';
       // Missed a game recently → waitlist until they pay by bank transfer (staff then promote them)
       const payFirst = !isHost && type !== 'Waitlist' && !can(me, 'admin', 'host') && (await getRecentNoShows(s, name, fd)) > 0;
       const finalType = isHost ? (type === 'Waitlist' ? 'Games Only' : type) : payFirst ? 'Waitlist' : type;
+      // Loyalty card: a free game (amount 0, paid) if they've earned one
+      let freeUsed = false;
+      if (useFree && !isHost && finalType !== 'Waitlist') {
+        try { freeUsed = (await loyaltyFor(s, SHEET, name)).available > 0; } catch {}
+      }
+      const finalAmount = isHost || freeUsed ? 0 : amount;
+      const finalPaid = isHost || freeUsed ? 'Yes' : 'No';
 
       const row = await findNextRow(s);
       await s.spreadsheets.values.update({
@@ -382,7 +388,7 @@ export async function POST(req) {
         });
       }
 
-      return NextResponse.json({ success: true, strikes, isHost, payFirst, wanted: payFirst ? type : undefined });
+      return NextResponse.json({ success: true, strikes, isHost, payFirst, freeUsed, wanted: payFirst ? type : undefined });
     }
 
     // ── remove ───────────────────────────────────────────────
