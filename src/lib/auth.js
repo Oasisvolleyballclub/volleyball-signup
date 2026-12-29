@@ -10,7 +10,8 @@ export const ROLES = {
   growth: { label: 'Growth coordinator', tabs: ['dash', 'todo', 'money', 'schools'] },   // sees the numbers, changes nothing in Money
   schools: { label: 'School calls', tabs: ['todo', 'schools'] },
   volunteer: { label: 'Volunteer', tabs: ['todo'] },   // weekly to-do list only
-  planner: { label: 'To-do planner', tabs: ['todo'] },  // adds and edits to-do jobs (used by the Sunday planner agent)
+  planner: { label: 'To-do planner', tabs: ['todo'] },
+  social: { label: 'Social media', tabs: ['todo', 'media'] },  // Marketing page in Program management: campaigns, accounts, marketing agents  // adds and edits to-do jobs (used by the Sunday planner agent)
 };
 // A login can have several roles, saved as "host,ladies". The old "coach" role = ladies + kids.
 export function rolesOf(role) {
@@ -21,7 +22,7 @@ export function rolesOf(role) {
   return out.has('admin') ? ['admin'] : [...out];
 }
 
-const USERS = { title: 'Admin Users', head: ['Name', 'Roles (admin / host, ladies, kids, growth, schools, volunteer, planner)', 'Password (hashed)', 'Active (Y/N)', 'Created', 'Last Login'] };
+const USERS = { title: 'Admin Users', head: ['Name', 'Roles (admin / host, ladies, kids, growth, schools, social, volunteer, planner)', 'Password (hashed)', 'Active (Y/N)', 'Created', 'Last Login'] };
 export const COOKIE = 'ovc_session';
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 

@@ -14,6 +14,8 @@ const bad = (msg, status = 400) => NextResponse.json({ error: msg }, { status })
 const IDS = new Set(AGENTS.map(a => a.id));
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 
+const MEDIA_AGENTS = ['social-media-plan', 'game-announcement', 'group-photo-story'];
+
 export async function GET(req) {
   const s = getSheets();
   const me = await getMe(s, req);
@@ -23,16 +25,23 @@ export async function GET(req) {
     const { tasks } = await readAgentData(s);
     return NextResponse.json({ tasks: tasks.filter(t => t.agent === agent && t.status === 'Open') });
   }
-  if (!can(me, 'growth')) return bad('Please log in', 401);
+  if (can(me, 'growth')) {
+    const { tasks, runs } = await readAgentData(s);
+    return NextResponse.json({ agents: AGENTS, tasks: tasks.slice(-300).reverse(), runs: runs.slice(-500).reverse(), me: me.name });
+  }
+  if (!can(me, 'social')) return bad('Please log in', 401);
+  // Social media login: only the marketing agents
   const { tasks, runs } = await readAgentData(s);
-  return NextResponse.json({ agents: AGENTS, tasks: tasks.slice(-300).reverse(), runs: runs.slice(-500).reverse(), me: me.name });
+  const mine = x => MEDIA_AGENTS.includes(x.agent);
+  return NextResponse.json({ agents: AGENTS.filter(a => MEDIA_AGENTS.includes(a.id)), tasks: tasks.filter(mine).slice(-300).reverse(), runs: runs.filter(mine).slice(-500).reverse(), me: me.name });
 }
 
 export async function POST(req) {
   const s = getSheets();
   const me = await getMe(s, req);
   const b = await req.json().catch(() => ({}));
-  const staff = can(me, 'growth'), bot = can(me, 'planner');
+  const media = !can(me, 'growth') && can(me, 'social') && b.action === 'add_task' && MEDIA_AGENTS.includes(b.agent);
+  const staff = can(me, 'growth') || media, bot = can(me, 'planner');
   if (!staff && !bot) return bad('Please log in', 401);
 
   if (b.action === 'add_task') {
