@@ -322,7 +322,7 @@ export default function KidsAdmin({ role }) {
     const all = [...(data.interest || [])].sort((a, b) => (a.status === '' ? 0 : 1) - (b.status === '' ? 0 : 1) || b.date.localeCompare(a.date));
     // "Not now" = keep them posted about new places and days. "Archived" = no longer interested: kept, but never messaged.
     const notNow = x => x.status === 'Not now' || x.status === 'Not interested';
-    const VIEWS = [['open', 'Active', x => !x.status || x.status === 'Contacted'], ['later', 'Not now', notNow], ['registered', 'Joined', x => x.status === 'Registered'], ['archived', 'Archived', x => x.status === 'Archived']];
+    const VIEWS = [['open', 'Active', x => !x.status || x.status === 'Contacted'], ['later', 'Not now', notNow], ['wrong', 'Wrong time/place', x => x.status === 'Wrong time/place'], ['registered', 'Joined', x => x.status === 'Registered'], ['archived', 'Archived', x => x.status === 'Archived']];
     const view = VIEWS.find(v => v[0] === leadView) || VIEWS[0];
     const list = all.filter(view[2]);
     const groupOf = x => x.group || (Number(x.age) ? (Number(x.age) < 15 ? 'U15' : 'U18') : 'U18');
@@ -340,26 +340,44 @@ export default function KidsAdmin({ role }) {
           {VIEWS.map(v => <button key={v[0]} className={`n-btn${leadView === v[0] ? ' on' : ''}`} onClick={() => setLeadView(v[0])}>{v[1]} {all.filter(v[2]).length}</button>)}
         </div>
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          {list.length > 0 && (leadView === 'open' || leadView === 'later') && <button className="btn-primary" style={{ flex: 1, background: '#1f9d55' }} onClick={() => { setSent({}); setBulk({ title: 'families', sub: view[1], list: recipients(list),
+          {list.length > 0 && (leadView === 'open' || leadView === 'later' || leadView === 'wrong') && <button className="btn-primary" style={{ flex: 1, background: '#1f9d55' }} onClick={() => { setSent({}); setBulk({ title: 'families', sub: view[1], list: recipients(list),
             text: "Hi {name}, it's Keri from Oasis Volleyball Club. You asked about volleyball for {child} earlier, so I wanted to let you know: " }); window.scrollTo(0, 0); }}><Icon n="chat" size={18} />Message all</button>}
-          <button className="btn-outline" style={{ flex: 1 }} onClick={() => setAddFam(addFam ? null : { child: '', age: '', parentName: '', parentPhone: '', notes: '' })}>Add a family</button>
+          <button className="btn-outline" style={{ flex: 1 }} onClick={() => setAddFam(addFam ? null : { child: '', age: '', parentName: '', parentPhone: '', notes: '', area: '', canDo: '', status: leadView === 'wrong' ? 'Wrong time/place' : '' })}>Add a family</button>
         </div>
         {addFam && (
           <div className="card" style={{ padding: 14, marginBottom: 12 }}>
-            {[['child', "Child's name"], ['age', 'Age'], ['parentName', "Parent's name"], ['parentPhone', 'Parent WhatsApp'], ['notes', 'Notes (e.g. met at the BISAD event)']].map(([k, l]) => (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontWeight: 600 }}>
+              <input type="checkbox" style={{ width: 20, height: 20 }} checked={addFam.status === 'Wrong time/place'} onChange={e => setAddFam({ ...addFam, status: e.target.checked ? 'Wrong time/place' : '' })} />
+              Our time or place doesn't work for them
+            </label>
+            {[['child', "Child's name"], ['age', 'Age'], ['parentName', "Parent's name"], ['parentPhone', 'Parent WhatsApp'],
+              ...(addFam.status === 'Wrong time/place' ? [['area', 'Area (where they live or go to school)'], ['canDo', 'Days and times that would work']] : []),
+              ['notes', 'Notes (e.g. met at the BISAD event)']].map(([k, l]) => (
               <div key={k} className="fl" style={{ marginBottom: 8 }}><label>{l}</label><input className="inp" value={addFam[k]} inputMode={k === 'age' ? 'numeric' : k === 'parentPhone' ? 'tel' : undefined} onChange={e => setAddFam({ ...addFam, [k]: e.target.value })} /></div>
             ))}
             <button className="btn-primary" style={{ width: '100%' }} disabled={!!busy.addFam}
               onClick={async () => { if (await act('addFam', { action: 'add_interest', ...addFam })) setAddFam(null); }}>{busy.addFam ? 'Saving…' : 'Save family'}</button>
           </div>
         )}
+        {leadView === 'wrong' && list.length > 0 && (() => {
+          const tally = f => Object.entries(list.reduce((m, x) => { const k = (x[f] || '').trim(); if (k) m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
+          const areas = tally('area'), times = tally('canDo');
+          return (
+            <div className="card" style={{ padding: 14, marginBottom: 12, background: '#eef9f8' }}>
+              <div style={{ fontWeight: 700, marginBottom: 6 }}>{list.length} {list.length === 1 ? 'family' : 'families'} would join at another time or place</div>
+              {areas.length > 0 && <div className="lsub" style={{ color: '#0d1b5e' }}><b>Areas:</b> {areas.map(([k, n]) => `${k} (${n})`).join(', ')}</div>}
+              {times.length > 0 && <div className="lsub" style={{ color: '#0d1b5e', marginTop: 4 }}><b>Times:</b> {times.map(([k, n]) => `${k} (${n})`).join(', ')}</div>}
+            </div>
+          );
+        })()}
         {!list.length && <div className="lsub" style={{ padding: '0 4px' }}>No one here.</div>}
         {list.map(x => {
           const link = waLink(x.parentPhone, msg(x));
           return (
             <div key={x.id} className="card" style={{ padding: 14, marginBottom: 10, opacity: x.status === 'Archived' ? .55 : 1 }}>
               <div style={{ fontWeight: 600, fontSize: 17 }}>{x.child}{x.age ? `, ${x.age}` : ''}{x.group ? ` · ${x.group}` : ''}</div>
-              <div className="lsub" style={{ marginTop: 2 }}>{x.parentName} · {x.parentPhone} · {x.date}</div>
+              <div className="lsub" style={{ marginTop: 2 }}>{[x.parentName, x.parentPhone, x.date].filter(Boolean).join(' · ')}</div>
+              {(x.area || x.canDo) && <div className="lsub" style={{ marginTop: 4, color: '#0d1b5e' }}>{[x.area && `Area: ${x.area}`, x.canDo && `Can do: ${x.canDo}`].filter(Boolean).join(' · ')}</div>}
               <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
                 {link && <a className="btn-primary" style={{ flex: 1, background: '#1f9d55', minHeight: 44 }} href={link} target="_blank" rel="noreferrer"
                   onClick={() => { if (!x.status) act('lead' + x.id, { action: 'set_interest', id: x.id, status: 'Contacted' }); }}><Icon n="chat" size={18} />WhatsApp</a>}
@@ -370,7 +388,7 @@ export default function KidsAdmin({ role }) {
                     if (enrol?.id === x.id) setEnrol(null);
                     act('lead' + x.id, { action: 'set_interest', id: x.id, status: v });
                   }}>
-                  <option value="">New</option><option>Contacted</option><option>Registered</option><option>Not now</option><option>Archived</option>
+                  <option value="">New</option><option>Contacted</option><option>Registered</option><option>Not now</option><option>Wrong time/place</option><option>Archived</option>
                 </select>
               </div>
               <button className="kd-link" style={{ display: 'block', marginTop: 12, color: '#0d1b5e', background: 'none', border: 0, padding: 0, fontSize: 15, fontWeight: 600 }} onClick={async () => { try { await navigator.clipboard.writeText(msg(x)); setCopied(x.id); setTimeout(() => setCopied(c => (c === x.id ? null : c)), 2000); } catch { alert('Could not copy on this phone. Use the WhatsApp button instead.'); } }}>{copied === x.id ? 'Message copied' : 'Copy message'}</button>
