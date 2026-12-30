@@ -180,7 +180,21 @@ export async function POST(req) {
         if (!x) return bad('Not found');
         const STAT = ['', 'Contacted', 'Registered', 'Not now', 'Wrong time/place', 'Archived', 'Not interested'];
         if (body.status !== undefined) x.status = STAT.includes(body.status) ? body.status : '';
-        if (body.notes !== undefined) x.notes = String(body.notes).slice(0, 300);
+        // Edited details from the family card
+        if (body.child !== undefined) {
+          const child = String(body.child).trim().slice(0, 80);
+          if (!child) return bad('Add the child\'s name');
+          x.child = child;
+        }
+        if (body.parentPhone !== undefined) {
+          const phone = String(body.parentPhone).trim().slice(0, 30);
+          if (x.parentPhone && !phone.replace(/\D/g, '') && x.status !== 'Wrong time/place') return bad('Add a parent phone number');
+          x.parentPhone = phone;
+        }
+        if (body.parentName !== undefined) x.parentName = String(body.parentName).trim().slice(0, 80);
+        if (body.age !== undefined) x.age = String(body.age).replace(/\D/g, '').slice(0, 2);
+        if (body.group !== undefined) x.group = ['U15', 'U18'].includes(body.group) ? body.group : '';
+        if (body.notes !== undefined) x.notes = String(body.notes).trim().slice(0, 1000);
         if (body.area !== undefined) x.area = String(body.area).trim().slice(0, 80);
         if (body.canDo !== undefined) x.canDo = String(body.canDo).trim().slice(0, 120);
         await writeKids(s, 'interest', list);

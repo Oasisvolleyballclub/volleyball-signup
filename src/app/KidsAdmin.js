@@ -127,6 +127,7 @@ export default function KidsAdmin({ role }) {
   const [sent, setSent] = useState({});         // bulk: keys already opened in WhatsApp
   const [leadView, setLeadView] = useState('open'); // interested families filter: open | registered | no | all
   const [addFam, setAddFam] = useState(null);   // add a family by hand: { child, age, parentName, parentPhone, notes }
+  const [editFam, setEditFam] = useState(null); // interested family being edited: { id, child, age, group, parentName, parentPhone, area, canDo, notes }
   const [copied, setCopied] = useState(null);   // interested family whose message was just copied
   const isAdmin = role === 'admin';
 
@@ -379,6 +380,27 @@ export default function KidsAdmin({ role }) {
               <div style={{ fontWeight: 600, fontSize: 17 }}>{x.child}{x.age ? `, ${x.age}` : ''}{x.group ? ` · ${x.group}` : ''}</div>
               <div className="lsub" style={{ marginTop: 2 }}>{[x.parentName, x.parentPhone, x.date].filter(Boolean).join(' · ')}</div>
               {(x.area || x.canDo) && <div className="lsub" style={{ marginTop: 4, color: '#0d1b5e' }}>{[x.area && `Area: ${x.area}`, x.canDo && `Can do: ${x.canDo}`].filter(Boolean).join(' · ')}</div>}
+              {x.notes && editFam?.id !== x.id && <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 10, background: '#f2f2f7', fontSize: 15, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{x.notes}</div>}
+              {editFam?.id !== x.id ? (
+                <button className="btn-outline" style={{ marginTop: 10, width: '100%', minHeight: 44 }} onClick={() => setEditFam({ id: x.id, child: x.child || '', age: x.age || '', group: x.group || '', parentName: x.parentName || '', parentPhone: x.parentPhone || '', area: x.area || '', canDo: x.canDo || '', notes: x.notes || '' })}>{x.notes ? 'Edit details or notes' : 'Edit or add notes'}</button>
+              ) : (
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #ececf0' }}>
+                  <div className="fl" style={{ marginBottom: 8 }}><label>Notes</label><textarea className="inp" rows={3} maxLength={1000} value={editFam.notes} onChange={e => setEditFam({ ...editFam, notes: e.target.value })} /></div>
+                  {[['child', "Child's name"], ['age', 'Age'], ['parentName', "Parent's name"], ['parentPhone', 'Parent WhatsApp'], ['area', 'Area (where they live or go to school)'], ['canDo', 'Days and times that would work']].map(([k, l]) => (
+                    <div key={k} className="fl" style={{ marginBottom: 8 }}><label>{l}</label><input className="inp" value={editFam[k]} inputMode={k === 'age' ? 'numeric' : k === 'parentPhone' ? 'tel' : undefined}
+                      onChange={e => { const v = e.target.value; const n = Number(v); setEditFam({ ...editFam, [k]: v, ...(k === 'age' && n ? { group: n < 15 ? 'U15' : 'U18' } : {}) }); }} /></div>
+                  ))}
+                  <div className="n-sel" style={{ marginBottom: 10 }}>
+                    {['U15', 'U18'].map(k => <button key={k} className={`n-btn${editFam.group === k ? ' on' : ''}`} onClick={() => setEditFam({ ...editFam, group: k })}>{k}</button>)}
+                  </div>
+                  {x.playerId && <div className="lsub" style={{ marginBottom: 10 }}>This changes the families list only. Edit the player in their group too.</div>}
+                  {errBox}
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button className="btn-outline" style={{ flex: 1 }} onClick={() => setEditFam(null)}>Cancel</button>
+                    <button className="btn-primary" style={{ flex: 2 }} disabled={!!busy['lead' + x.id]}
+                      onClick={async () => { if (await act('lead' + x.id, { action: 'set_interest', ...editFam })) setEditFam(null); }}>{busy['lead' + x.id] ? 'Saving…' : 'Save'}</button>
+                  </div>
+                </div>)}
               <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
                 {link && <a className="btn-primary" style={{ flex: 1, background: '#1f9d55', minHeight: 44 }} href={link} target="_blank" rel="noreferrer"
                   onClick={() => { if (!x.status) act('lead' + x.id, { action: 'set_interest', id: x.id, status: 'Contacted' }); }}><Icon n="chat" size={18} />WhatsApp</a>}
