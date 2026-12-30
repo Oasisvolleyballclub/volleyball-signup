@@ -8,13 +8,16 @@ const nice = d => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { d
 
 export default function GamePacks({ players = [] }) {
   const [d, setD] = useState(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const [form, setForm] = useState(null), [show, setShow] = useState('active');
+  const [form, setForm] = useState(null), [show, setShow] = useState('active'), [msg, setMsg] = useState('');
   const load = () => fetch('/api/packs', { cache: 'no-store' }).then(r => r.json()).then(j => (j.error ? setErr(j.error) : setD(j))).catch(() => setErr('Could not load'));
   useEffect(() => { load(); }, []);
   const send = async body => {
     setBusy(true); setErr('');
     try { const r = await fetch('/api/packs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json();
-      if (!r.ok || j.error) throw new Error(j.error || 'Could not save'); setD(j); return true; } catch (e) { setErr(e.message); return false; } finally { setBusy(false); }
+      if (!r.ok || j.error) throw new Error(j.error || 'Could not save'); setD(j);
+      if (body.action === 'settle') setMsg(j.settled?.length ? `Paid ${j.settled.length} unpaid game${j.settled.length > 1 ? 's' : ''} from the pack (${j.settled.join(', ')}).` : 'No unpaid games found for this player.');
+      if (body.action === 'add') setMsg(j.settled?.length ? `Pack added. It first paid ${j.settled.length} unpaid game${j.settled.length > 1 ? 's' : ''} (${j.settled.join(', ')}).` : 'Pack added.');
+      return true; } catch (e) { setErr(e.message); return false; } finally { setBusy(false); }
   };
   if (!d) return <div className="pad"><div className="lsub">{err || 'Loading…'}</div></div>;
   const active = p => p.left > 0 && d.today <= p.validUntil;
@@ -23,10 +26,10 @@ export default function GamePacks({ players = [] }) {
   return (
     <div className="pad" style={{ paddingTop: 14 }}>
       <div style={{ padding: '0 4px 12px' }}>
-        <div className="ltitle">Game packs</div>
-        <div className="lsub">5 games 175 AED or 10 games 350 AED, valid 3 months. When the transfer arrives, add the pack here. The player's sign-ups are then paid from it automatically.</div>
+        <div className="lsub">5 games 175 AED or 10 games 350 AED, valid 3 months. When the transfer arrives, add the pack here. It first pays any unpaid games, then the player's next sign-ups are paid from it automatically.</div>
       </div>
       {err && <div className="alert-err" style={{ marginBottom: 10 }}><span>{err}</span></div>}
+      {msg && <div style={{ marginBottom: 10, padding: '10px 12px', borderRadius: 12, background: '#e8f6ee', color: '#1f7a45', fontSize: 15 }}>{msg}</div>}
       <button className="btn-primary btn-teal" style={{ marginBottom: 12 }} onClick={() => setForm(form ? null : { player: '', games: 5, date: d.today, method: 'Bank transfer' })}>{form ? 'Close' : 'Add a pack'}</button>
       {form && (
         <div className="card" style={{ padding: 14, marginBottom: 12 }}>
@@ -43,8 +46,8 @@ export default function GamePacks({ players = [] }) {
           <button className="btn-primary" disabled={busy || !form.player.trim()} onClick={async () => { if (await send({ action: 'add', ...form })) setForm(null); }}>{busy ? 'Saving…' : `Add ${form.games} games for ${form.player || '…'}`}</button>
         </div>
       )}
-      <div className="td-seg" style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
-        {[['active', 'Active'], ['old', 'Used up or expired']].map(([k, l]) => <button key={k} className={show === k ? 'on' : ''} onClick={() => setShow(k)} style={{ flex: 1 }}>{l}</button>)}
+      <div className="n-sel" style={{ marginBottom: 10 }}>
+        {[['active', 'Active'], ['old', 'Used up or expired']].map(([k, l]) => <button key={k} className={`n-btn${show === k ? ' on' : ''}`} onClick={() => setShow(k)}>{l}</button>)}
       </div>
       {!list.length && <div className="lsub" style={{ padding: '0 4px' }}>{show === 'active' ? 'No active packs yet.' : 'Nothing here.'}</div>}
       {list.map(p => (
@@ -55,6 +58,8 @@ export default function GamePacks({ players = [] }) {
           </div>
           <div className="lsub" style={{ marginTop: 4 }}>{p.price} AED · paid {nice(p.date)}{p.method ? ` by ${p.method}` : ''} · valid until {nice(p.validUntil)}</div>
           {p.dates.length > 0 && <div className="lsub" style={{ marginTop: 4 }}>Used on: {p.dates.map(x => nice(x).replace(/ \d{4}$/, '')).join(', ')}</div>}
+          {p.left > 0 && <button style={{ marginTop: 8, marginRight: 16, border: 'none', background: 'none', color: '#0b8f84', fontWeight: 600, padding: 0, cursor: 'pointer' }} disabled={busy}
+            onClick={() => send({ action: 'settle', id: p.id })}>Pay unpaid games from this pack</button>}
           {p.dates.length === 0 && <button className="td-link red" style={{ marginTop: 8, border: 'none', background: 'none', color: '#b42318', fontWeight: 600, padding: 0, cursor: 'pointer' }} disabled={busy}
             onClick={() => { if (window.confirm(`Delete ${p.player}'s pack? Only do this if it was added by mistake.`)) send({ action: 'delete', id: p.id }); }}>Delete (added by mistake)</button>}
         </div>

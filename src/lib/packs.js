@@ -4,6 +4,7 @@
 // only keeps the count. Cancelling a game paid from a pack gives the game back.
 import { SHEET, rng, ensureTabs } from '@/lib/sheets';
 import { genId } from '@/lib/kidsData';
+import { normDate } from '@/lib/dates';
 
 export const PACKS = { title: 'Game Packs', cols: ['id', 'date', 'player', 'games', 'price', 'validUntil', 'used', 'usedDates', 'method', 'notes', 'by'],
   head: ['ID', 'Paid on', 'Player', 'Games', 'Price (AED)', 'Valid until', 'Games used', 'Games used on (dates)', 'Paid by (Bank / Aani)', 'Notes', 'Added by'] };
@@ -42,14 +43,44 @@ export async function refundPack(s, name, date) {
   if (!p) return false;
   const i = p.dates.lastIndexOf(date); p.dates = p.dates.filter((_, j) => j !== i); await write(s, p); return true;
 }
+// A new pack first pays the player's unpaid social games (oldest first), then the rest stays on the pack.
+// Unpaid = Paid "No", amount > 0, not host, not waitlist, not cancelled (no-shows still owe, so they count).
+export async function settleUnpaid(s, pack) {
+  const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET, range: 'Sessions!A:K' });
+  const rows = r.data.values || [];
+  const owed = [];
+  for (let i = 3; i < rows.length; i++) {
+    const row = rows[i] || [];
+    if (key(row[4]) !== key(pack.player)) continue;
+    const paid = String(row[3] || '').trim(), amt = Number(row[2]) || 0;
+    const type = String(row[5] || '').trim(), status = String(row[7] || '').trim(), host = String(row[9] || '').trim();
+    if (paid !== 'No' || amt <= 0 || host === 'Yes' || type === 'Waitlist' || /cancel/i.test(status)) continue;
+    const d = normDate(row[1]); if (!d) continue;
+    owed.push({ row: i + 1, date: d, status });
+  }
+  owed.sort((a, b) => a.date.localeCompare(b.date));
+  const use = owed.slice(0, pack.left);
+  for (const o of use) {
+    await s.spreadsheets.values.update({ spreadsheetId: SHEET, range: `Sessions!D${o.row}`, valueInputOption: 'RAW', requestBody: { values: [['Yes']] } });
+    if (/pending/i.test(o.status))
+      await s.spreadsheets.values.update({ spreadsheetId: SHEET, range: `Sessions!H${o.row}`, valueInputOption: 'RAW', requestBody: { values: [['Confirmed']] } });
+    pack.dates.push(o.date);
+  }
+  if (use.length) await write(s, pack);
+  return use.map(o => o.date);
+}
+
 export async function addPack(s, { player, games, date, method, notes, by }) {
   const opt = PACK_OPTIONS.find(o => o.games === Number(games));
   if (!opt) throw new Error('Choose 5 or 10 games');
   const d = new Date(date + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + PACK_MONTHS);
   const until = d.toISOString().slice(0, 10);
   await ensureTabs(s, [PACKS]);
+  const id = genId();
   await s.spreadsheets.values.append({ spreadsheetId: SHEET, range: rng(PACKS.title, 'A:K'), valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS',
-    requestBody: { values: [[genId(), date, player.trim(), String(opt.games), String(opt.price), until, '0', '', method || '', notes || '', by || '']] } });
+    requestBody: { values: [[id, date, player.trim(), String(opt.games), String(opt.price), until, '0', '', method || '', notes || '', by || '']] } });
+  const pack = (await readPacks(s)).find(p => p.id === id);
+  return pack ? settleUnpaid(s, pack) : [];
 }
 export async function deletePack(s, id) {
   const p = (await readPacks(s)).find(x => x.id === id);
