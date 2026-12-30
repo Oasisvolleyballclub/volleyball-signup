@@ -1278,7 +1278,7 @@ export default function App() {
                 )}
                 <div className="sec" style={{marginTop:28}}>More</div>
                 <div className="glist">
-                  {SOCIAL.filter(t=>['players','history'].includes(t.key)&&tabsFor.includes(t.key)).map(t=>(
+                  {SOCIAL.filter(t=>['players','packs','history'].includes(t.key)&&tabsFor.includes(t.key)).map(t=>(
                     <button key={t.key} className="grow" onClick={()=>goSection(t.key)}>
                       <span className="gi" style={{background:t.color}}><Icon n={t.icon} size={17} stroke={2}/></span>
                       <span className="gt">{t.label}<span style={{display:'block',fontSize:13,color:'#6e6e73',marginTop:1}}>{t.key==='players'?`${players.length} players · ratings and setters`:t.sub}</span></span>
