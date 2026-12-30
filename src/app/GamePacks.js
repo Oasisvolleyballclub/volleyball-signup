@@ -15,6 +15,7 @@ export default function GamePacks({ players = [] }) {
     setBusy(true); setErr('');
     try { const r = await fetch('/api/packs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json();
       if (!r.ok || j.error) throw new Error(j.error || 'Could not save'); setD(j);
+      if (body.action === 'giveback') setMsg(body.date ? `Game on ${nice(body.date)} given back to the pack.` : 'All games given back to the pack.');
       if (body.action === 'settle') setMsg(j.settled?.length ? `Paid ${j.settled.length} unpaid game${j.settled.length > 1 ? 's' : ''} from the pack (${j.settled.join(', ')}).` : 'No unpaid games found for this player.');
       if (body.action === 'add') setMsg(j.settled?.length ? `Pack added. It first paid ${j.settled.length} unpaid game${j.settled.length > 1 ? 's' : ''} (${j.settled.join(', ')}).` : 'Pack added.');
       return true; } catch (e) { setErr(e.message); return false; } finally { setBusy(false); }
@@ -57,7 +58,18 @@ export default function GamePacks({ players = [] }) {
             <div style={{ fontWeight: 800, fontSize: 20, color: p.left ? '#2f9e5f' : '#8e8e93' }}>{p.left} <span style={{ fontSize: 13, fontWeight: 600 }}>of {p.games} left</span></div>
           </div>
           <div className="lsub" style={{ marginTop: 4 }}>{p.price} AED · paid {nice(p.date)}{p.method ? ` by ${p.method}` : ''} · valid until {nice(p.validUntil)}</div>
-          {p.dates.length > 0 && <div className="lsub" style={{ marginTop: 4 }}>Used on: {p.dates.map(x => nice(x).replace(/ \d{4}$/, '')).join(', ')}</div>}
+          {p.dates.length > 0 && <div style={{ marginTop: 8 }}>
+            <div className="lsub" style={{ marginBottom: 6 }}>Used on (tap × to give a game back to the pack):</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {p.dates.map((x, k) => <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#f2f2f7', borderRadius: 999, padding: '4px 6px 4px 12px', fontSize: 14 }}>
+                {nice(x).replace(/ \d{4}$/, '')}
+                <button aria-label="Give back" disabled={busy} onClick={() => { if (window.confirm(`Give the ${nice(x)} game back to ${p.player}'s pack? The game itself stays marked as paid.`)) send({ action: 'giveback', id: p.id, date: x }); }}
+                  style={{ border: 'none', background: '#d1d1d6', color: '#1c1c1e', borderRadius: 999, width: 22, height: 22, lineHeight: '20px', padding: 0, cursor: 'pointer', fontWeight: 700 }}>×</button>
+              </span>)}
+            </div>
+            <button disabled={busy} onClick={() => { if (window.confirm(`Undo: give all ${p.dates.length} games back to ${p.player}'s pack? The games themselves stay marked as paid.`)) send({ action: 'giveback', id: p.id }); }}
+              style={{ marginTop: 8, border: 'none', background: 'none', color: '#b42318', fontWeight: 600, padding: 0, cursor: 'pointer' }}>Undo: give all games back</button>
+          </div>}
           {p.left > 0 && <button style={{ marginTop: 8, marginRight: 16, border: 'none', background: 'none', color: '#0b8f84', fontWeight: 600, padding: 0, cursor: 'pointer' }} disabled={busy}
             onClick={() => send({ action: 'settle', id: p.id })}>Pay unpaid games from this pack</button>}
           {p.dates.length === 0 && <button className="td-link red" style={{ marginTop: 8, border: 'none', background: 'none', color: '#b42318', fontWeight: 600, padding: 0, cursor: 'pointer' }} disabled={busy}

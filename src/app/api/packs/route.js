@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server';
 import { getSheets, logActivity } from '@/lib/sheets';
 import { getMe, isAdmin } from '@/lib/auth';
-import { readPacks, addPack, deletePack, settleUnpaid } from '@/lib/packs';
+import { readPacks, addPack, deletePack, settleUnpaid, giveBack } from '@/lib/packs';
 import { isoToday } from '@/lib/training';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +32,9 @@ export async function POST(req) {
       if (!pack) return bad('Pack not found');
       settled = await settleUnpaid(s, pack);
       await logActivity(s, me, 'Game pack used for unpaid games', `${pack.player} · ${settled.length}`);
+    } else if (b.action === 'giveback') {
+      const p = await giveBack(s, b.id, b.date || '');
+      await logActivity(s, me, 'Game pack: games given back', `${p.player} · ${b.date || 'all'}`);
     } else if (b.action === 'delete') {
       await deletePack(s, b.id);
       await logActivity(s, me, 'Game pack deleted', b.id);

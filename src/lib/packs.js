@@ -70,6 +70,15 @@ export async function settleUnpaid(s, pack) {
   return use.map(o => o.date);
 }
 
+// Undo: give games back to the pack (all, or one date). The games themselves stay as they are (paid).
+export async function giveBack(s, id, date) {
+  const p = (await readPacks(s)).find(x => x.id === id);
+  if (!p) throw new Error('Pack not found');
+  if (date) { const i = p.dates.lastIndexOf(date); if (i < 0) return p; p.dates = p.dates.filter((_, j) => j !== i); }
+  else p.dates = [];
+  await write(s, p); return p;
+}
+
 export async function addPack(s, { player, games, date, method, notes, by }) {
   const opt = PACK_OPTIONS.find(o => o.games === Number(games));
   if (!opt) throw new Error('Choose 5 or 10 games');
