@@ -15,6 +15,7 @@ export default function GamePacks({ players = [] }) {
     setBusy(true); setErr('');
     try { const r = await fetch('/api/packs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json();
       if (!r.ok || j.error) throw new Error(j.error || 'Could not save'); setD(j);
+      if (body.action === 'settle') setMsg(j.settled?.length ? `Paid ${j.settled.length} unpaid game${j.settled.length > 1 ? 's' : ''} from the pack (${j.settled.join(', ')}).` : 'No unpaid games found for this player.');
       if (body.action === 'add') setMsg(j.settled?.length ? `Pack added. It first paid ${j.settled.length} unpaid game${j.settled.length > 1 ? 's' : ''} (${j.settled.join(', ')}).` : 'Pack added.');
       return true; } catch (e) { setErr(e.message); return false; } finally { setBusy(false); }
   };
@@ -57,6 +58,8 @@ export default function GamePacks({ players = [] }) {
           </div>
           <div className="lsub" style={{ marginTop: 4 }}>{p.price} AED · paid {nice(p.date)}{p.method ? ` by ${p.method}` : ''} · valid until {nice(p.validUntil)}</div>
           {p.dates.length > 0 && <div className="lsub" style={{ marginTop: 4 }}>Used on: {p.dates.map(x => nice(x).replace(/ \d{4}$/, '')).join(', ')}</div>}
+          {p.left > 0 && <button style={{ marginTop: 8, marginRight: 16, border: 'none', background: 'none', color: '#0b8f84', fontWeight: 600, padding: 0, cursor: 'pointer' }} disabled={busy}
+            onClick={() => send({ action: 'settle', id: p.id })}>Pay unpaid games from this pack</button>}
           {p.dates.length === 0 && <button className="td-link red" style={{ marginTop: 8, border: 'none', background: 'none', color: '#b42318', fontWeight: 600, padding: 0, cursor: 'pointer' }} disabled={busy}
             onClick={() => { if (window.confirm(`Delete ${p.player}'s pack? Only do this if it was added by mistake.`)) send({ action: 'delete', id: p.id }); }}>Delete (added by mistake)</button>}
         </div>
