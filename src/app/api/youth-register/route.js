@@ -2,7 +2,7 @@
 // Adds the child to the right Kids group, with parent details and a term fee for the chosen plan.
 import { NextResponse } from 'next/server';
 import { getSheets, logActivity } from '@/lib/sheets';
-import { readKids, appendKids, genId } from '@/lib/kidsData';
+import { readKids, appendKids, writeKids, genId } from '@/lib/kidsData';
 import { enrolYouth, findYouthGroup } from '@/lib/youthEnrol';
 
 export const dynamic = 'force-dynamic';
@@ -57,13 +57,25 @@ export async function POST(req) {
       `Plan: ${plan}${plan === 'Once a week' && f.day ? ` (${clip(f.day, 12)})` : ''}`,
       (clip(f.emergency_name) || clip(f.emergency_phone)) && `Emergency: ${clip(f.emergency_name, 80)} ${clip(f.emergency_phone, 30)}`.trim(),
       f.terms ? 'Terms agreed' : '', f.medical_consent ? 'First aid consent given' : ''].filter(Boolean).join(' · ');
-    await enrolYouth(s, data, g, {
+    const rec = await enrolYouth(s, data, g, {
       name, year: clip(f.school_year, 20), dob: clip(f.dob, 10),
       parentName: clip(f.parent_name, 100), parentPhone: clip(f.parent_phone, 30), parentEmail: clip(f.parent_email, 120),
       medical: /^(none|no|n\/a|-)?$/i.test(clip(f.medical)) ? '' : clip(f.medical, 500),
       photo: /^y/i.test(clip(f.photo_consent)) ? 'Y' : /^n/i.test(clip(f.photo_consent)) ? 'N' : '',
       notes,
     }, plan, day, 'From website registration');
+    // Also list the family under Interested families → Joined, so every registration is in one place
+    const ph = String(f.parent_phone).replace(/\D/g, '').slice(-9);
+    const list = data.interest || [];
+    const lead = list.find(x => String(x.parentPhone).replace(/\D/g, '').slice(-9) === ph && x.child.toLowerCase() === name.toLowerCase());
+    const grp = g.name.toUpperCase().includes('U18') ? 'U18' : 'U15';
+    if (lead) {
+      if (lead.status !== 'Registered' || !lead.playerId) { lead.status = 'Registered'; lead.playerId = rec.id; lead.group = grp; await writeKids(s, 'interest', list); }
+    } else {
+      const age = parseInt(clip(f.age, 3), 10);
+      await appendKids(s, 'interest', [{ id: genId(), date: new Date().toISOString().slice(0, 10), child: name, age: Number.isFinite(age) ? String(age) : '',
+        group: grp, parentName: clip(f.parent_name, 100), parentPhone: clip(f.parent_phone, 30), status: 'Registered', notes: 'Registered', playerId: rec.id, area: '', canDo: '' }]);
+    }
     await logActivity(s, { name: 'Website', role: 'public' }, 'youth registration', `${name} · ${g.name} · ${plan}`);
     return reply(req, { ok: true, group: g.name });
   } catch (e) {
