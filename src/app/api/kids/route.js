@@ -216,7 +216,7 @@ export async function POST(req) {
         const DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
         const player = await enrolYouth(s, data, g, {
           name: x.child, parentName: x.parentName, parentPhone: x.parentPhone,
-          notes: ['From Interested families', x.age && `Age ${x.age}`, `Plan: ${plan}${day ? ` (${DAYN[Number(day)]})` : ''}`].filter(Boolean).join(' · '),
+          notes: ['From Interested families', x.age && `Age ${x.age}`, `Plan: ${plan}${day ? ` (${DAYN[Number(day)]})` : ''}`, x.notes].filter(Boolean).join(' · ').slice(0, 2000),
         }, plan, day, 'Registered by ' + me.name);
         x.status = 'Registered'; x.playerId = player.id; x.group = key.toUpperCase();
         await writeKids(s, 'interest', list);
