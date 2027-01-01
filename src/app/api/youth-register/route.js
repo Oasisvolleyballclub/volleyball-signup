@@ -3,7 +3,7 @@
 import { NextResponse } from 'next/server';
 import { getSheets, logActivity } from '@/lib/sheets';
 import { readKids, appendKids, writeKids, genId } from '@/lib/kidsData';
-import { enrolYouth, findYouthGroup } from '@/lib/youthEnrol';
+import { findYouthGroup } from '@/lib/youthEnrol';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,37 +47,32 @@ export async function POST(req) {
       return reply(req, { ok: true, group });
     }
 
+    // Full registration form: saved to Interested families (Active) so Keri can contact them first.
+    // She marks them "Registered" in the app, which adds them to the group with a term fee.
     const data = await readKids(s);
     const g = findYouthGroup(data, clip(f.group, 10));
-    if (!g) return reply(req, { ok: false, error: 'Group not found' }, 400);
-
+    const grp = g ? (g.name.toUpperCase().includes('U18') ? 'U18' : 'U15') : clip(f.group, 10).toUpperCase();
     const plan = clip(f.plan) === 'Once a week' ? 'Once a week' : 'Twice a week';
-    const day = plan === 'Once a week' ? (DAY[clip(f.day).toLowerCase()] ?? '') : '';
-    const notes = ['Website registration', clip(f.gender, 20), clip(f.school, 120), clip(f.level, 60) && `Level: ${clip(f.level, 60)}`,
-      `Plan: ${plan}${plan === 'Once a week' && f.day ? ` (${clip(f.day, 12)})` : ''}`,
+    const medical = /^(none|no|n\/a|-)?$/i.test(clip(f.medical)) ? '' : clip(f.medical, 500);
+    const photo = /^y/i.test(clip(f.photo_consent)) ? 'Photos OK' : /^n/i.test(clip(f.photo_consent)) ? 'No photos' : '';
+    const notes = ['Website registration', `Plan: ${plan}${plan === 'Once a week' && f.day ? ` (${clip(f.day, 12)})` : ''}`,
+      clip(f.parent_email, 120), clip(f.gender, 20), clip(f.school, 120), clip(f.school_year, 20) && `Year ${clip(f.school_year, 20)}`,
+      clip(f.dob, 10) && `Born ${clip(f.dob, 10)}`, clip(f.level, 60) && `Level: ${clip(f.level, 60)}`, medical && `Medical: ${medical}`, photo,
       (clip(f.emergency_name) || clip(f.emergency_phone)) && `Emergency: ${clip(f.emergency_name, 80)} ${clip(f.emergency_phone, 30)}`.trim(),
       f.terms ? 'Terms agreed' : '', f.medical_consent ? 'First aid consent given' : ''].filter(Boolean).join(' · ');
-    const rec = await enrolYouth(s, data, g, {
-      name, year: clip(f.school_year, 20), dob: clip(f.dob, 10),
-      parentName: clip(f.parent_name, 100), parentPhone: clip(f.parent_phone, 30), parentEmail: clip(f.parent_email, 120),
-      medical: /^(none|no|n\/a|-)?$/i.test(clip(f.medical)) ? '' : clip(f.medical, 500),
-      photo: /^y/i.test(clip(f.photo_consent)) ? 'Y' : /^n/i.test(clip(f.photo_consent)) ? 'N' : '',
-      notes,
-    }, plan, day, 'From website registration');
-    // Also list the family under Interested families → Joined, so every registration is in one place
     const ph = String(f.parent_phone).replace(/\D/g, '').slice(-9);
     const list = data.interest || [];
     const lead = list.find(x => String(x.parentPhone).replace(/\D/g, '').slice(-9) === ph && x.child.toLowerCase() === name.toLowerCase());
-    const grp = g.name.toUpperCase().includes('U18') ? 'U18' : 'U15';
+    let age = parseInt(clip(f.age, 3), 10);
+    if (!Number.isFinite(age) && clip(f.dob, 10)) { const d = new Date(clip(f.dob, 10)); if (!isNaN(d)) age = Math.floor((Date.now() - d) / 3.15576e10); }
     if (lead) {
-      if (lead.status !== 'Registered' || !lead.playerId) { lead.status = 'Registered'; lead.playerId = rec.id; lead.group = grp; await writeKids(s, 'interest', list); }
+      if (lead.status !== 'Registered') { lead.notes = [lead.notes, notes].filter(Boolean).join(' · ').slice(0, 2000); lead.group = lead.group || grp; await writeKids(s, 'interest', list); }
     } else {
-      const age = parseInt(clip(f.age, 3), 10);
       await appendKids(s, 'interest', [{ id: genId(), date: new Date().toISOString().slice(0, 10), child: name, age: Number.isFinite(age) ? String(age) : '',
-        group: grp, parentName: clip(f.parent_name, 100), parentPhone: clip(f.parent_phone, 30), status: 'Registered', notes: 'Registered', playerId: rec.id, area: '', canDo: '' }]);
+        group: grp, parentName: clip(f.parent_name, 100), parentPhone: clip(f.parent_phone, 30), status: '', notes, playerId: '', area: '', canDo: '' }]);
     }
-    await logActivity(s, { name: 'Website', role: 'public' }, 'youth registration', `${name} · ${g.name} · ${plan}`);
-    return reply(req, { ok: true, group: g.name });
+    await logActivity(s, { name: 'Website', role: 'public' }, 'youth registration', `${name} · ${grp} · ${plan} · to Interested families`);
+    return reply(req, { ok: true, group: g ? g.name : grp });
   } catch (e) {
     return reply(req, { ok: false, error: e.message }, 500);
   }
